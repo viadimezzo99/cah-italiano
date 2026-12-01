@@ -51,6 +51,8 @@ function askBotName(n, onOk) {
   document.body.append(bg);
   input.focus();   // niente select(): la selezione farebbe comparire le maniglie verdi del sistema
 }
+/** @type {Record<string, number>} */
+let localAvatars = {};  // partita locale: l'avatar di ogni giocatore (id -> posizione in AVATARS)
 let viewer = null;      // chi sta guardando lo schermo in questo momento
 let lastViewer = null;
 let lastActKey = null;
@@ -541,6 +543,14 @@ function start() {
   const names = cfg.names.map((n, i) => (n || "").trim().slice(0, 16) || `Giocatore ${i + 1}`);
   const bots = cfg.bots.map((n, i) => ({ id: `b${i}`, name: n.trim() || BOT_SUGGEST[i % BOT_SUGGEST.length], isBot: true }));
   const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...bots];
+  // Il primo giocatore ha l'avatar del suo profilo; gli altri (persone e bot) ne prendono uno diverso, finché ce ne sono.
+  localAvatars = {};
+  { const used = new Set(); let next = 0;
+    players.forEach((p, i) => {
+      let a = i === 0 ? loadProfile().avatar : -1;
+      if (a < 0 || used.has(a)) { while (used.has(next % AVATARS.length) && used.size < AVATARS.length) next++; a = next % AVATARS.length; next++; }
+      used.add(a); localAvatars[p.id] = a;
+    }); }
   // Mazzo base spento e mazzi personali senza carte nere (o bianche): la partita non può partire.
   const deck = deckFor();
   if (!deck.black.length || !deck.white.length) {
@@ -2122,22 +2132,22 @@ function render() {
   const shrinkNow = s.phase === "roundEnd" && shrinkRound !== s.round;
   if (shrinkNow) shrinkRound = s.round;
 
-  // Un rettangolino nero per ogni punto preso: quello nuovo (solo nel primo render della pausa) compare con l'animazione.
+  // Una scheda per giocatore: il volto del suo avatar in un cerchio, il nome e il punteggio. Il Re ha la scheda arancione;
+  // chi ha già risposto ha il cerchio verde (nessuna scritta: il Re e lo stato restano leggibili anche per chi non vede i colori).
   const board = el("div", { class: "board", role: "list" },
     s.players.map((p) => {
       const won = s.phase === "roundEnd" && game.lastWinner === p.id;
-      const mark = el("div", { class: "marks", "aria-hidden": "true" },
-        Array.from({ length: p.score }, (_, i) => el("span", {
-          class: "mini-black" + (shrinkNow && won && i === p.score - 1 ? " fresh" : ""),
-        })));
+      const isRe = p.id === s.judgeId;
       return el("div", {
-        class: ["seat", p.id === s.judgeId ? "judge" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
-          p.id === viewer && p.id !== s.judgeId ? "turn" : ""].join(" "),
+        class: ["seat", isRe ? "judge" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
+          p.id === viewer && !isRe ? "turn" : ""].join(" "),
         role: "listitem",
+        "aria-label": `${p.name}${isRe ? ", Re" : ""}${s.phase === "playing" && p.hasPlayed ? ", ha risposto" : ""}, ${p.score} ${p.score === 1 ? "punto" : "punti"}`,
       },
-        el("div", { class: "name" }, s.jollyHolder === p.id ? el("span", { class: "jolly-crown", title: "Ha il jolly", innerHTML: CROWN_SVG }) : null, p.name),
-        el("div", { class: "pts" }, p.score),
-        mark);
+        faceNode(playerAvatar(p), "av"),
+        el("div", { class: "who" },
+          el("div", { class: "name" }, s.jollyHolder === p.id ? el("span", { class: "jolly-crown", title: "Ha il jolly", innerHTML: CROWN_SVG }) : null, p.name),
+          el("div", { class: "pts" }, p.score)));
     }));
 
   // Freccia e pallino stanno sulla riga del round: non occupano altro spazio in verticale.
@@ -2332,10 +2342,10 @@ function render() {
 // La copia sta fuori dalla scena (che taglia ciò che esce), così passa sopra le informazioni e non sparisce.
 function shrinkWinner(total, from = null) {
   const card = /** @type {HTMLElement|null} */ (app.querySelector(".stage .black"));
-  const mini = /** @type {HTMLElement|null} */ (app.querySelector(".seat.won .mini-black.fresh"));
+  const mini = /** @type {HTMLElement|null} */ (app.querySelector(".seat.won .av"));   // la carta atterra sul volto del vincitore
   const src = from ? from.node : card;
   if (!src || !mini) return;
-  if (!motionOn()) { mini.classList.remove("fresh"); return; }
+  if (!motionOn()) return;
   keepSeatsInView(true);   // il posto del vincitore deve essere in vista prima di calcolare dove atterra la carta
   const wait = 150, run = 900; // il volo dura poco; il segnaposto resta dopo
   const a = from ? from.rect : card.getBoundingClientRect(), t = mini.getBoundingClientRect();
@@ -2354,7 +2364,10 @@ function shrinkWinner(total, from = null) {
   if (card) card.style.visibility = "hidden";
   ghost.animate([{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }],
     { duration: run, delay: wait, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" });
-  mini.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: wait + run, fill: "forwards" });
+  // All'arrivo il volto e il punteggio fanno un piccolo balzo.
+  mini.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], { duration: 420, delay: wait + run - 80, easing: "ease-out" });
+  const pts = app.querySelector(".seat.won .pts");
+  if (pts) pts.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)" }, { transform: "scale(1)" }], { duration: 480, delay: wait + run - 80, easing: "cubic-bezier(.2,.9,.3,1.4)" });
   shrinkGhost = ghost;
   setTimeout(() => { ghost.remove(); if (shrinkGhost === ghost) shrinkGhost = null; }, wait + run);
 }
@@ -2531,7 +2544,7 @@ async function createRoom(name) {
   ref.onDisconnect().update({ hostAway: Date.now() }); // se l'ospite cade, la stanza resta e i giocatori aspettano
   await ref.set({ host: netId(), created: Date.now() });
   startHosting(code);
-  hostRoom.handle(hostSelf, { type: "create", name, code });
+  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar });
   joinedCode = null;
   if (online) online.code = code;
 }
@@ -2566,7 +2579,7 @@ async function joinRoom(code, name) {
   if (hostState(snap.val().hostAway) === "gone") throw new Error("La stanza non è più attiva");
   connectTo(code);
   online = { code, you: null, state: null, offline: false, winScore: onlineWin };
-  netSend({ type: "join", code, name });
+  netSend({ type: "join", code, name, avatar: loadProfile().avatar });
   setTimeout(() => {
     if (online && !online.you && joinedCode === code) {
       onlineError = "La stanza non risponde: l'ospite potrebbe avere chiuso l'app.";
@@ -2816,6 +2829,17 @@ function roundProgress(s) {
     el("span", { class: "rp-count", "aria-hidden": "true" }, `${done}/${answering.length}`));
 }
 
+// Il volto di un avatar come immagine (da mostrare in un cerchio). L'indice può essere fuori misura: si riporta nell'elenco.
+function faceNode(index, cls) {
+  const n = AVATARS.length;
+  const a = n ? AVATARS[((Math.floor(Number(index)) || 0) % n + n) % n] : null;
+  return a && a.face ? el("img", { class: cls, src: a.face, alt: "", draggable: "false" }) : el("span", { class: cls });
+}
+// L'avatar di un giocatore della partita: online lo manda la stanza, in locale lo si è assegnato all'inizio.
+function playerAvatar(p) {
+  return typeof p.avatar === "number" ? p.avatar : (localAvatars[p.id] ?? 0);
+}
+
 // Fila dei giocatori con un contatore per lato: "+2" dice quanti posti restano fuori vista; toccandolo la fila scorre lì.
 function boardWrap(board) {
   const badge = (side) => el("button", { type: "button", class: `more-badge ${side}`, hidden: true, "aria-label": side === "l" ? "Giocatori a sinistra" : "Giocatori a destra",
@@ -2916,6 +2940,7 @@ function renderLobby() {
         } }, "Copia codice"),
         el("span", { class: "label", style: "margin-top:6px" }, `Giocatori (${total}/10)`),
         el("ul", { class: "plist" }, st.players.map((p) => el("li", {},
+          faceNode(p.avatar, "av-s"),
           el("span", { class: "dot" + (p.connected ? " on" : "") }),
           `${p.name}${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${p.ready ? " · pronto" : ""}`))),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Vittoria") : null,

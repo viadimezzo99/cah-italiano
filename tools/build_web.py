@@ -48,8 +48,10 @@ def avatar_path(kind, n):
         if p.exists():
             return p
     raise FileNotFoundError(f"avatar {n}: manca {kind}")
+# "face": il volto in un quadrato (tools/avatars/face, da make_faces.py), per le schede dei giocatori in partita.
 avatars = [{"cut": "data:image/png;base64," + base64.b64encode(avatar_path("cut", n).read_bytes()).decode(),
-            "bg": "data:image/jpeg;base64," + base64.b64encode(avatar_path("bg", n).read_bytes()).decode()} for n in avatar_names]
+            "bg": "data:image/jpeg;base64," + base64.b64encode(avatar_path("bg", n).read_bytes()).decode(),
+            "face": "data:image/png;base64," + base64.b64encode((root / "tools/avatars/face" / f"{n}.png").read_bytes()).decode()} for n in avatar_names]
 app = app.replace("/*AVATARS*/[]", json.dumps(avatars))
 jolly_uri = "data:image/jpeg;base64," + base64.b64encode((root / "tools/memory/jolly.jpg").read_bytes()).decode()
 app = app.replace('"/*JOLLY_IMG*/"', json.dumps(jolly_uri))

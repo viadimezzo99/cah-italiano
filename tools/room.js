@@ -5,6 +5,8 @@
 
 const ROOM_MIN_PLAYERS = 3;
 const ROOM_MAX_PLAYERS = 10;
+// Gli avatar (volti nelle schede dei giocatori): ognuno ne ha uno, diverso dagli altri finché ce ne sono. Il numero è quello di AVATARS nella pagina.
+const ROOM_AVATARS = 8;
 const ROOM_WIN_SCORES = [3, 5, 8];
 const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // niente I, L, O, 0, 1
 const ROOM_PAUSE_MS = 4000;
@@ -48,9 +50,15 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       turnSeconds,
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
-      players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready })),
-      game: g ? { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner } : null,
+      players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0 })),
+      game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
     };
+  }
+
+  // I giocatori della partita (nome, punteggio...) portano anche il loro avatar, per le schede in alto.
+  function withAvatars(room, pub) {
+    const av = new Map(room.players.map((p) => [p.id, p.avatar ?? 0]));
+    return { ...pub, players: pub.players.map((p) => ({ ...p, avatar: av.get(p.id) ?? 0 })) };
   }
 
   function broadcast(room) {
@@ -156,8 +164,17 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     if (seated.length >= ROOM_MIN_PLAYERS && seated.every((p) => p.isBot || p.ready)) startGame(room, room.winScore, room.custom, room.jolly, room.base !== false);
   }
 
-  function addPlayer(room, conn, name) {
-    const player = { id: randomHex(8), name, token: randomHex(16), conn: null, ready: false };
+  // L'avatar scelto da chi entra (il suo profilo) se è libero, altrimenti il primo libero; finiti quelli liberi si riparte da capo.
+  function pickAvatar(room, preferred) {
+    const taken = new Set(room.players.map((p) => p.avatar));
+    const want = Number.isInteger(preferred) && preferred >= 0 && preferred < ROOM_AVATARS ? preferred : -1;
+    if (want >= 0 && !taken.has(want)) return want;
+    for (let i = 0; i < ROOM_AVATARS; i++) if (!taken.has(i)) return i;
+    return room.players.length % ROOM_AVATARS;
+  }
+
+  function addPlayer(room, conn, name, avatar) {
+    const player = { id: randomHex(8), name, token: randomHex(16), conn: null, ready: false, avatar: pickAvatar(room, avatar) };
     room.players.push(player);
     if (!room.hostId) room.hostId = player.id;
     attachPlayer(room, player, conn);
@@ -228,7 +245,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (rooms.has(code)) throw new Error("Codice già usato, riprova");
         const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true };
         rooms.set(code, room);
-        addPlayer(room, conn, name);
+        addPlayer(room, conn, name, msg.avatar);
         broadcast(room);
         return;
       }
@@ -239,7 +256,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (!room) throw new Error("Stanza non trovata");
         if (room.game) throw new Error("La partita è già iniziata");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
-        addPlayer(room, conn, cleanName(msg.name));
+        addPlayer(room, conn, cleanName(msg.name), msg.avatar);
         broadcast(room);
         return;
       }
@@ -368,7 +385,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const chosen = String(msg.name ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
         const used = new Set(room.players.map((p) => p.name));
         const name = chosen || BOT_NAMES.find((n) => !used.has(n)) || `Giocatore ${room.players.length + 1}`;
-        room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true });
+        room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar: pickAvatar(room, null) });
         broadcast(room);
         return;
       }
