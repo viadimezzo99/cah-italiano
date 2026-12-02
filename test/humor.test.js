@@ -42,6 +42,7 @@ test("carte senza etichetta (scritte a mano): si indovina dalle parole", () => {
   assert.equal(guessHumor("Il cancro e la morte.")[0], "c");
   assert.equal(guessHumor("Una cacca gigante.")[0], "i");
   assert.equal(guessHumor("La filosofia di Nietzsche.")[0], "f");
+  assert.equal(guessHumor("Una scoreggia nel silenzio.")[0], "i");
   assert.equal(guessHumor("Un cappello."), "");
   assert.equal(cardHumor({ text: "Il sesso.", hum: "f" }), "f", "l'etichetta del mazzo vince sull'indovinare");
 });
