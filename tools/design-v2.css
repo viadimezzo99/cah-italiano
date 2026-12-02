@@ -48,7 +48,7 @@ button.primary, .mode[aria-pressed="true"], .hc-accent, .hc-accent .hc-sub, .fab
 /* --- Leggibilità: niente testo sotto i 12 px ---------------------------------------- */
 .label, .lg, .dk-eyebrow, .hc-num .l, .mini .foot, .rv-card .foot, .black .foot { font-size: 12px; }
 .seat .tag { font-size: 11.5px; }
-.pcard .tag { font-size: max(11px, calc(9.5px * var(--k, 1))); }
+.pcard .tag { font-size: calc(11px * var(--k, 1)); }   /* segue la carta (k = 2 / colonne): nessuna soglia minima, o la scritta non starebbe in proporzione */
 .hidden-msg, .hc-sub { text-wrap: pretty; }
 .hc-num .n { font-variant-numeric: tabular-nums; }
 /* Etichetta di categoria sulla carta della mano: era 8 px. Cresce con la carta (9 px minimo) e non finisce sotto il numero di scelta. */
@@ -475,3 +475,24 @@ body.no-motion .fs { transition: none; }
 .pcs-persona { font-weight: 800; font-size: 14.5px; letter-spacing: .01em; }
 .pcs-taste { font-size: 12.5px; opacity: .9; }
 .pcs-taste strong { font-weight: 800; }
+
+/* Carte molto piccole (4 e 6 colonne): la scritta della categoria sarebbe illeggibile, resta l'icona, grande quanto serve alla carta. */
+.cgrid[data-cols="4"] .pcard .tag, .cgrid[data-cols="6"] .pcard .tag { font-size: calc(15px * var(--k, 1)); }
+.cgrid[data-cols="4"] .pcard .tag > span, .cgrid[data-cols="6"] .pcard .tag > span { display: none; }
+
+/* Fogli con la tastiera aperta: il foglio si accorcia e scorre, i campi non si schiacciano; Salva e Annulla restano in fondo. */
+.sheet > * { flex-shrink: 0; }
+.sheet textarea { min-height: 5.6em; }
+/* Il bordo di sotto del foglio ha un margine (18px più l'area sicura): la barra lo copre, così arriva davvero in fondo. */
+.sheet > .actions:last-child { --sp: calc(18px + env(safe-area-inset-bottom, 0px)); position: sticky; bottom: calc(-1 * var(--sp)); z-index: 3; background: var(--bg);
+  padding: 10px 0 var(--sp); margin-bottom: calc(-1 * var(--sp)); box-shadow: 0 -14px 12px -10px var(--bg); }
+
+/* Etichette di umorismo scelte in ordine: un numero sul chip dice quale conta di più. */
+.card-cats .chip[data-n]::before { content: attr(data-n); display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; margin-right: 7px;
+  border-radius: 999px; background: var(--bg); color: var(--fg); font-size: .78em; font-weight: 800; }
+
+/* Profilo: sotto il selettore del personaggio, chi è e cosa lo fa ridere. */
+.prof-bio { display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+.prof-bio p { margin: 0; text-wrap: pretty; }
+.prof-persona { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-weight: 800; font-size: 15px; }
+.prof-humor { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: 12px; font-weight: 700; }

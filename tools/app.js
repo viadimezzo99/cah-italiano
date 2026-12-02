@@ -445,8 +445,18 @@ function openProfile() {
     const a = (q.avatar + d + n) % n;
     saveProfile({ ...q, avatar: a });
     pv.src = AVATARS[a].cut;
+    paintBio(a);
     refreshStatCard();
   };
+  // Il personaggio scelto: chi è, che umorismo ha e una descrizione (sono gli stessi dei bot).
+  const bio = el("div", { class: "prof-bio", "aria-live": "polite" });
+  const paintBio = (a) => {
+    const persona = personaFor(a);
+    bio.replaceChildren(
+      el("p", { class: "prof-persona" }, persona.nome, el("span", { class: "prof-humor" }, `Umorismo ${HUMORS[persona.humor].nome.toLowerCase()}`)),
+      el("p", {}, persona.testo));
+  };
+  paintBio(p.avatar);
   const stepper = el("div", { class: "prof-av" },
     el("button", { type: "button", class: "ghost round", "aria-label": "Avatar precedente", onclick: step(-1) }, "‹"),
     pv,
@@ -458,7 +468,7 @@ function openProfile() {
     title: "Il tuo profilo",
     body: [
       el("span", { class: "label" }, "Nome"), name,
-      el("span", { class: "label" }, "Avatar"), stepper,
+      el("span", { class: "label" }, "Avatar"), stepper, bio,
       el("span", { class: "label" }, "Statistiche"), el("div", { class: "slist" }, rows),
       el("p", { class: "hidden-msg" }, "Contano solo le partite locali giocate su questo telefono."),
       el("div", { class: "actions" }, el("button", { type: "button", class: "ghost", onclick: reset }, "Azzera statistiche")),
@@ -889,6 +899,7 @@ function regrid(node, next) {
   try { localStorage.setItem("cah-grid-cols", String(next)); } catch { /* memoria del browser non disponibile */ }
   node.style.setProperty("--cols", String(next));
   node.style.setProperty("--k", String(2 / next));
+  node.dataset.cols = String(next);
   if (anchor >= 0) window.scrollBy(0, tiles[anchor].getBoundingClientRect().top - anchorTop);
   fitText(node);
   if (document.body.classList.contains("no-motion") || !node.animate) return;
@@ -904,7 +915,7 @@ function regrid(node, next) {
   });
 }
 function gridNode(children) {
-  const node = el("div", { class: "cgrid", style: `--cols:${gridCols};--k:${2 / gridCols}` }, children);
+  const node = el("div", { class: "cgrid", "data-cols": String(gridCols), style: `--cols:${gridCols};--k:${2 / gridCols}` }, children);
   /** @param {number} dir  -1 carte più grandi, +1 più piccole */
   const step = (dir) => {
     const j = GRID_STEPS.indexOf(gridCols) + dir;
@@ -1598,17 +1609,17 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
     if (official) humVal = typeNames(card.hum);
     else if (typeof card.hum === "string") humVal = typeNames(card.hum);
   }
-  const humLabel = el("span", { class: "label" }, "Umorismo · per i bot");
+  const humLabel = el("span", { class: "label" }, "Umorismo · per i bot, anche più di uno");
   const humRow = el("div", { class: "card-cats", role: "group", "aria-label": "Umorismo" });
   const humNote = el("p", { class: "hidden-msg", "aria-live": "polite" });
   const humList = (names) => names.map((t) => HUMORS[t].nome.toLowerCase()).join(", ");
   const paintHumNote = () => {
     if (humVal === null) {
       const g = typeNames(guessHumor(txt.value));
-      humNote.textContent = `Dedotto dalle parole: ${g.length ? humList(g) : "nessuno"}.`;
+      humNote.textContent = `Dedotto dalle parole: ${g.length ? humList(g) : "nessuno"}. Tocca uno o più tipi per sceglierli tu.`;
     } else {
       humNote.textContent = humVal.length
-        ? `Piace ai bot con umorismo ${humList(humVal)}${humVal.length > 1 ? " (il primo scelto conta di più)" : ""}.`
+        ? `Piace ai bot con umorismo ${humList(humVal)}. ${humVal.length > 1 ? "Il primo scelto conta di più." : "Se ci sta in più categorie, tocca anche gli altri tipi."}`
         : "Nessun umorismo: i bot la giocano solo se non hanno di meglio.";
     }
   };
@@ -1616,7 +1627,11 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
     const toggle = (t) => { humVal = !humVal ? [t] : humVal.includes(t) ? humVal.filter((x) => x !== t) : [...humVal, t]; paintHum(); };
     humRow.replaceChildren(
       ...(official ? [] : [el("button", { type: "button", class: "chip", "aria-pressed": String(humVal === null), onclick: () => { humVal = null; paintHum(); } }, "Auto")]),
-      ...HUM_TYPES.map((t) => el("button", { type: "button", class: "chip", "aria-pressed": String(!!humVal && humVal.includes(t)), onclick: () => toggle(t) }, HUMORS[t].nome)));
+      ...HUM_TYPES.map((t) => {
+        const at = humVal ? humVal.indexOf(t) : -1;
+        // Con due o più tipi scelti, un numero sul chip dice l'ordine: il primo conta di più.
+        return el("button", { type: "button", class: "chip", "aria-pressed": String(at >= 0), ...(at >= 0 && humVal.length > 1 ? { "data-n": String(at + 1) } : {}), onclick: () => toggle(t) }, HUMORS[t].nome);
+      }));
     paintHumNote();
   };
 
