@@ -451,3 +451,22 @@ body.no-motion .fs { transition: none; }
 /* Sala d'attesa: un piccolo volto accanto a ogni nome. */
 .plist li { display: flex; align-items: center; gap: 8px; }
 .plist .av-s { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
+
+/* Scheda di un giocatore (online, toccando il suo volto): stessa tinta e stesso disegno della scheda personale in home. */
+.seat.tappable { cursor: pointer; transition: transform .12s, background-color .3s, box-shadow .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }
+.seat.tappable:active { transform: scale(.95); }
+.seat.tappable:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pcs { overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  border-radius: 18px; background: var(--tint, #2a221c); color: #fbf8f0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.pcs-top { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 230px; }
+.pcs-top > * { position: relative; z-index: 1; margin: 0; }
+.pcs-art { position: absolute !important; z-index: 0 !important; top: 0; right: 0; width: 46%; max-width: 170px; }
+.pcs-art img { display: block; width: 100%; height: auto; max-width: none; border: 0; }
+.pcs-tags { display: flex; flex-wrap: wrap; gap: 6px; max-width: 54%; margin-bottom: auto !important; }
+.pcs-tag { padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .42); font-size: 12px; font-weight: 700; line-height: 1.3; }
+.pcs-name { font-size: clamp(24px, 7vw, 30px); line-height: 1.05; overflow-wrap: anywhere; text-shadow: 0 1px 6px #000c; }
+.pcs-pts { font-size: 13.5px; font-weight: 600; opacity: .92; text-shadow: 0 1px 6px #000c; }
+.pcs-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.pcs-nums .hc-num .n { font-size: 20px; text-shadow: 0 1px 6px #000c; }
+.pcs-nums .hc-num .l { font-size: 11px; }
+.pcs-none { margin: 0; font-size: 13px; opacity: .85; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .22); }

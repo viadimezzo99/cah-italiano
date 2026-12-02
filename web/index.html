@@ -3090,15 +3090,23 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       turnSeconds,
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
-      players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0 })),
+      players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null })),
       game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
     };
   }
 
-  // I giocatori della partita (nome, punteggio...) portano anche il loro avatar, per le schede in alto.
+  // I giocatori della partita (nome, punteggio...) portano anche il loro avatar e le statistiche del profilo, per le schede in alto
+  // (toccando il volto di un giocatore si apre la sua scheda). I bot non hanno statistiche.
   function withAvatars(room, pub) {
-    const av = new Map(room.players.map((p) => [p.id, p.avatar ?? 0]));
-    return { ...pub, players: pub.players.map((p) => ({ ...p, avatar: av.get(p.id) ?? 0 })) };
+    const by = new Map(room.players.map((p) => [p.id, p]));
+    return { ...pub, players: pub.players.map((p) => ({ ...p, avatar: by.get(p.id)?.avatar ?? 0, stats: by.get(p.id)?.stats ?? null, isBot: !!by.get(p.id)?.isBot })) };
+  }
+
+  // Le statistiche del profilo arrivano dal telefono di chi entra: si accettano solo quattro numeri interi ragionevoli.
+  function cleanStats(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const n = (v) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), 99999) : 0);
+    return { games: n(raw.games), wins: n(raw.wins), rounds: n(raw.rounds), jolly: n(raw.jolly) };
   }
 
   function broadcast(room) {
@@ -3213,8 +3221,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     return room.players.length % ROOM_AVATARS;
   }
 
-  function addPlayer(room, conn, name, avatar) {
-    const player = { id: randomHex(8), name, token: randomHex(16), conn: null, ready: false, avatar: pickAvatar(room, avatar) };
+  function addPlayer(room, conn, name, avatar, stats) {
+    const player = { id: randomHex(8), name, token: randomHex(16), conn: null, ready: false, avatar: pickAvatar(room, avatar), stats: cleanStats(stats) };
     room.players.push(player);
     if (!room.hostId) room.hostId = player.id;
     attachPlayer(room, player, conn);
@@ -3285,7 +3293,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (rooms.has(code)) throw new Error("Codice già usato, riprova");
         const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true };
         rooms.set(code, room);
-        addPlayer(room, conn, name, msg.avatar);
+        addPlayer(room, conn, name, msg.avatar, msg.stats);
         broadcast(room);
         return;
       }
@@ -3296,7 +3304,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (!room) throw new Error("Stanza non trovata");
         if (room.game) throw new Error("La partita è già iniziata");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
-        addPlayer(room, conn, cleanName(msg.name), msg.avatar);
+        addPlayer(room, conn, cleanName(msg.name), msg.avatar, msg.stats);
         broadcast(room);
         return;
       }
@@ -3820,6 +3828,8 @@ function loadProfile() {
 function saveProfile(p) {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* memoria del browser non disponibile */ }
 }
+// Le quattro statistiche del profilo: viaggiano con l'ingresso in stanza, così gli altri le vedono sulla scheda del giocatore.
+function profileStats() { const p = loadProfile(); return { games: p.games, wins: p.wins, rounds: p.rounds, jolly: p.jolly }; }
 function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); }
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
 function tintFrom(img, card) {
@@ -3921,6 +3931,36 @@ function openProfile() {
       el("p", { class: "hidden-msg" }, "Contano solo le partite locali giocate su questo telefono."),
       el("div", { class: "actions" }, el("button", { type: "button", class: "ghost", onclick: reset }, "Azzera statistiche")),
     ],
+    actions: [primaryBtn("Chiudi", close)],
+  });
+}
+
+// Scheda di un giocatore, online: si apre toccando il suo volto in alto. Mostra l'avatar, i punti di questa partita, il ruolo e le
+// statistiche del suo profilo (le manda il suo telefono entrando in stanza; chi ha una versione vecchia o un bot non ne ha).
+function openPlayerCard(p, s) {
+  const mine = !!online && p.id === online.you;
+  const stats = mine ? profileStats() : p.stats;
+  const idx = Number.isInteger(p.avatar) ? p.avatar : 0;
+  const av = avatarAt(idx);
+  const tags = [p.id === s.judgeId ? "Re di questo turno" : "", s.jollyHolder === p.id ? "Ha il jolly" : "", mine ? "Sei tu" : "", p.isBot ? "Bot" : ""].filter(Boolean);
+  const winScore = game?.opts?.winScore;
+  const nums = stats ? [["Partite", stats.games], ["Vittorie", stats.wins], ["Round", stats.rounds], ["Memory", stats.jolly]] : null;
+  // In alto l'avatar con ruolo, nome e punti; sotto, ben separate, le statistiche: l'avatar non le copre mai.
+  const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${p.name}` },
+    el("div", { class: "pcs-top" },
+      av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
+      tags.length ? el("div", { class: "pcs-tags" }, tags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
+      el("div", { class: "pcs-name display" }, p.name),
+      el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
+    nums
+      ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
+      : el("p", { class: "pcs-none" }, p.isBot ? "I bot non hanno statistiche." : "Statistiche non disponibili."));
+  applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({
+    title: "Scheda del giocatore",
+    body: [card, nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite locali giocate sul suo telefono.") : null],
     actions: [primaryBtn("Chiudi", close)],
   });
 }
@@ -5629,14 +5669,18 @@ function render() {
 
   // Una scheda per giocatore: il volto del suo avatar in un cerchio, il nome e il punteggio. Il Re ha la scheda arancione;
   // chi ha già risposto ha il cerchio verde (nessuna scritta: il Re e lo stato restano leggibili anche per chi non vede i colori).
-  const board = el("div", { class: "board", role: "list" },
+  // Online la scheda si tocca: si apre quella del giocatore, con le sue statistiche.
+  const board = el("div", { class: "board", role: online ? "group" : "list", ...(online ? { "aria-label": "Giocatori" } : {}) },
     s.players.map((p) => {
       const won = s.phase === "roundEnd" && game.lastWinner === p.id;
       const isRe = p.id === s.judgeId;
+      const open = online ? () => { Sound.play("tap"); openPlayerCard(p, s); } : null;
       return el("div", {
         class: ["seat", isRe ? "judge" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
-          p.id === viewer && !isRe ? "turn" : ""].join(" "),
-        role: "listitem",
+          p.id === viewer && !isRe ? "turn" : "", online ? "tappable" : ""].join(" "),
+        role: online ? "button" : "listitem",
+        ...(online ? { tabindex: "0", "aria-haspopup": "dialog", onclick: open,
+          onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } } : {}),
         "aria-label": `${p.name}${isRe ? ", Re" : ""}${s.phase === "playing" && p.hasPlayed ? ", ha risposto" : ""}, ${p.score} ${p.score === 1 ? "punto" : "punti"}`,
       },
         faceNode(playerAvatar(p), "av"),
@@ -6040,7 +6084,7 @@ async function createRoom(name) {
   ref.onDisconnect().update({ hostAway: Date.now() }); // se l'ospite cade, la stanza resta e i giocatori aspettano
   await ref.set({ host: netId(), created: Date.now() });
   startHosting(code);
-  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar });
+  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar, stats: profileStats() });
   joinedCode = null;
   if (online) online.code = code;
 }
@@ -6075,7 +6119,7 @@ async function joinRoom(code, name) {
   if (hostState(snap.val().hostAway) === "gone") throw new Error("La stanza non è più attiva");
   connectTo(code);
   online = { code, you: null, state: null, offline: false, winScore: onlineWin };
-  netSend({ type: "join", code, name, avatar: loadProfile().avatar });
+  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats() });
   setTimeout(() => {
     if (online && !online.you && joinedCode === code) {
       onlineError = "La stanza non risponde: l'ospite potrebbe avere chiuso l'app.";
@@ -6333,9 +6377,12 @@ function roundProgress(s) {
 }
 
 // Il volto di un avatar come immagine (da mostrare in un cerchio). L'indice può essere fuori misura: si riporta nell'elenco.
-function faceNode(index, cls) {
+function avatarAt(index) {
   const n = AVATARS.length;
-  const a = n ? AVATARS[((Math.floor(Number(index)) || 0) % n + n) % n] : null;
+  return n ? AVATARS[((Math.floor(Number(index)) || 0) % n + n) % n] : null;
+}
+function faceNode(index, cls) {
+  const a = avatarAt(index);
   return a && a.face ? el("img", { class: cls, src: a.face, alt: "", draggable: "false" }) : el("span", { class: cls });
 }
 // L'avatar di un giocatore della partita: online lo manda la stanza, in locale lo si è assegnato all'inizio.
@@ -7359,6 +7406,25 @@ body.no-motion .fs { transition: none; }
 /* Sala d'attesa: un piccolo volto accanto a ogni nome. */
 .plist li { display: flex; align-items: center; gap: 8px; }
 .plist .av-s { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
+
+/* Scheda di un giocatore (online, toccando il suo volto): stessa tinta e stesso disegno della scheda personale in home. */
+.seat.tappable { cursor: pointer; transition: transform .12s, background-color .3s, box-shadow .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }
+.seat.tappable:active { transform: scale(.95); }
+.seat.tappable:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pcs { overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  border-radius: 18px; background: var(--tint, #2a221c); color: #fbf8f0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.pcs-top { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 230px; }
+.pcs-top > * { position: relative; z-index: 1; margin: 0; }
+.pcs-art { position: absolute !important; z-index: 0 !important; top: 0; right: 0; width: 46%; max-width: 170px; }
+.pcs-art img { display: block; width: 100%; height: auto; max-width: none; border: 0; }
+.pcs-tags { display: flex; flex-wrap: wrap; gap: 6px; max-width: 54%; margin-bottom: auto !important; }
+.pcs-tag { padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .42); font-size: 12px; font-weight: 700; line-height: 1.3; }
+.pcs-name { font-size: clamp(24px, 7vw, 30px); line-height: 1.05; overflow-wrap: anywhere; text-shadow: 0 1px 6px #000c; }
+.pcs-pts { font-size: 13.5px; font-weight: 600; opacity: .92; text-shadow: 0 1px 6px #000c; }
+.pcs-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.pcs-nums .hc-num .n { font-size: 20px; text-shadow: 0 1px 6px #000c; }
+.pcs-nums .hc-num .l { font-size: 11px; }
+.pcs-none { margin: 0; font-size: 13px; opacity: .85; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .22); }
 `));
 
 </script>
