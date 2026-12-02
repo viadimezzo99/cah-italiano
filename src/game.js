@@ -1,4 +1,5 @@
 import { blankAccepts, isQuoteSlot } from "./agreement.js";
+import { affinity, cardHumor, guessHumor, HUMOR_CODES, BOT_HAND_BIAS, BOT_PLAY_NOISE, BOT_JUDGE_NOISE } from "./humor.js";
 // Motore delle regole di Cards Against Humanity (versione italiana).
 // Nessuna dipendenza esterna: gira identico nel server Node e nel client.
 // Ogni mutazione restituisce una lista di eventi, utile per animare la UI.
@@ -66,13 +67,15 @@ export class Game {
     this.cardText = new Map([...cards.white, ...cards.black].map((c) => [c.id, c.text]));
     this.catById = new Map([...cards.white, ...cards.black].map((c) => [c.id, c.cat ?? "Originali"]));
     this.whiteById = new Map(cards.white.map((c) => [c.id, c]));
+    this.humById = new Map(cards.white.map((c) => [c.id, cardHumor(c)]));   // il tipo di umorismo di ogni carta bianca (vedi humor.js)
     this.blackById = new Map(cards.black.map((c) => [c.id, c]));
 
-    /** @type {{id:string, name:string, isBot:boolean, hand:string[], score:number, reshuffledRound:number|null, reshufflesLeft:number}[]} */
+    /** @type {{id:string, name:string, isBot:boolean, humor:string|null, hand:string[], score:number, reshuffledRound:number|null, reshufflesLeft:number}[]} */
     this.players = players.map((p) => ({
       id: p.id,
       name: p.name,
       isBot: !!p.isBot,
+      humor: p.isBot && Object.hasOwn(HUMOR_CODES, p.humor ?? "") ? /** @type {string} */ (p.humor) : null,   // il tipo di umorismo di un bot: guida mano, giocate e scelte del Re
       hand: [],
       score: 0,
       reshuffledRound: null,   // ultimo turno in cui ha rimescolato la mano
@@ -131,6 +134,25 @@ export class Game {
     const id = this.deck.pop() ?? null;
     if (id !== null) this.pool.white.add(id);
     return id;
+  }
+
+  /** Una carta piace a un bot se è del suo tipo di umorismo (principale o secondario). */
+  likes(player, cardId) {
+    return !!player.humor && affinity(player.humor, this.humById.get(cardId) ?? "") > 0;
+  }
+
+  /** Pesca per un giocatore: un bot, spesso, prende dal mazzo una carta del suo tipo di umorismo (se ce n'è). */
+  drawFor(player) {
+    if (player.humor && this.rng() < BOT_HAND_BIAS) {
+      if (!this.deck.length) this.refillWhite();
+      for (let i = this.deck.length - 1; i >= 0; i--) {
+        if (!this.likes(player, this.deck[i])) continue;
+        const [id] = this.deck.splice(i, 1);
+        this.pool.white.add(id);
+        return id;
+      }
+    }
+    return this.draw();
   }
 
   drawBlack() {
@@ -211,25 +233,27 @@ export class Game {
   dealOpening(events) {
     const cat = (id) => this.catById.get(id);
     const pool = this.deck.slice();
-    const takeOne = (pred) => {
-      const i = pool.findIndex(pred);
+    // Un bot con un suo umorismo, spesso (BOT_HAND_BIAS), prende prima le carte del suo tipo che rispettano la regola.
+    const takeOne = (pred, p) => {
+      let i = p?.humor && this.rng() < BOT_HAND_BIAS ? pool.findIndex((x) => pred(x) && this.likes(p, x)) : -1;
+      if (i < 0) i = pool.findIndex(pred);
       return i < 0 ? null : pool.splice(i, 1)[0];
     };
     for (const p of this.players) {
       const picks = [];
       for (let k = 0; k < 4; k++) {
-        const id = takeOne((x) => cat(x) === "Soggetti");
+        const id = takeOne((x) => cat(x) === "Soggetti", p);
         if (id !== null) picks.push(id);
       }
       for (let k = 0; k < 4; k++) {
-        const id = takeOne((x) => cat(x) === "Azioni");
+        const id = takeOne((x) => cat(x) === "Azioni", p);
         if (id !== null) picks.push(id);
       }
       const usedCats = new Set();
       const others = Math.max(0, this.opts.handSize - picks.length);
       for (let k = 0; k < others; k++) {
-        const id = takeOne((x) => !usedCats.has(cat(x)) && cat(x) !== "Soggetti" && cat(x) !== "Azioni")
-          ?? takeOne(() => true);
+        const id = takeOne((x) => !usedCats.has(cat(x)) && cat(x) !== "Soggetti" && cat(x) !== "Azioni", p)
+          ?? takeOne(() => true, p);
         if (id === null) break;
         usedCats.add(cat(id));
         picks.push(id);
@@ -247,7 +271,7 @@ export class Game {
     // Il jolly è un'undicesima carta: non riduce la pesca normale.
     const target = this.opts.handSize + (player.hand.includes(JOLLY) ? 1 : 0);
     while (player.hand.length < target) {
-      const id = this.draw();
+      const id = this.drawFor(player);
       if (id === null) break;
       player.hand.push(id);
       events.push({ type: "draw", playerId: player.id, cardId: id });
@@ -287,9 +311,12 @@ export class Game {
         const wants = quote ? [{ ok: fits, min: 2 }, { ok: isFrase, min: 1 }] : [{ ok: fits, min: 2 }];
         for (const { ok, min } of wants) {
           while (p.hand.filter(ok).length < min) {
-            const idx = this.deck.findIndex(ok);
+            // Un bot, tra le carte che ci stanno, preferisce quelle del suo umorismo, e cede per prime quelle che non gli piacciono.
+            const liked = p.humor ? this.deck.findIndex((id) => ok(id) && this.likes(p, id)) : -1;
+            const idx = liked >= 0 ? liked : this.deck.findIndex(ok);
             if (idx < 0) break;
-            const victim = p.hand.findIndex((id) => id !== JOLLY && !fits(id));
+            let victim = p.humor ? p.hand.findIndex((id) => id !== JOLLY && !fits(id) && !this.likes(p, id)) : -1;
+            if (victim < 0) victim = p.hand.findIndex((id) => id !== JOLLY && !fits(id));
             if (victim < 0) break;
             const [incoming] = this.deck.splice(idx, 1);
             const [out] = p.hand.splice(victim, 1, incoming);
@@ -473,7 +500,11 @@ export class Game {
     const p = this.player(playerId);
     const n = this.activeBlack().blanks;
     // Per ogni spazio una carta che ci sta (la sua famiglia è accettata); se non c'è, una qualsiasi: così i bot non giocano "BATMAN!!!" dopo "è vietato".
-    const pool = shuffle(p.hand.filter((id) => id !== JOLLY), this.rng);
+    // Un bot con un suo umorismo gioca la carta che gli somiglia di più (con un po' di caso); gli altri, a caso.
+    const own = p.hand.filter((id) => id !== JOLLY);
+    const pool = p.humor && p.isBot
+      ? own.map((id) => /** @type {[number, string]} */ ([affinity(p.humor, this.humById.get(id) ?? "") + this.rng() * BOT_PLAY_NOISE, id])).sort((a, b) => b[0] - a[0]).map((x) => x[1])
+      : shuffle(own, this.rng);
     const accepts = blankAccepts(this.activeBlack().text);
     /** @type {string[]} */
     const picks = [];
@@ -503,13 +534,28 @@ export class Game {
     return events;
   }
 
+  /** La risposta che il Re bot premia: quella che piace di più al suo umorismo (con un po' di caso). Senza umorismo, a caso. */
+  botChoice() {
+    const judge = this.activeJudge();
+    if (!judge.humor) return Math.floor(this.rng() * this.revealOrder.length);
+    let best = 0, bestScore = -Infinity;
+    this.revealOrder.forEach((pid, i) => {
+      const ids = this.submissions.get(pid) ?? [];
+      const hum = (id) => (id === JOLLY ? guessHumor(this.jollyTexts.get(pid)) : this.humById.get(id) ?? "");
+      const taste = ids.reduce((sum, id) => sum + affinity(judge.humor, hum(id)), 0) / Math.max(1, ids.length);
+      const score = taste + this.rng() * BOT_JUDGE_NOISE;
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    return best;
+  }
+
   /** Il Re bot procede a passi: sfoglia le combinazioni, le affianca, sceglie e assegna il punto. Un passo ogni BOT_JUDGE_STEP_MS. */
   advanceBotJudge() {
     if (this.phase !== "judging" || !this.activeJudge().isBot) return;
     const last = this.revealOrder.length - 1;
     if (this.peek < last) return this.peekTo(this.activeJudge().id, this.peek + 1);
     if (!this.compare) return this.compareAll(this.activeJudge().id);
-    if (this.selected === null) return this.selectTo(this.activeJudge().id, Math.floor(this.rng() * this.revealOrder.length));
+    if (this.selected === null) return this.selectTo(this.activeJudge().id, this.botChoice());
     return this.pick(this.activeJudge().id, this.selected);
   }
 
@@ -530,6 +576,7 @@ export class Game {
         name: p.name,
         score: p.score,
         isBot: p.isBot,
+        humor: p.humor,
         handSize: p.hand.length,
         hasPlayed: this.submissions.has(p.id),
         hand: p.id === forPlayerId ? p.hand.map((id) => (id === JOLLY ? { id, text: "", cat: "Jolly", jolly: true } : { id, text: this.text(id), cat: this.catById.get(id) })) : undefined,

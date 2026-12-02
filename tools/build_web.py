@@ -26,7 +26,7 @@ inflect = json.dumps(infl_d, ensure_ascii=False, separators=(",", ":")).replace(
 verbs3 = read("data/lexicon_it/verbs3.json").replace("</", "<\\/")
 ud_nomi = read("data/lexicon_it/ud_nomi.json").replace("</", "<\\/")
 engine = (f"const LEX = {lex};\nconst REGGENZE = {reggenze};\nconst INFLECT = {inflect};\nconst VERBS3 = {verbs3};\nconst UD_NOMI = {ud_nomi};\n"
-          + re.sub(r"^import .*\n", "", read("src/game.js"), flags=re.M) + "\n" + read("src/agreement.js"))
+          + re.sub(r"^import .*\n", "", read("src/game.js"), flags=re.M) + "\n" + read("src/agreement.js") + "\n" + re.sub(r"^import .*\n", "", read("src/humor.js"), flags=re.M))
 import base64
 # Brani, incorporati nella pagina: tools/music/tracks.json dice file e sonorità (LUFS) di ciascuno (vedi tools/music/prepare_tracks.py).
 tracks_meta = json.loads(read("tools/music/tracks.json"))

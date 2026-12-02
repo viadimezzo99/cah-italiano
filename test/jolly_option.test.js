@@ -33,7 +33,7 @@ test("di default il jolly è acceso", () => {
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
-const roomCode = ["src/agreement.js", "src/game.js", "tools/room.js"]
+const roomCode = ["src/agreement.js", "src/humor.js", "src/game.js", "tools/room.js"]
   .map((f) => readFileSync(new URL("../" + f, import.meta.url), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, ""))
   .join("\n");
 vm.runInThisContext(roomCode + "\nglobalThis.__createRoomHost2 = createRoomHost;");

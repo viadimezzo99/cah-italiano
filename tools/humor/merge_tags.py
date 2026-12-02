@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Scrive il campo "hum" (tipo di umorismo) nelle carte bianche di data/cards.json, dalla tabella tools/humor/tags_raw.txt.
+
+Uso:  python3 tools/humor/merge_tags.py
+Ogni riga della tabella è "numero codici": i = ignorante, f = forbito, s = sessuale, c = cupo (umorismo nero); il primo
+codice è il principale, il secondo (facoltativo) è secondario. Una carta senza riga resta neutra (nessun campo "hum").
+Da lanciare dopo classify_cards.mjs (che riscrive le carte): lo stesso file, un campo in più.
+"""
+import json, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+cards_path = ROOT / "data" / "cards.json"
+cards = json.loads(cards_path.read_text(encoding="utf-8"))
+tags = {}
+for line in (ROOT / "tools" / "humor" / "tags_raw.txt").read_text(encoding="utf-8").splitlines():
+    line = line.split("#")[0].strip()
+    if not line:
+        continue
+    n, code = line.split()
+    assert set(code) <= set("ifsc") and 1 <= len(code) <= 2 and len(set(code)) == len(code), (n, code)
+    tags[f"w{n}"] = code
+ids = {c["id"] for c in cards["white"]}
+assert set(tags) <= ids, sorted(set(tags) - ids)
+for c in cards["white"]:
+    c.pop("hum", None)
+    if c["id"] in tags:
+        c["hum"] = tags[c["id"]]
+cards_path.write_text(json.dumps(cards, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+print(f"{len(tags)} carte con umorismo su {len(ids)}")

@@ -28,15 +28,14 @@ function saveSettings() {
 let settings = loadSettings();
 let unlocked = false;   // l'audio parte solo dopo un gesto dell'utente
 let game = null;
-let cfg = { names: ["Tu"], bots: [], winScore: 5, reshuffles: 3 }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
+let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3 }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
 
-// Nomi di fantasia suggeriti per i bot: chi aggiunge il bot può cambiarli.
-const BOT_SUGGEST = ["Tana", "Tega", "Tino", "Tone", "Jack"];
-function askBotName(n, onOk) {
-  const input = el("input", { type: "text", maxlength: "16", value: BOT_SUGGEST[n % BOT_SUGGEST.length], "aria-label": "Nome del bot" });
+// Il nome di un bot, se non lo scegli, è quello del suo personaggio: la scheda in partita lo descrive. Qui si propone quello che avrà.
+function askBotName(suggest, onOk) {
+  const input = el("input", { type: "text", maxlength: "16", value: suggest, "aria-label": "Nome del bot" });
   const close = () => closeSheet(bg);
   const ok = () => {
-    const name = input.value.replace(/\s+/g, " ").trim().slice(0, 16) || BOT_SUGGEST[n % BOT_SUGGEST.length];
+    const name = input.value.replace(/\s+/g, " ").trim().slice(0, 16);
     close();
     onOk(name);
   };
@@ -44,7 +43,7 @@ function askBotName(n, onOk) {
     el("div", { class: "sheet card-form" },
       el("p", { class: "label" }, "Nome del bot"),
       el("div", { class: "nrow" }, input),
-      el("p", { class: "hidden-msg" }, "Scegli un nome di fantasia."),
+      el("p", { class: "hidden-msg" }, "È il nome del suo personaggio: puoi sceglierne un altro."),
       el("div", { class: "actions" },
         el("button", { type: "button", class: "ghost", onclick: close }, "Annulla"),
         el("button", { type: "button", class: "primary", onclick: ok }, "Aggiungi bot"))));
@@ -358,6 +357,11 @@ function saveProfile(p) {
 }
 // Le quattro statistiche del profilo: viaggiano con l'ingresso in stanza, così gli altri le vedono sulla scheda del giocatore.
 function profileStats() { const p = loadProfile(); return { games: p.games, wins: p.wins, rounds: p.rounds, jolly: p.jolly }; }
+// Se il profilo non ha ancora un nome, quello scelto per giocare (in locale o in stanza) diventa anche il suo: si sceglie una volta sola.
+function rememberName(name) {
+  const p = loadProfile();
+  if (name && !p.name) { saveProfile({ ...p, name: name.slice(0, 16) }); refreshStatCard(); }
+}
 function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); }
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
 function tintFrom(img, card) {
@@ -463,31 +467,41 @@ function openProfile() {
   });
 }
 
-// Scheda di un giocatore, online: si apre toccando il suo volto in alto. Mostra l'avatar, i punti di questa partita, il ruolo e le
-// statistiche del suo profilo (le manda il suo telefono entrando in stanza; chi ha una versione vecchia o un bot non ne ha).
+// Scheda di un giocatore: si apre toccando il suo volto in alto. Mostra l'avatar, i punti di questa partita e il ruolo; poi,
+// per una persona (online), le statistiche del suo profilo (le manda il suo telefono entrando in stanza: chi ha una versione
+// vecchia non ne ha); per un bot, il personaggio che è, con il suo tipo di umorismo e ciò che gli piace.
 function openPlayerCard(p, s) {
   const mine = !!online && p.id === online.you;
   const stats = mine ? profileStats() : p.stats;
-  const idx = Number.isInteger(p.avatar) ? p.avatar : 0;
+  const idx = playerAvatar(p);
   const av = avatarAt(idx);
-  const tags = [p.id === s.judgeId ? "Re di questo turno" : "", s.jollyHolder === p.id ? "Ha il jolly" : "", mine ? "Sei tu" : "", p.isBot ? "Bot" : ""].filter(Boolean);
+  const persona = p.isBot ? personaFor(idx) : null;
+  const humor = persona ? HUMORS[p.humor] ?? HUMORS[persona.humor] : null;
+  const tags = [p.id === s.judgeId ? "Re di questo turno" : "", s.jollyHolder === p.id ? "Ha il jolly" : "", mine ? "Sei tu" : "",
+    p.isBot ? "Bot" : "", humor ? `Umorismo ${humor.nome.toLowerCase()}` : ""].filter(Boolean);
   const winScore = game?.opts?.winScore;
-  const nums = stats ? [["Partite", stats.games], ["Vittorie", stats.wins], ["Round", stats.rounds], ["Memory", stats.jolly]] : null;
-  // In alto l'avatar con ruolo, nome e punti; sotto, ben separate, le statistiche: l'avatar non le copre mai.
+  const nums = !p.isBot && stats ? [["Partite", stats.games], ["Vittorie", stats.wins], ["Round", stats.rounds], ["Memory", stats.jolly]] : null;
+  // In basso: per un bot la descrizione del personaggio, per una persona le statistiche. L'avatar non le copre mai.
+  const below = persona
+    ? el("div", { class: "pcs-bio" },
+      el("p", { class: "pcs-persona" }, persona.nome),
+      el("p", {}, persona.testo),
+      humor ? el("p", { class: "pcs-taste" }, el("strong", {}, "Gli piace: "), humor.gusti, ". ", el("strong", {}, "Storce il naso davanti a: "), humor.storce, ".") : null)
+    : nums
+      ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
+      : el("p", { class: "pcs-none" }, "Statistiche non disponibili.");
   const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${p.name}` },
     el("div", { class: "pcs-top" },
       av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
       tags.length ? el("div", { class: "pcs-tags" }, tags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
       el("div", { class: "pcs-name display" }, p.name),
       el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
-    nums
-      ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
-      : el("p", { class: "pcs-none" }, p.isBot ? "I bot non hanno statistiche." : "Statistiche non disponibili."));
+    below);
   applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
   let bg;
   const close = () => closeSheet(bg);
   bg = openSheet({
-    title: "Scheda del giocatore",
+    title: p.isBot ? "Scheda del bot" : "Scheda del giocatore",
     body: [card, nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite locali giocate sul suo telefono.") : null],
     actions: [primaryBtn("Chiudi", close)],
   });
@@ -548,6 +562,10 @@ function showOnline() {
 }
 
 function localPanel() {
+  // Il primo giocatore è chi possiede il telefono: parte con il nome del profilo (si sceglie una volta sola, lì).
+  // Se il profilo cambia nome, vale il nuovo; senza nome nel profilo resta "Tu".
+  const mine = loadProfile().name;
+  if (cfg.nameFor !== mine) { cfg.names[0] = mine || "Tu"; cfg.nameFor = mine; }
   const hint = el("p", { class: "hidden-msg" });
   let problem = null;
   const startBtn = el("button", { class: "primary", type: "button", "aria-live": "polite",
@@ -563,14 +581,16 @@ function localPanel() {
       : "Servono almeno 3 giocatori: aggiungi dei bot se siete meno.";
   };
 
+  // Il nome che avrà ogni bot, se non ne scegli un altro: quello del suo personaggio (dipende dall'avatar che gli toccherà).
+  const plannedBots = localBotNames(cfg.names.length, cfg.bots.length + 1);
   // I bot si gestiscono come i giocatori: il nome si modifica direttamente nella riga.
   const botRows = () => cfg.bots.map((n, i) => el("div", { class: "nrow" },
-    el("input", { type: "text", value: n, maxlength: "16", placeholder: BOT_SUGGEST[i % BOT_SUGGEST.length], "aria-label": `Nome bot ${i + 1}`,
+    el("input", { type: "text", value: n, maxlength: "16", placeholder: plannedBots[i] ?? "Nome del bot", "aria-label": `Nome bot ${i + 1}`,
       oninput: (e) => { cfg.bots[i] = e.target.value; refresh(); } }),
     el("button", { type: "button", class: "ghost", "aria-label": "Togli bot", onclick: () => { cfg.bots.splice(i, 1); setup(); } }, "✕")));
 
   const nameRows = () => cfg.names.map((n, i) => el("div", { class: "nrow" },
-    el("input", { type: "text", value: n, maxlength: "16", placeholder: `Giocatore ${i + 1}`, "aria-label": `Nome giocatore ${i + 1}`,
+    el("input", { type: "text", value: n, maxlength: "16", placeholder: i === 0 ? "Il tuo nome" : `Giocatore ${i + 1}`, "aria-label": `Nome giocatore ${i + 1}`,
       oninput: (e) => { cfg.names[i] = e.target.value; refresh(); } }),
     cfg.names.length > 1 ? el("button", { type: "button", class: "ghost", "aria-label": "Rimuovi", onclick: () => { cfg.names.splice(i, 1); setup(); } }, "✕") : null));
 
@@ -587,7 +607,7 @@ function localPanel() {
     cfg.names.length < MAX_HUMANS ? el("button", { type: "button", class: "ghost", onclick: () => { cfg.names.push(""); setup(); } }, "+ Aggiungi persona") : null,
     cfg.bots.length ? el("span", { class: "label" }, "Bot") : null,
     cfg.bots.length ? el("div", { class: "names" }, botRows()) : null,
-    cfg.names.length + cfg.bots.length < 10 ? el("button", { type: "button", class: "ghost", onclick: () => askBotName(cfg.bots.length, (name) => { cfg.bots.push(name); setup(); }) }, "+ Aggiungi bot") : null,
+    cfg.names.length + cfg.bots.length < 10 ? el("button", { type: "button", class: "ghost", onclick: () => askBotName(plannedBots[cfg.bots.length] ?? "", (name) => { cfg.bots.push(name); setup(); }) }, "+ Aggiungi bot") : null,
     el("span", { class: "label" }, "Vittoria · decidetela prima di iniziare"),
     el("div", { class: "seg" }, winBtns),
     el("span", { class: "label" }, "Cambia mano · carte nuove"),
@@ -599,21 +619,50 @@ function localPanel() {
     startBtn);
 }
 
+// Il primo giocatore ha l'avatar del suo profilo; gli altri (persone e bot) ne prendono uno diverso, finché ce ne sono.
+/** @param {string[]} ids @returns {Record<string, number>} */
+function assignLocalAvatars(ids) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  const used = new Set(); let next = 0;
+  ids.forEach((id, i) => {
+    let a = i === 0 ? loadProfile().avatar : -1;
+    if (a < 0 || used.has(a)) { while (used.has(next % AVATARS.length) && used.size < AVATARS.length) next++; a = next % AVATARS.length; next++; }
+    used.add(a); out[id] = a;
+  });
+  return out;
+}
+/** I nomi (dei personaggi) che avranno i bot di una partita locale con questi numeri. */
+function localBotNames(humans, bots) {
+  const hs = Array.from({ length: humans }, (_, i) => `h${i}`), bs = Array.from({ length: bots }, (_, i) => `b${i}`);
+  const av = assignLocalAvatars([...hs, ...bs]);
+  return bs.map((id) => personaFor(av[id]).breve);
+}
+/** L'avatar che la stanza darà al prossimo bot: il primo libero (stessa regola di pickAvatar nella stanza). */
+function nextRoomAvatar(players) {
+  const n = AVATARS.length;
+  for (let i = 0; i < n; i++) if (!players.some((p) => p.avatar === i)) return i;
+  return players.length % n;
+}
+
 function start() {
   dropFocus();   // un nome appena scritto: la tastiera non deve restare aperta (né ricomparire) in partita
   unlocked = true;
   applySettings();
   const names = cfg.names.map((n, i) => (n || "").trim().slice(0, 16) || `Giocatore ${i + 1}`);
-  const bots = cfg.bots.map((n, i) => ({ id: `b${i}`, name: n.trim() || BOT_SUGGEST[i % BOT_SUGGEST.length], isBot: true }));
-  const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...bots];
-  // Il primo giocatore ha l'avatar del suo profilo; gli altri (persone e bot) ne prendono uno diverso, finché ce ne sono.
-  localAvatars = {};
-  { const used = new Set(); let next = 0;
-    players.forEach((p, i) => {
-      let a = i === 0 ? loadProfile().avatar : -1;
-      if (a < 0 || used.has(a)) { while (used.has(next % AVATARS.length) && used.size < AVATARS.length) next++; a = next % AVATARS.length; next++; }
-      used.add(a); localAvatars[p.id] = a;
-    }); }
+  if (names[0] !== "Tu" && !names[0].startsWith("Giocatore ")) rememberName(names[0]);   // il profilo non ha ancora un nome: questo diventa il suo
+  /** @type {import("../types/cah.js").PlayerInput[]} */
+  const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...cfg.bots.map((n, i) => ({ id: `b${i}`, name: n.trim(), isBot: true }))];
+  localAvatars = assignLocalAvatars(players.map((p) => p.id));
+  // Un bot senza nome (o con il nome di un personaggio) si chiama come il suo personaggio; due uguali si distinguono con un numero.
+  for (const p of players) {
+    if (!p.isBot) continue;
+    if (!p.name || isPersonaName(p.name)) p.name = personaFor(localAvatars[p.id]).breve;
+    const taken = new Set(players.filter((q) => q !== p && q.name).map((q) => q.name));
+    for (let n = 2; taken.has(p.name); n++) p.name = `${p.name.replace(/ \d+$/, "")} ${n}`.slice(0, 16);
+  }
+  // Ogni bot ha l'umorismo del suo personaggio (quello del suo avatar): guida le carte che pesca e gioca, e le risposte che premia da Re.
+  for (const p of players) if (p.isBot) p.humor = personaFor(localAvatars[p.id]).humor;
   // Mazzo base spento e mazzi personali senza carte nere (o bianche): la partita non può partire.
   const deck = deckFor();
   if (!deck.black.length || !deck.white.length) {
@@ -2197,17 +2246,18 @@ function render() {
 
   // Una scheda per giocatore: il volto del suo avatar in un cerchio, il nome e il punteggio. Il Re ha la scheda arancione;
   // chi ha già risposto ha il cerchio verde (nessuna scritta: il Re e lo stato restano leggibili anche per chi non vede i colori).
-  // Online la scheda si tocca: si apre quella del giocatore, con le sue statistiche.
-  const board = el("div", { class: "board", role: online ? "group" : "list", ...(online ? { "aria-label": "Giocatori" } : {}) },
+  // La scheda si tocca per aprire quella del giocatore: online tutte (con le statistiche), in locale solo i bot (con la loro descrizione).
+  const board = el("div", { class: "board", role: "group", "aria-label": "Giocatori" },
     s.players.map((p) => {
       const won = s.phase === "roundEnd" && game.lastWinner === p.id;
       const isRe = p.id === s.judgeId;
-      const open = online ? () => { Sound.play("tap"); openPlayerCard(p, s); } : null;
+      const tappable = !!online || !!p.isBot;
+      const open = tappable ? () => { Sound.play("tap"); openPlayerCard(p, s); } : null;
       return el("div", {
         class: ["seat", isRe ? "judge" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
-          p.id === viewer && !isRe ? "turn" : "", online ? "tappable" : ""].join(" "),
-        role: online ? "button" : "listitem",
-        ...(online ? { tabindex: "0", "aria-haspopup": "dialog", onclick: open,
+          p.id === viewer && !isRe ? "turn" : "", tappable ? "tappable" : ""].join(" "),
+        role: tappable ? "button" : "group",
+        ...(tappable ? { tabindex: "0", "aria-haspopup": "dialog", onclick: open,
           onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } } : {}),
         "aria-label": `${p.name}${isRe ? ", Re" : ""}${s.phase === "playing" && p.hasPlayed ? ", ha risposto" : ""}, ${p.score} ${p.score === 1 ? "punto" : "punti"}`,
       },
@@ -2811,12 +2861,10 @@ function exitGame() {
 }
 
 // Il nome da usare in stanza: quello scritto qui l'ultima volta, altrimenti quello del profilo (già inserito, modificabile).
-// Se il profilo non ha ancora un nome, quello scelto per la stanza diventa anche il nome del profilo.
 function rememberOnlineName(name) {
   onlineName = name;
-  const p = loadProfile();
-  onlineNameFor = p.name;
-  if (name && !p.name) { saveProfile({ ...p, name: name.slice(0, 16) }); refreshStatCard(); }
+  onlineNameFor = loadProfile().name;
+  rememberName(name);
 }
 function onlinePanel() {
   const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: (onlineName && onlineNameFor === loadProfile().name ? onlineName : loadProfile().name || onlineName) || "",
@@ -3019,7 +3067,7 @@ function renderLobby() {
         isHost && !ok ? el("p", { class: "hidden-msg" }, "Servono almeno 3 giocatori: aggiungi dei bot se siete meno.") : null,
         // Con pochi amici: l'ospite aggiunge dei bot (con il nome che sceglie), che giocano sul suo telefono.
         isHost ? el("div", { class: "pack-row" },
-          el("button", { type: "button", disabled: total >= 10, onclick: () => askBotName(st.players.filter((p) => p.isBot).length, (name) => netSend({ type: "addBot", name })) }, "Aggiungi bot"),
+          el("button", { type: "button", disabled: total >= 10, onclick: () => askBotName(personaFor(nextRoomAvatar(st.players)).breve, (name) => netSend({ type: "addBot", name })) }, "Aggiungi bot"),
           el("button", { type: "button", disabled: !st.players.some((p) => p.isBot), onclick: () => netSend({ type: "removeBot" }) }, "Togli bot")) : null,
         el("button", { type: "button", class: "ghost", onclick: exitGame }, "Esci dalla stanza"))));
 }

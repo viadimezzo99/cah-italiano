@@ -18,13 +18,13 @@ export type Governments = Record<string, string>;
 
 // ---- Carte
 
-export interface WhiteCard { id: string; text: string; cat?: string; family?: string; }
+export interface WhiteCard { id: string; text: string; cat?: string; family?: string; /** tipo di umorismo: una o due lettere tra i, f, s, c (vedi src/humor.js) */ hum?: string; }
 export interface BlackCard { id: string; text: string; blanks: number; cat?: string; }
 export interface CardSet { white: WhiteCard[]; black: BlackCard[]; }
 
 // ---- Partita
 
-export interface PlayerInput { id: string; name: string; isBot?: boolean; }
+export interface PlayerInput { id: string; name: string; isBot?: boolean; /** umorismo di un bot: ignorante, forbito, sessuale o cupo */ humor?: string; }
 /** Carte già uscite nella stanza: sopravvive alle partite. */
 export interface CardPool { white: Set<string>; black: Set<string>; }
 export interface GameOptions {

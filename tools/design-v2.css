@@ -470,3 +470,8 @@ body.no-motion .fs { transition: none; }
 .pcs-nums .hc-num .n { font-size: 20px; text-shadow: 0 1px 6px #000c; }
 .pcs-nums .hc-num .l { font-size: 11px; }
 .pcs-none { margin: 0; font-size: 13px; opacity: .85; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.pcs-bio { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .22); font-size: 13.5px; line-height: 1.4; }
+.pcs-bio > p { margin: 0; text-wrap: pretty; }
+.pcs-persona { font-weight: 800; font-size: 14.5px; letter-spacing: .01em; }
+.pcs-taste { font-size: 12.5px; opacity: .9; }
+.pcs-taste strong { font-weight: 800; }

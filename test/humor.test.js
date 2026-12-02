@@ -1,0 +1,137 @@
+// Umorismo dei bot: le carte hanno un'etichetta, i bot pescano, giocano e premiano secondo il loro tipo di umorismo.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Game, seededRng } from "../src/game.js";
+import { HUMOR_CODES, HUMORS, PERSONAS, affinity, cardHumor, guessHumor, personaFor } from "../src/humor.js";
+
+const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
+const TYPES = Object.keys(HUMOR_CODES);
+const likedBy = (humor, hum) => affinity(humor, hum) > 0;
+
+test("le carte del mazzo base hanno un'etichetta valida e ogni tipo ha abbastanza carte", () => {
+  const withHum = cards.white.filter((c) => c.hum);
+  assert.ok(withHum.length > 400, `carte etichettate: ${withHum.length}`);
+  for (const c of withHum) assert.match(c.hum, /^[ifsc]{1,2}$/, `${c.id}: ${c.hum}`);
+  for (const t of TYPES) {
+    const n = cards.white.filter((c) => c.hum?.[0] === HUMOR_CODES[t]).length;
+    assert.ok(n >= 60, `${t}: ${n} carte principali`);
+  }
+});
+
+test("i personaggi: uno per avatar, ogni tipo di umorismo ne ha almeno due, tutto descritto", () => {
+  assert.equal(PERSONAS.length, 8);
+  for (const p of PERSONAS) { assert.ok(HUMORS[p.humor], p.nome); assert.ok(p.nome && p.testo.length > 40); }
+  for (const t of TYPES) assert.ok(PERSONAS.filter((p) => p.humor === t).length >= 2, `${t}: personaggi`);
+  assert.equal(personaFor(8).nome, PERSONAS[0].nome, "l'indice fuori elenco si riporta dentro");
+  assert.equal(personaFor(-1).nome, PERSONAS[7].nome);
+});
+
+test("affinità: principale 1, secondario più basso, antipatia negativa, altro 0", () => {
+  assert.equal(affinity("sessuale", "s"), 1);
+  assert.equal(affinity("sessuale", "is"), 0.55);
+  assert.equal(affinity("sessuale", "i"), 0);
+  assert.ok(affinity("forbito", "i") < 0 && affinity("ignorante", "f") < 0);
+  assert.equal(affinity("cupo", "s"), 0);
+  assert.equal(affinity("cupo", ""), 0);
+  assert.equal(affinity(null, "c"), 0);
+});
+
+test("carte senza etichetta (scritte a mano): si indovina dalle parole", () => {
+  assert.equal(guessHumor("Una serata di sesso sfrenato.")[0], "s");
+  assert.equal(guessHumor("Il cancro e la morte.")[0], "c");
+  assert.equal(guessHumor("Una cacca gigante.")[0], "i");
+  assert.equal(guessHumor("La filosofia di Nietzsche.")[0], "f");
+  assert.equal(guessHumor("Un cappello."), "");
+  assert.equal(cardHumor({ text: "Il sesso.", hum: "f" }), "f", "l'etichetta del mazzo vince sull'indovinare");
+});
+
+const mkPlayers = () => [
+  { id: "g", name: "Gatto", isBot: true, humor: "forbito" },
+  { id: "p", name: "Patata", isBot: true, humor: "ignorante" },
+  { id: "s", name: "Sigaretta", isBot: true, humor: "sessuale" },
+  { id: "a", name: "Anguria", isBot: true, humor: "cupo" },
+  { id: "h", name: "Umano" },
+];
+const humOf = (game, id) => game.humById.get(id) ?? "";
+
+test("un umorismo per volta: un giocatore umano non ne ha, e un umorismo strano non conta", () => {
+  const g = new Game([{ id: "a", name: "A", humor: "cupo" }, { id: "b", name: "B", isBot: true, humor: "boh" }, { id: "c", name: "C", isBot: true }], cards, { rng: seededRng(1) });
+  assert.deepEqual(g.players.map((p) => p.humor), [null, null, null], "solo i bot validi hanno un umorismo");
+  assert.deepEqual(g.publicState("a").players.map((p) => p.humor), [null, null, null]);
+});
+
+test("la mano dei bot è piena delle carte del loro umorismo, più di quella degli altri", () => {
+  const share = Object.fromEntries(TYPES.map((t) => [t, []]));
+  const human = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    const game = new Game(mkPlayers(), cards, { rng: seededRng(seed), winScore: 99 });
+    game.start();
+    for (const p of game.players) {
+      const hands = p.hand.map((id) => humOf(game, id));
+      if (p.isBot) share[p.humor].push(hands.filter((h) => likedBy(p.humor, h)).length / hands.length);
+      else human.push(...TYPES.map((t) => hands.filter((h) => likedBy(t, h)).length / hands.length));
+    }
+  }
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  for (const t of TYPES) {
+    assert.ok(avg(share[t]) >= 0.6, `${t}: ${avg(share[t]).toFixed(2)} delle carte in mano sono del suo tipo`);
+    assert.ok(avg(share[t]) > avg(human) + 0.2, `${t} (${avg(share[t]).toFixed(2)}) contro una mano a caso (${avg(human).toFixed(2)})`);
+  }
+});
+
+test("i bot giocano le carte del loro umorismo, e il Re bot premia le risposte che gli somigliano", () => {
+  const played = Object.fromEntries(TYPES.map((t) => [t, { liked: 0, all: 0 }]));
+  const judge = { good: 0, total: 0 };
+  for (let seed = 1; seed <= 30; seed++) {
+    const game = new Game(mkPlayers(), cards, { rng: seededRng(100 + seed), winScore: 99 });
+    game.start();
+    for (let round = 0; round < 12; round++) {
+      // L'umano gioca a caso; i bot secondo il loro gusto.
+      const re = game.judge;
+      if (re.id !== "h") game.autoPlay("h");
+      game.playBots();
+      for (const p of game.players) {
+        if (!p.isBot || p.id === re.id) continue;
+        for (const id of game.submissions.get(p.id)) {
+          played[p.humor].all++;
+          if (likedBy(p.humor, humOf(game, id))) played[p.humor].liked++;
+        }
+      }
+      assert.equal(game.phase, "judging");
+      if (re.isBot) {
+        // Le risposte in gara: se ce n'è almeno una che gli piace e almeno una che non gli piace, deve scegliere una che gli piace.
+        const taste = game.revealOrder.map((pid) => game.submissions.get(pid).reduce((s, id) => s + affinity(re.humor, humOf(game, id)), 0));
+        const best = Math.max(...taste);
+        const idx = game.botChoice();
+        if (best >= 1 && Math.min(...taste) < best) { judge.total++; if (taste[idx] >= 1) judge.good++; }
+        game.pick(re.id, idx);
+      } else {
+        game.pick(re.id, 0);
+      }
+      if (game.phase === "over") break;
+      game.nextRound();
+    }
+  }
+  for (const t of TYPES) assert.ok(played[t].liked / played[t].all >= 0.65, `${t}: gioca carte del suo tipo ${played[t].liked}/${played[t].all}`);
+  assert.ok(judge.total >= 20, `giudizi confrontabili: ${judge.total}`);
+  assert.ok(judge.good / judge.total >= 0.7, `il Re bot premia ciò che gli piace: ${judge.good}/${judge.total}`);
+});
+
+test("le giocate dei bot restano valide: il numero di carte e la grammatica (famiglie) non cambiano", () => {
+  const game = new Game(mkPlayers(), cards, { rng: seededRng(7), winScore: 99 });
+  game.start();
+  for (let round = 0; round < 15; round++) {
+    const re = game.judge;
+    if (re.id !== "h") game.autoPlay("h");
+    game.playBots();
+    for (const p of game.players) {
+      if (p.id === re.id) continue;
+      assert.equal(game.submissions.get(p.id).length, game.currentBlack.blanks);
+    }
+    game.pick(re.id, re.isBot ? game.botChoice() : 0);
+    if (game.phase === "over") break;
+    game.nextRound();
+    for (const p of game.players) assert.equal(p.hand.length, 10, "la mano torna a 10 carte");
+  }
+});

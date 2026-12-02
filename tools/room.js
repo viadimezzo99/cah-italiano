@@ -10,7 +10,6 @@ const ROOM_AVATARS = 8;
 const ROOM_WIN_SCORES = [3, 5, 8];
 const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // niente I, L, O, 0, 1
 const ROOM_PAUSE_MS = 4000;
-const BOT_NAMES = ["Tana", "Tega", "Tino", "Tone", "Jack"];
 
 function randomHex(bytes) {
   const b = new Uint8Array(bytes);
@@ -157,7 +156,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     // Il registro delle carte uscite resta alla stanza: le partite successive non ripetono carte.
     room.pool ??= { white: new Set(), black: new Set() };
     room.game = new Game(
-      room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot })),
+      // Un bot ha l'umorismo del suo personaggio (quello del suo avatar): vedi humor.js.
+      room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, humor: p.isBot ? personaFor(p.avatar).humor : undefined })),
       deck,
       { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3 },
     );
@@ -389,11 +389,13 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può aggiungere bot");
         if (room.game) throw new Error("La partita è già in corso");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
-        // Il nome lo sceglie l'ospite; se manca, ne viene dato uno di fantasia.
+        // Il nome lo sceglie l'ospite; se manca (o è il nome di un personaggio), il bot si chiama come il personaggio del suo avatar.
         const chosen = String(msg.name ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
+        const avatar = pickAvatar(room, null);
+        let name = chosen && !isPersonaName(chosen) ? chosen : personaFor(avatar).breve;
         const used = new Set(room.players.map((p) => p.name));
-        const name = chosen || BOT_NAMES.find((n) => !used.has(n)) || `Giocatore ${room.players.length + 1}`;
-        room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar: pickAvatar(room, null) });
+        for (let n = 2; used.has(name); n++) name = `${name.replace(/ \d+$/, "")} ${n}`.slice(0, 16);
+        room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar });
         broadcast(room);
         return;
       }

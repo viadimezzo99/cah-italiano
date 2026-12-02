@@ -2,6 +2,7 @@
 // sono tutti nello stesso <script type="module"> (vedi tools/build_web.py).
 import type * as GameMod from "../src/game.js";
 import type * as Agree from "../src/agreement.js";
+import type * as Humor from "../src/humor.js";
 import type { CardSet } from "./cah.js";
 
 declare global {
@@ -29,6 +30,12 @@ declare global {
   const NOUN_FAMILIES: typeof Agree.NOUN_FAMILIES;
   const acceptsAt: typeof Agree.acceptsAt;
   const blankAccepts: typeof Agree.blankAccepts;
+  // Umorismo dei bot (src/humor.js)
+  const HUMORS: typeof Humor.HUMORS;
+  const PERSONAS: typeof Humor.PERSONAS;
+  const personaFor: typeof Humor.personaFor;
+  const isPersonaName: typeof Humor.isPersonaName;
+  const affinity: typeof Humor.affinity;
   // Dati incorporati dal build
   const CARDS: CardSet;
   // Firebase (script esterno, versione compat): solo per le stanze online.

@@ -46,6 +46,20 @@ Il controllo gira anche su GitHub prima di compilare l'APK.
 I primi quattro sono personaggi del Memory (`tools/memory`); gli altri sono illustrazioni in `tools/avatars/src`, ritagliate dallo sfondo
 e portate nello stesso formato (280x400) da `tools/avatars/make_avatars.py` (serve rembg). `order.json` dà l'ordine nel selettore del profilo.
 
+## Bot e umorismo
+
+Ogni avatar è un personaggio con un tipo di umorismo (`src/humor.js`: **ignorante**, **forbito**, **sessuale**, **cupo**/nero, due personaggi
+ciascuno). Un bot ha l'umorismo del personaggio del suo avatar e, di default, ne porta il nome (Micio, Spina, Tino, Pingo, Fumo, Burrino, Gorgo, Melo).
+Le carte bianche hanno un'etichetta `hum` in `data/cards.json` (una o due lettere: `i` `f` `s` `c`, la prima è il tipo principale):
+la tabella si modifica in `tools/humor/tags_raw.txt` e si riapplica con `python3 tools/humor/merge_tags.py`. Le carte senza etichetta
+(quelle scritte dai giocatori) si indovinano dalle parole (`guessHumor`). Il motore (`Game`, opzione `humor` del giocatore bot) usa l'umorismo in tre punti:
+- **mano**: un bot pesca, spesso (`BOT_HAND_BIAS`), carte del suo tipo; ogni turno le carte che ci stanno grammaticalmente sono quelle del suo gusto, se ce ne sono;
+- **giocata**: tra le carte che ci stanno, gioca la più vicina al suo gusto (con un po' di caso, `BOT_PLAY_NOISE`);
+- **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
+
+Toccando un bot in partita (locale e online) si apre la sua scheda: personaggio, umorismo e ciò che gli piace. Online, toccando una persona si
+aprono invece le sue statistiche (le manda il suo telefono entrando in stanza).
+
 ## Musica
 
 Quattro brani per la home (`tools/music/menu-1..4.mp3`, alternati con dissolvenza incrociata in ordine mescolato, mai ripartendo
@@ -72,7 +86,7 @@ Per avere il percorso pulito si può aggiungere, accanto alla regola di `rooms` 
 - Punteggio per la vittoria: le regole non lo fissano; ora è 8 di default, configurabile.
 - Timeout e scelta casuale: implementati come `autoPlay` e `autoPick`; i tempi li decide la stanza.
 - Correzione di articoli e genere: non ancora implementata.
-- Bot: al momento giocano a caso; una strategia migliore si può aggiungere senza cambiare il motore.
+- Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
 
 ## Licenza
 
