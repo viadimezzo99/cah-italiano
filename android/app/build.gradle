@@ -10,8 +10,8 @@ android {
         applicationId 'it.cah.gioco'
         minSdk 24
         targetSdk 34
-        versionCode 54
-        versionName '0.2.52'
+        versionCode 55
+        versionName '0.2.53'
     }
 
     // Firma fissa: la stessa chiave in ogni build, così l'aggiornamento si installa sopra la versione precedente.
