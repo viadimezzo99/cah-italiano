@@ -410,21 +410,30 @@ button.ghost.reshuffle:disabled { opacity: .55; }
 .fs.drag .fs-bubble { opacity: 1; }
 body.no-motion .fs { transition: none; }
 
-/* --- Schede dei giocatori in alto: il volto dell'avatar in un cerchio, il nome e il punteggio. Nient'altro. ------------------------- */
-.board { gap: 8px; padding: 3px 2px 5px; }
+/* --- Schede dei giocatori in alto: verticali e strette, così stanno (quasi) sempre tutte in vista. ---------------------------------
+   Il volto dell'avatar in un cerchio, il punteggio in un piccolo tondo sul suo angolo, il nome sotto. Nient'altro.
+   Se i giocatori sono tanti (7-10 online) la fila scorre e il bordo sfuma dal lato in cui ce ne sono altri. */
+.board { gap: 4px; padding: 4px 2px 5px; }
 .board > .seat {
-  flex: 1 1 0; min-width: 104px; display: flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px;
-  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 999px;
+  position: relative; flex: 1 1 0; min-width: 50px; max-width: 96px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+  gap: 3px; padding: 6px 3px 5px; text-align: center;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 18px;
   background: var(--paper); color: var(--fg); box-shadow: none;
 }
-.seat .av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #2a221c; display: block;
+/* Pochi giocatori: le schede non si allargano oltre misura, restano al centro. I margini automatici valgono 0 se la fila scorre. */
+.board > .seat:first-child { margin-left: auto; }
+.board > .seat:last-child { margin-right: auto; }
+.seat .av { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #2a221c; display: block;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--muted) 55%, transparent); transition: box-shadow .3s; }
-.seat .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.05; }
-.seat .name { font-size: 12.5px; font-weight: 700; max-width: 100%; }
-.seat .pts { font-size: 21px; font-weight: 800; margin-top: 1px; transform-origin: left center; }
+.seat .who { display: block; width: 100%; min-width: 0; line-height: 1.15; }
+.seat .name { font-size: 12px; font-weight: 700; max-width: 100%; text-align: center; }
+.seat .pts { position: absolute; top: 2px; left: calc(50% + 4px); min-width: 19px; height: 19px; padding: 0 5px; margin: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 12px; line-height: 1; transform-origin: center;
+  background: var(--fg); color: var(--bg); box-shadow: 0 0 0 2px var(--paper); }
 /* Il Re: scheda arancione e cerchio bianco. Chi ha già risposto: cerchio verde. Chi deve giocare adesso: filo scuro attorno alla scheda. */
 .board > .seat.judge { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.seat.judge .name, .seat.judge .pts { color: var(--on-accent); }
+.seat.judge .name { color: var(--on-accent); }
+.seat.judge .pts { color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
 .seat.judge .av { box-shadow: 0 0 0 2.5px #fff; }
 .seat.played .av { box-shadow: 0 0 0 3px var(--ok); }
 .seat.turn { box-shadow: 0 0 0 2px var(--fg); }
@@ -432,10 +441,12 @@ body.no-motion .fs { transition: none; }
 /* Niente "RE ·" né spunta davanti al nome, né segnalini dei punti. */
 .seat.judge .name::before, .seat.played .name::before { content: none; }
 .seat .marks { display: none; }
+.board.fade-x.more-l { --fl: 32px; }
+.board.fade-x.more-r { --fr: 32px; }
 @media (max-height: 640px) {
-  .board > .seat { padding: 4px 10px 4px 4px; min-width: 96px; }
-  .seat .av { width: 34px; height: 34px; }
-  .seat .pts { font-size: 19px; }
+  .board > .seat { padding: 4px 3px 4px; gap: 2px; }
+  .seat .av { width: 30px; height: 30px; }
+  .seat .pts { font-size: 11px; min-width: 17px; height: 17px; left: calc(50% + 2px); }
 }
 /* Sala d'attesa: un piccolo volto accanto a ogni nome. */
 .plist li { display: flex; align-items: center; gap: 8px; }

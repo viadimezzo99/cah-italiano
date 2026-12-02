@@ -235,13 +235,7 @@ input, textarea { caret-color: var(--accent); }
   mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
 .fade-x.more-l { --fl: 36px; }
 .fade-x.more-r { --fr: 36px; }
-/* Contatori "+N" sopra i lati sfumati della fila dei giocatori. */
 .board-wrap { position: relative; min-width: 0; }
-.more-badge { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; min-width: 30px; height: 26px; padding: 0 8px;
-  border: none; border-radius: 13px; background: var(--fg); color: var(--bg); font: 700 12px/26px system-ui, sans-serif; cursor: pointer;
-  box-shadow: 0 4px 10px -4px rgba(0,0,0,.5); }
-.more-badge.l { left: 2px; }
-.more-badge.r { right: 2px; }
 /* Chi ha già risposto: spunta verde accanto al nome e sottolineatura verde. */
 .seat.played { border-bottom-color: var(--ok); }
 .seat.played .name::before { content: "✓ "; color: var(--ok); font-weight: 800; }

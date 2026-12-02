@@ -378,6 +378,22 @@ function tintFrom(img, card) {
     card.style.setProperty("--tint", `rgb(${r}, ${g}, ${b})`);
   } catch { /* immagine non leggibile: resta il colore di base */ }
 }
+// Tinta della scheda per avatar: si calcola una volta sola, così cambiando avatar la scheda non lampeggia.
+const tintCache = new Map();
+function applyTint(card, avatar) {
+  const av = AVATARS[avatar];
+  if (!av) return;
+  const hit = tintCache.get(avatar);
+  if (hit) { card.style.setProperty("--tint", hit); return; }
+  // Il colore della carta viene dallo sfondo dell'illustrazione originale (quella con la cornice, senza ritagli).
+  const src = new Image();
+  src.onload = () => {
+    tintFrom(src, card);
+    const v = card.style.getPropertyValue("--tint");
+    if (v) tintCache.set(avatar, v);
+  };
+  src.src = av.bg;
+}
 function statCard(p) {
   const nums = [["Partite", p.games], ["Vittorie", p.wins], ["Round", p.rounds], ["Memory", p.jolly]];
   const av = AVATARS[p.avatar];
@@ -386,21 +402,35 @@ function statCard(p) {
     img ? el("span", { class: "hc-art" }, img) : null,
     el("span", { class: "hc-title display" }, p.name || "Il tuo nome"),
     el("span", { class: "hc-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l)))));
-  // Il colore della carta viene dallo sfondo dell'illustrazione originale (quella con la cornice, senza ritagli).
-  if (av) {
-    const src = new Image();
-    src.onload = () => tintFrom(src, card);
-    src.src = av.bg;
-  }
+  applyTint(card, p.avatar);
+  card.dataset.avatar = String(p.avatar);
   return card;
+}
+// La scheda in home segue il profilo mentre lo si cambia (nome, avatar, statistiche), senza ricostruirla.
+function refreshStatCard() {
+  const card = /** @type {HTMLElement|null} */ (document.querySelector(".hc-stats"));
+  if (!card) return;
+  const p = loadProfile();
+  const title = card.querySelector(".hc-title");
+  const text = p.name || "Il tuo nome";
+  if (title && title.textContent !== text) title.textContent = text;
+  if (card.dataset.avatar !== String(p.avatar)) {
+    const av = AVATARS[p.avatar];
+    const img = /** @type {HTMLImageElement|null} */ (card.querySelector(".hc-avatar"));
+    if (av && img) img.src = av.cut;
+    card.dataset.avatar = String(p.avatar);
+    applyTint(card, p.avatar);
+  }
+  const vals = [p.games, p.wins, p.rounds, p.jolly];
+  card.querySelectorAll(".hc-num .n").forEach((n, i) => { const v = String(vals[i] ?? 0); if (n.textContent !== v) n.textContent = v; });
 }
 function openProfile() {
   let bg;
-  const close = () => { closeSheet(bg); setTimeout(() => document.querySelector(".hc-stats")?.replaceWith(statCard(loadProfile())), 180); };
+  const close = () => { closeSheet(bg); refreshStatCard(); };
   const p = loadProfile();
   // Nome: si aggiorna mentre si scrive; sulla carta compare alla chiusura del foglio.
   const name = el("input", { type: "text", maxlength: "16", value: p.name || "", placeholder: "Il tuo nome", "aria-label": "Il tuo nome",
-    oninput: (e) => saveProfile({ ...loadProfile(), name: e.target.value.replace(/\s+/g, " ").trim() }) });
+    oninput: (e) => { saveProfile({ ...loadProfile(), name: e.target.value.replace(/\s+/g, " ").trim() }); refreshStatCard(); } });
   // Avatar: si scorrono le carte del Memory con le frecce, senza elenchi.
   const pv = el("img", { class: "prof-img", src: AVATARS[p.avatar]?.cut ?? "", alt: "", draggable: "false" });
   const step = (d) => () => {
@@ -409,6 +439,7 @@ function openProfile() {
     const a = (q.avatar + d + n) % n;
     saveProfile({ ...q, avatar: a });
     pv.src = AVATARS[a].cut;
+    refreshStatCard();
   };
   const stepper = el("div", { class: "prof-av" },
     el("button", { type: "button", class: "ghost round", "aria-label": "Avatar precedente", onclick: step(-1) }, "‹"),
@@ -2429,6 +2460,7 @@ let joinedCode = null;     // stanza a cui sono collegato come giocatore
 let onlineWin = 5;
 let homeTab = "home";   // "local" | "online" nella schermata iniziale
 let onlineName = "";
+let onlineNameFor = "";   // il nome del profilo nel momento in cui si è scritto quello della stanza: se poi il profilo cambia, vale il profilo
 let onlineError = "";
 
 const loadSession = () => {
@@ -2742,23 +2774,31 @@ function exitGame() {
   setup();
 }
 
+// Il nome da usare in stanza: quello scritto qui l'ultima volta, altrimenti quello del profilo (già inserito, modificabile).
+// Se il profilo non ha ancora un nome, quello scelto per la stanza diventa anche il nome del profilo.
+function rememberOnlineName(name) {
+  onlineName = name;
+  const p = loadProfile();
+  onlineNameFor = p.name;
+  if (name && !p.name) { saveProfile({ ...p, name: name.slice(0, 16) }); refreshStatCard(); }
+}
 function onlinePanel() {
-  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: onlineName,
-    oninput: (e) => { onlineName = e.target.value; } });
+  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: (onlineName && onlineNameFor === loadProfile().name ? onlineName : loadProfile().name || onlineName) || "",
+    oninput: (e) => { onlineName = e.target.value; onlineNameFor = loadProfile().name; } });
   const codeIn = el("input", { type: "text", maxlength: "4", placeholder: "Codice", "aria-label": "Codice stanza",
     style: "text-transform:uppercase", oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } });
   return el("div", { class: "panel" },
     el("span", { class: "label" }, "Il tuo nome"),
     nameIn,
     el("button", { type: "button", class: "primary", onclick: () => {
-      onlineError = ""; onlineName = nameIn.value.trim();
+      onlineError = ""; rememberOnlineName(nameIn.value.trim());
       toast("Mi collego al server…");
       createRoom(onlineName).catch((err) => { onlineError = err.message; onlineMenu(); });
     } }, "Crea una stanza"),
     el("span", { class: "label" }, "Entra con un codice"),
     el("div", { class: "nrow" }, codeIn,
       el("button", { type: "button", onclick: () => {
-        onlineError = ""; onlineName = nameIn.value.trim();
+        onlineError = ""; rememberOnlineName(nameIn.value.trim());
         toast("Mi collego al server…");
         joinRoom(codeIn.value.trim().toUpperCase(), onlineName).catch((err) => { onlineError = err.message; onlineMenu(); });
       } }, "Entra")),
@@ -2806,7 +2846,6 @@ function updateFade(r) {
   r.classList.toggle("fade-x", scrollsX);
   r.classList.toggle("more-l", scrollsX && r.scrollLeft > 2);
   r.classList.toggle("more-r", scrollsX && r.scrollLeft < max - 2);
-  if (r.classList.contains("board")) updateMoreBadges(r);
 }
 /** @param {ParentNode} [root] */
 function refreshFades(root = document) {
@@ -2840,29 +2879,9 @@ function playerAvatar(p) {
   return typeof p.avatar === "number" ? p.avatar : (localAvatars[p.id] ?? 0);
 }
 
-// Fila dei giocatori con un contatore per lato: "+2" dice quanti posti restano fuori vista; toccandolo la fila scorre lì.
+// Fila dei giocatori: se non stanno tutti in vista scorre, e il bordo sfuma dal lato in cui ce ne sono altri.
 function boardWrap(board) {
-  const badge = (side) => el("button", { type: "button", class: `more-badge ${side}`, hidden: true, "aria-label": side === "l" ? "Giocatori a sinistra" : "Giocatori a destra",
-    onclick: () => board.scrollBy({ left: (side === "l" ? -1 : 1) * board.clientWidth * 0.8, behavior: motionOn() ? "smooth" : "auto" }) });
-  return el("div", { class: "board-wrap" }, board, badge("l"), badge("r"));
-}
-/** @param {Element} board */
-function updateMoreBadges(board) {
-  const wrap = board.parentElement;
-  if (!wrap || !wrap.classList.contains("board-wrap")) return;
-  const b = board.getBoundingClientRect();
-  let left = 0, right = 0;
-  for (const seat of board.children) {
-    const r = seat.getBoundingClientRect();
-    if (r.left + r.width / 2 < b.left) left++;
-    else if (r.left + r.width / 2 > b.right) right++;
-  }
-  for (const [side, n] of [["l", left], ["r", right]]) {
-    const el2 = /** @type {HTMLElement|null} */ (wrap.querySelector(`.more-badge.${side}`));
-    if (!el2) continue;
-    el2.hidden = n === 0;
-    el2.textContent = `+${n}`;
-  }
+  return el("div", { class: "board-wrap" }, board);
 }
 
 // Con molti giocatori la fila scorre: chi ha appena vinto il turno, chi deve giocare e il Re restano in vista.
