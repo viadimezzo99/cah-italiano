@@ -2,7 +2,8 @@
 // quali carte gioca e quale risposta premia quando fa il Re. Le carte portano un'etichetta "hum" (data/cards.json):
 // una o due lettere, la prima è il tipo principale, la seconda (facoltativa) è secondaria.
 //   i = ignorante   f = forbito   s = sessuale   c = cupo (umorismo nero)
-// Le carte senza etichetta (per esempio quelle scritte a mano dai giocatori) si indovinano dalle parole, in modo grossolano.
+// Una carta può avere fino a quattro etichette (le scelgono i giocatori per le carte scritte da loro); la prima conta di più.
+// Le carte senza etichetta (per esempio quelle scritte a mano, se non se ne sceglie una) si indovinano dalle parole, in modo grossolano.
 
 export const HUMOR_CODES = { ignorante: "i", forbito: "f", sessuale: "s", cupo: "c" };
 
@@ -52,6 +53,16 @@ const GUESS = [
   ["f", /\b(filosof|storia\b|storic|scienz|scientific|letterat|poesi|romanzo|teatro|museo|latino|nietzsche|freud|edipo|bibbia|chiesa|papa\b|religion|politic|governo|democrazi|costituzion|economi|capitalism|marx|universo|big bang|evoluzion|darwin|cultura|universit|professor|paradoss|etic[ao]\b|moral[ei]\b|dottrina|diritt|giustizia|libert|rinascimento|medioevo|impero)/g],
 ];
 
+/** Il nome del tipo per ogni lettera dell'etichetta. */
+export const HUMOR_BY_CODE = Object.fromEntries(Object.entries(HUMOR_CODES).map(([name, code]) => [code, name]));
+
+/** Etichetta valida: solo le lettere i, f, s, c, senza ripetizioni, al massimo quattro, nell'ordine dato (la prima è la principale). */
+export function cleanHum(raw) {
+  const out = [];
+  for (const ch of String(raw ?? "").toLowerCase()) if (HUMOR_BY_CODE[ch] && !out.includes(ch)) out.push(ch);
+  return out.slice(0, 4).join("");
+}
+
 /** Etichetta indovinata dalle parole di una carta: fino a due lettere ("" se niente la tradisce). */
 export function guessHumor(text) {
   const t = String(text ?? "").toLowerCase();
@@ -69,7 +80,7 @@ const DISLIKES = { forbito: "i", ignorante: "f" };
 
 /**
  * Quanto una carta con quell'etichetta piace a chi ha quel tipo di umorismo: 1 se è il suo tipo principale,
- * poco più di mezzo se è quello secondario, un po' sotto zero se è il tipo che non sopporta, 0 altrimenti.
+ * poco più di mezzo se è tra gli altri tipi della carta, un po' sotto zero se è il tipo che non sopporta, 0 altrimenti.
  * @param {string|null|undefined} humor  "ignorante" | "forbito" | "sessuale" | "cupo"
  * @param {string} [hum]  etichetta della carta ("si", "f", "")
  */
@@ -77,7 +88,7 @@ export function affinity(humor, hum = "") {
   const code = humor ? HUMOR_CODES[humor] : undefined;
   if (!code || !hum) return 0;
   if (hum[0] === code) return 1;
-  if (hum[1] === code) return 0.55;
+  if (hum.includes(code)) return 0.55;
   return DISLIKES[humor] === hum[0] ? -0.4 : 0;
 }
 

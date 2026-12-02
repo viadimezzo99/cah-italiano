@@ -3,7 +3,7 @@
 
 Uso:  python3 tools/humor/merge_tags.py
 Ogni riga della tabella è "numero codici": i = ignorante, f = forbito, s = sessuale, c = cupo (umorismo nero); il primo
-codice è il principale, il secondo (facoltativo) è secondario. Una carta senza riga resta neutra (nessun campo "hum").
+codice è il principale, il secondo (facoltativo) è secondario. Una carta senza riga è neutra ("hum" vuoto).
 Da lanciare dopo classify_cards.mjs (che riscrive le carte): lo stesso file, un campo in più.
 """
 import json, pathlib
@@ -22,8 +22,7 @@ for line in (ROOT / "tools" / "humor" / "tags_raw.txt").read_text(encoding="utf-
 ids = {c["id"] for c in cards["white"]}
 assert set(tags) <= ids, sorted(set(tags) - ids)
 for c in cards["white"]:
-    c.pop("hum", None)
-    if c["id"] in tags:
-        c["hum"] = tags[c["id"]]
+    # Le carte senza riga sono neutre in modo esplicito ("hum" vuoto): il gioco non prova a indovinarne l'umorismo dalle parole.
+    c["hum"] = tags.get(c["id"], "")
 cards_path.write_text(json.dumps(cards, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-print(f"{len(tags)} carte con umorismo su {len(ids)}")
+print(f"{len(tags)} carte con umorismo su {len(ids)}, le altre sono neutre")

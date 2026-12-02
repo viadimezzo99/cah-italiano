@@ -12,7 +12,8 @@
    "id": "w002",
    "text": "Un momento di silenzio.",
    "cat": "Situazioni",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w003",
@@ -25,7 +26,8 @@
    "id": "w004",
    "text": "Un poliziotto onesto che non ha niente da perdere.",
    "cat": "Soggetti",
-   "family": "FRASE"
+   "family": "FRASE",
+   "hum": ""
   },
   {
    "id": "w005",
@@ -108,7 +110,8 @@
    "id": "w016",
    "text": "Cucina autentica messicana.",
    "cat": "Oggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w017",
@@ -121,7 +124,8 @@
    "id": "w018",
    "text": "Consulente.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w019",
@@ -295,7 +299,8 @@
    "id": "w043",
    "text": "Agricoltura.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w044",
@@ -343,7 +348,8 @@
    "id": "w050",
    "text": "Andare in picchiata.",
    "cat": "Azioni",
-   "family": "INFINITO"
+   "family": "INFINITO",
+   "hum": ""
   },
   {
    "id": "w051",
@@ -531,13 +537,15 @@
    "id": "w077",
    "text": "Montanti.",
    "cat": "Oggetti",
-   "family": "AGGETTIVO"
+   "family": "AGGETTIVO",
+   "hum": ""
   },
   {
    "id": "w078",
    "text": "Agente del servizio clienti.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w079",
@@ -599,13 +607,15 @@
    "id": "w087",
    "text": "Una colazione bilanciata.",
    "cat": "Oggetti",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w088",
    "text": "Scuole gestite da suore.",
    "cat": "Luoghi",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w471",
@@ -639,7 +649,8 @@
    "id": "w093",
    "text": "La squadra di ginnastica artistica cinese.",
    "cat": "Soggetti",
-   "family": "FRASE"
+   "family": "FRASE",
+   "hum": ""
   },
   {
    "id": "w094",
@@ -743,7 +754,8 @@
    "id": "w108",
    "text": "Essere ricco.",
    "cat": "Situazioni",
-   "family": "INFINITO"
+   "family": "INFINITO",
+   "hum": ""
   },
   {
    "id": "w109",
@@ -777,7 +789,8 @@
    "id": "w113",
    "text": "Natalie Portman.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w114",
@@ -797,7 +810,8 @@
    "id": "w116",
    "text": "Sean Connery.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w472",
@@ -810,13 +824,15 @@
    "id": "w118",
    "text": "Un operoso cinese.",
    "cat": "Soggetti",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w119",
    "text": "Un falco con un cappuccio in testa.",
    "cat": "Soggetti",
-   "family": "FRASE"
+   "family": "FRASE",
+   "hum": ""
   },
   {
    "id": "w120",
@@ -843,7 +859,8 @@
    "id": "w123",
    "text": "Campioni gratuiti.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w124",
@@ -870,7 +887,8 @@
    "id": "w127",
    "text": "Allattamento.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w128",
@@ -890,7 +908,8 @@
    "id": "w130",
    "text": "Faccia tosta.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w131",
@@ -924,7 +943,8 @@
    "id": "w135",
    "text": "Fantasmi.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w136",
@@ -979,7 +999,8 @@
    "id": "w143",
    "text": "Preadolescente.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w144",
@@ -1083,7 +1104,8 @@
    "id": "w158",
    "text": "Capodogli.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w159",
@@ -1152,7 +1174,8 @@
    "id": "w168",
    "text": "Emozioni.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w169",
@@ -1235,13 +1258,15 @@
    "id": "w180",
    "text": "Coccolarsi.",
    "cat": "Azioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w181",
    "text": "Rosso relativo.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w182",
@@ -1338,7 +1363,8 @@
    "id": "w195",
    "text": "Lievito.",
    "cat": "Oggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w196",
@@ -1351,7 +1377,8 @@
    "id": "w197",
    "text": "Mangiare l'ultimo bisonte.",
    "cat": "Azioni",
-   "family": "INFINITO"
+   "family": "INFINITO",
+   "hum": ""
   },
   {
    "id": "w198",
@@ -1385,7 +1412,8 @@
    "id": "w202",
    "text": "La forza.",
    "cat": "Situazioni",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w203",
@@ -1573,7 +1601,8 @@
    "id": "w229",
    "text": "Sole e arcobaleni.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w230",
@@ -1621,7 +1650,8 @@
    "id": "w236",
    "text": "Atteggiamento.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w237",
@@ -1837,7 +1867,8 @@
    "id": "w267",
    "text": "Carisma.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w268",
@@ -1864,7 +1895,8 @@
    "id": "w271",
    "text": "Una rapida occhiata.",
    "cat": "Azioni",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w272",
@@ -1884,7 +1916,8 @@
    "id": "w274",
    "text": "Una sorpresa salata.",
    "cat": "Oggetti",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w275",
@@ -1939,7 +1972,8 @@
    "id": "w282",
    "text": "Persone di colore.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w283",
@@ -2022,7 +2056,8 @@
    "id": "w294",
    "text": "Un'aspra marmellata per colazione.",
    "cat": "Oggetti",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w295",
@@ -2217,7 +2252,8 @@
    "id": "w322",
    "text": "Un cappello davvero alla moda.",
    "cat": "Oggetti",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w323",
@@ -2272,7 +2308,8 @@
    "id": "w428",
    "text": "Un mare di guai.",
    "cat": "Situazioni",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w331",
@@ -2439,7 +2476,8 @@
    "id": "w354",
    "text": "Scuole Superiori.",
    "cat": "Luoghi",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w355",
@@ -2613,7 +2651,8 @@
    "id": "w379",
    "text": "Goblin.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w380",
@@ -2787,7 +2826,8 @@
    "id": "w404",
    "text": "Coppie omosessuali.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w405",
@@ -2933,7 +2973,8 @@
    "id": "w425",
    "text": "Il mio momento.",
    "cat": "Situazioni",
-   "family": "NOME_DETERMINATO"
+   "family": "NOME_DETERMINATO",
+   "hum": ""
   },
   {
    "id": "w426",
@@ -3079,7 +3120,8 @@
    "id": "w447",
    "text": "Gay.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w448",
@@ -3092,7 +3134,8 @@
    "id": "w449",
    "text": "Uomini.",
    "cat": "Soggetti",
-   "family": "NOME_NUDO"
+   "family": "NOME_NUDO",
+   "hum": ""
   },
   {
    "id": "w450",

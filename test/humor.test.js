@@ -1,9 +1,10 @@
 // Umorismo dei bot: le carte hanno un'etichetta, i bot pescano, giocano e premiano secondo il loro tipo di umorismo.
+import "../tools/load_lexicon.mjs";   // il lessico serve per la famiglia delle carte personali
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, seededRng } from "../src/game.js";
-import { HUMOR_CODES, HUMORS, PERSONAS, affinity, cardHumor, guessHumor, personaFor } from "../src/humor.js";
+import { Game, seededRng, mergeCustom, sanitizeCustom } from "../src/game.js";
+import { HUMOR_CODES, HUMORS, PERSONAS, affinity, cardHumor, cleanHum, guessHumor, personaFor } from "../src/humor.js";
 
 const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
 const TYPES = Object.keys(HUMOR_CODES);
@@ -134,5 +135,73 @@ test("le giocate dei bot restano valide: il numero di carte e la grammatica (fam
     if (game.phase === "over") break;
     game.nextRound();
     for (const p of game.players) assert.equal(p.hand.length, 10, "la mano torna a 10 carte");
+  }
+});
+
+test("etichette scelte dai giocatori: pulite, fino a quattro, la prima conta di più", () => {
+  assert.equal(cleanHum("Si"), "si");
+  assert.equal(cleanHum("ffxsc"), "fsc");
+  assert.equal(cleanHum("ifsc!"), "ifsc");
+  assert.equal(cleanHum(null), "");
+  assert.equal(affinity("cupo", "fsc"), 0.55, "un tipo tra gli altri vale meno del principale");
+  assert.equal(affinity("forbito", "fsc"), 1);
+  const c = sanitizeCustom({ white: [{ text: "Una serata", cat: "Situazioni", hum: "Sc" }, { text: "Un'altra", cat: "Situazioni", hum: 5 }, { text: "Nessuna", cat: "Situazioni", hum: "" }], black: [] });
+  assert.deepEqual(c.white.map((w) => w.hum), ["sc", undefined, ""], "stringa pulita, valore strano ignorato (si indovina), vuoto = nessuno");
+  assert.equal(cardHumor(c.white[2]), "", "una carta senza umorismo scelto di proposito non si indovina");
+  assert.ok(c.white.every((w) => w.family), "le carte personali hanno la famiglia dalla forma del testo");
+});
+
+test("le carte tue con un umorismo vanno ai bot di quel tipo, e le giocano", () => {
+  const mine = { white: [
+    ...Array.from({ length: 40 }, (_, i) => ({ text: `Una cosa maliziosa numero ${i}.`, cat: "Situazioni", hum: "s" })),
+    ...Array.from({ length: 40 }, (_, i) => ({ text: `Una tragedia numero ${i}.`, cat: "Situazioni", hum: "c" })),
+  ], black: [] };
+  const deck = mergeCustom({ white: cards.white, black: cards.black }, mine);
+  let sexyInSexy = 0, sexyInDark = 0, playedBySexy = 0, playedByDark = 0;
+  const isMine = (id, humor) => id.startsWith("u") && deck.white.find((c) => c.id === id).hum === HUMOR_CODES[humor];
+  for (let seed = 1; seed <= 40; seed++) {
+    const game = new Game(mkPlayers(), deck, { rng: seededRng(300 + seed), winScore: 99 });
+    game.start();
+    for (const p of game.players) {
+      if (p.id === "s") sexyInSexy += p.hand.filter((id) => isMine(id, "sessuale")).length;
+      if (p.id === "a") sexyInDark += p.hand.filter((id) => isMine(id, "sessuale")).length;
+    }
+    for (let round = 0; round < 6; round++) {
+      const re = game.judge;
+      if (re.id !== "h") game.autoPlay("h");
+      game.playBots();
+      for (const id of game.submissions.get("s") ?? []) if (isMine(id, "sessuale")) playedBySexy++;
+      for (const id of game.submissions.get("a") ?? []) if (isMine(id, "cupo")) playedByDark++;
+      game.pick(re.id, re.isBot ? game.botChoice() : 0);
+      if (game.phase === "over") break;
+      game.nextRound();
+    }
+  }
+  assert.ok(sexyInSexy > sexyInDark * 3, `le carte tue "sessuali" vanno al bot sessuale (${sexyInSexy}) più che a quello nero (${sexyInDark})`);
+  assert.ok(playedBySexy >= 20 && playedByDark >= 20, `i bot le giocano: sessuale ${playedBySexy}, nero ${playedByDark}`);
+});
+
+test("ogni mano è diversa: nessuna carta in due mani, né tra mani, mazzo, giocate e scarti", () => {
+  const mine = { white: Array.from({ length: 60 }, (_, i) => ({ text: `Una cosa ${i}.`, cat: "Situazioni", hum: ["i", "f", "s", "c", "if", ""][i % 6] })), black: [] };
+  const deck = mergeCustom({ white: cards.white, black: cards.black }, mine);
+  for (let seed = 1; seed <= 25; seed++) {
+    const game = new Game(mkPlayers(), deck, { rng: seededRng(500 + seed), winScore: 99 });
+    game.start();
+    for (let round = 0; round < 8; round++) {
+      const re = game.judge;
+      if (re.id !== "h") game.autoPlay("h");
+      game.playBots();
+      const seen = new Map();
+      const see = (id, where) => { if (id === "JOLLY") return; assert.ok(!seen.has(id), `seme ${seed} turno ${round}: ${id} è sia in ${seen.get(id)} sia in ${where}`); seen.set(id, where); };
+      for (const p of game.players) for (const id of p.hand) see(id, `mano di ${p.name}`);
+      for (const id of game.deck) see(id, "mazzo");
+      // Le carte giocate stanno già tra gli scarti (escono dalla mano appena giocate): scarti e giocate sono lo stesso gruppo.
+      const out = new Set(game.discard);
+      for (const [pid, ids] of game.submissions) for (const id of ids) assert.ok(out.has(id), `${id} giocata da ${game.player(pid).name} è tra gli scarti`);
+      for (const id of out) see(id, "scarti");
+      game.pick(re.id, re.isBot ? game.botChoice() : 0);
+      if (game.phase === "over") break;
+      game.nextRound();
+    }
   }
 });

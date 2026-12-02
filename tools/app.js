@@ -758,6 +758,8 @@ function loadCustom() {
       text: c.text,
       cat: color === "b" ? blackCatFor(c.text) : (validCat(c.cat, color) ? c.cat : defaultCat(color)),
       deck: ids.has(c.deck) ? c.deck : "senza",
+      // L'umorismo scelto per una carta bianca (lettere i/f/s/c, "" = nessuno); se manca lo si indovina dalle parole.
+      ...(color === "w" && typeof c.hum === "string" ? { hum: cleanHum(c.hum) } : {}),
     }));
   const catOverride = {};
   if (d.catOverride && typeof d.catOverride === "object") {
@@ -771,6 +773,11 @@ function loadCustom() {
       textOverride[id] = t.replace(/\s+/g, " ").trim().slice(0, 200);
     }
   }
+  // Umorismo scelto per le carte ufficiali (al posto di quello del mazzo).
+  const humOverride = {};
+  if (d.humOverride && typeof d.humOverride === "object") {
+    for (const [id, h] of Object.entries(d.humOverride)) if (!id.startsWith("b") && typeof h === "string") humOverride[id] = cleanHum(h);
+  }
   const hidden = {};
   if (d.hidden && typeof d.hidden === "object") for (const [id, v] of Object.entries(d.hidden)) if (v === true) hidden[id] = true;
   const out = {
@@ -781,6 +788,7 @@ function loadCustom() {
     decks,
     baseUse: d.baseUse !== false,   // il mazzo base (carte ufficiali) entra nelle partite
     catOverride,
+    humOverride,
   };
   if (misplaced.length) saveCustom(out);   // la correzione resta: alla prossima apertura è già a posto
   return out;
@@ -814,11 +822,11 @@ const activeCustom = () => {
 };
 // Categorie scelte dall'utente per le carte ufficiali.
 const withOverrides = (cards) => {
-  const { catOverride: o, textOverride: t, hidden } = loadCustom();
+  const { catOverride: o, textOverride: t, humOverride: hu, hidden } = loadCustom();
   const tag = (color) => (c) => {
     const text = t[c.id] ?? c.text;
     const cat = color === "b" ? blackCatFor(text) : (o[c.id] ?? c.cat);
-    return { ...c, text, cat, ...(color === "w" && cat === "Frasi" ? { family: "CITAZIONE" } : {}) };
+    return { ...c, text, cat, ...(color === "w" && cat === "Frasi" ? { family: "CITAZIONE" } : {}), ...(color === "w" && c.id in hu ? { hum: hu[c.id] } : {}) };
   };
   const keep = (c) => !hidden[c.id];
   return { white: cards.white.filter(keep).map(tag("w")), black: cards.black.filter(keep).map(tag("b")) };
@@ -829,13 +837,13 @@ const deckFor = () => {
   return mergeCustom(base, activeCustom());
 };
 
-// Solo testi e categorie: il server li ripulisce di nuovo prima di usarli.
+// Testi, categorie e umorismo: la stanza li ripulisce di nuovo prima di usarli.
 // Il messaggio di avvio sta in un frame da 64 KB: se le carte sono troppe, se ne tengono meno.
 const CUSTOM_BUDGET = 56 * 1024;
 function customPayload() {
   const a = activeCustom();
   const p = {
-    white: a.white.map((c) => ({ text: c.text, cat: c.cat })),
+    white: a.white.map((c) => ({ text: c.text, cat: c.cat, ...(typeof c.hum === "string" ? { hum: c.hum } : {}) })),
     black: a.black.map((c) => ({ text: c.text, cat: c.cat })),
   };
   const size = () => new TextEncoder().encode(JSON.stringify(p)).length;
@@ -854,11 +862,11 @@ function allCards() {
   const txt = (c) => d.textOverride[c.id] ?? c.text;
   const shown = (c) => !d.hidden[c.id];
   const orig = [
-    ...CARDS.white.filter(shown).map((c) => ({ id: c.id, text: txt(c), color: "w", cat: cat(c), mine: false })),
+    ...CARDS.white.filter(shown).map((c) => ({ id: c.id, text: txt(c), color: "w", cat: cat(c), mine: false, hum: d.humOverride[c.id] ?? c.hum })),
     ...CARDS.black.filter(shown).map((c) => ({ id: c.id, text: txt(c), color: "b", cat: blackCatFor(txt(c)), mine: false })),
   ];
   const mine = [
-    ...d.white.map((c, i) => ({ id: `m${i}`, idx: i, text: c.text, color: "w", cat: c.cat, deck: c.deck, mine: true })),
+    ...d.white.map((c, i) => ({ id: `m${i}`, idx: i, text: c.text, color: "w", cat: c.cat, deck: c.deck, mine: true, hum: c.hum })),
     ...d.black.map((c, i) => ({ id: `mb${i}`, idx: i, text: c.text, color: "b", cat: c.cat, deck: c.deck, mine: true })),
   ];
   return { orig, mine, d };
@@ -1136,7 +1144,7 @@ function packOf(dk) {
   const cards = deckPool(dk, orig, mine);
   return {
     name: dk.name,
-    white: cards.filter((c) => c.color === "w").map((c) => [c.text, c.cat]),
+    white: cards.filter((c) => c.color === "w").map((c) => (typeof c.hum === "string" ? [c.text, c.cat, c.hum] : [c.text, c.cat])),
     black: cards.filter((c) => c.color === "b").map((c) => c.text),
   };
 }
@@ -1218,7 +1226,7 @@ async function receiveDeck(raw) {
   const id = `m${Date.now().toString(36)}`;
   const seen = new Set();
   let w = 0, b = 0;
-  const add = (text0, cat0, wantBlack) => {
+  const add = (text0, cat0, wantBlack, hum0 = undefined) => {
     const text = normBlanks(String(text0 ?? "").replace(/\s+/g, " ").trim().slice(0, 200));
     if (!text || seen.has(text.toLowerCase()) || w + b >= DECK_SHARE_MAX) return;
     if (wantBlack || hasBlank(text)) {
@@ -1229,11 +1237,11 @@ async function receiveDeck(raw) {
       b++;
     } else {
       seen.add(text.toLowerCase());
-      x.white.push({ text, cat: validCat(cat0, "w") ? cat0 : defaultCat("w"), deck: id });
+      x.white.push({ text, cat: validCat(cat0, "w") ? cat0 : defaultCat("w"), deck: id, ...(typeof hum0 === "string" ? { hum: cleanHum(hum0) } : {}) });
       w++;
     }
   };
-  for (const c of list(v.white)) add(Array.isArray(c) ? c[0] : c?.text, Array.isArray(c) ? c[1] : c?.cat, false);
+  for (const c of list(v.white)) add(Array.isArray(c) ? c[0] : c?.text, Array.isArray(c) ? c[1] : c?.cat, false, Array.isArray(c) ? c[2] : c?.hum);
   for (const c of list(v.black)) add(Array.isArray(c) ? c[0] : c?.text ?? c, null, true);
   if (!w && !b) throw new Error("Il mazzo ricevuto è vuoto.");
   x.decks.push({ id, name, use: true });
@@ -1529,11 +1537,12 @@ function cardActions(c, refresh) {
   ]);
 }
 
-const hasOverride = (id) => { const d = loadCustom(); return id in d.textOverride || id in d.catOverride || id in d.hidden; };
+const hasOverride = (id) => { const d = loadCustom(); return id in d.textOverride || id in d.catOverride || id in d.humOverride || id in d.hidden; };
 function resetOverride(id) {
   const d = loadCustom();
   delete d.textOverride[id];
   delete d.catOverride[id];
+  delete d.humOverride[id];
   delete d.hidden[id];
   saveCustom(d);
 }
@@ -1578,6 +1587,39 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
     type: "button", class: "chip", "aria-pressed": String(n === catVal), onclick: () => { catVal = n; paintCats(); },
   }, catIcon(n, "cat-ico chip-ico"), n)));
 
+  // Umorismo (solo bianche): i bot pescano e giocano più volentieri le carte del loro tipo. "Auto" lo deduce dalle parole; altrimenti si
+  // scelgono uno o più tipi (il primo scelto conta di più), o nessuno. Una carta ufficiale parte da quello scelto nel mazzo.
+  const official = !!card && !card.mine;
+  const typeNames = (hum) => [...String(hum ?? "")].map((ch) => HUMOR_BY_CODE[ch]).filter(Boolean);
+  const HUM_TYPES = ["ignorante", "forbito", "sessuale", "cupo"];
+  /** @type {string[]|null} */
+  let humVal = null;
+  if (card && card.color === "w") {
+    if (official) humVal = typeNames(card.hum);
+    else if (typeof card.hum === "string") humVal = typeNames(card.hum);
+  }
+  const humLabel = el("span", { class: "label" }, "Umorismo · per i bot");
+  const humRow = el("div", { class: "card-cats", role: "group", "aria-label": "Umorismo" });
+  const humNote = el("p", { class: "hidden-msg", "aria-live": "polite" });
+  const humList = (names) => names.map((t) => HUMORS[t].nome.toLowerCase()).join(", ");
+  const paintHumNote = () => {
+    if (humVal === null) {
+      const g = typeNames(guessHumor(txt.value));
+      humNote.textContent = `Dedotto dalle parole: ${g.length ? humList(g) : "nessuno"}.`;
+    } else {
+      humNote.textContent = humVal.length
+        ? `Piace ai bot con umorismo ${humList(humVal)}${humVal.length > 1 ? " (il primo scelto conta di più)" : ""}.`
+        : "Nessun umorismo: i bot la giocano solo se non hanno di meglio.";
+    }
+  };
+  const paintHum = () => {
+    const toggle = (t) => { humVal = !humVal ? [t] : humVal.includes(t) ? humVal.filter((x) => x !== t) : [...humVal, t]; paintHum(); };
+    humRow.replaceChildren(
+      ...(official ? [] : [el("button", { type: "button", class: "chip", "aria-pressed": String(humVal === null), onclick: () => { humVal = null; paintHum(); } }, "Auto")]),
+      ...HUM_TYPES.map((t) => el("button", { type: "button", class: "chip", "aria-pressed": String(!!humVal && humVal.includes(t)), onclick: () => toggle(t) }, HUMORS[t].nome)));
+    paintHumNote();
+  };
+
   // Il tipo si sceglie solo per le carte nuove: in modifica resta quello della carta.
   const colorSeg = el("div", { class: "seg", role: "group", "aria-label": "Tipo di carta", hidden: card ? "" : null });
   const paintColor = () => colorSeg.replaceChildren(...[["w", "Bianca"], ["b", "Nera"]].map(([k, label]) => el("button", {
@@ -1609,6 +1651,8 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
     // Una bianca con lo spazio ____ diventa nera al salvataggio: lo si dice subito, mentre si scrive.
     const black = color === "b" || (hasBlank(txt.value) && !(card && !card.mine));
     catRow.hidden = black;
+    humLabel.hidden = humRow.hidden = humNote.hidden = black;
+    paintHumNote();
     catNote.hidden = !black && !hasBlank(txt.value);
     if (!black && hasBlank(txt.value)) catNote.textContent = "Le carte bianche ufficiali non possono avere lo spazio ____.";
     if (black) {
@@ -1635,19 +1679,27 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
       if (text.split("____").length - 1 > 3) { toast("Una carta nera può avere al massimo 3 spazi"); return; }
     }
     const cat = color === "w" ? catVal : blackCatFor(text);
+    // L'umorismo scelto (lettere): undefined = automatico, "" = nessuno. Le nere non ne hanno.
+    const hum = color === "w" && humVal !== null ? humVal.map((t) => HUMOR_CODES[t]).join("") : undefined;
     if (!card) {
-      (color === "w" ? d.white : d.black).push({ text, cat, deck: deckId });
+      (color === "w" ? d.white : d.black).push({ text, cat, deck: deckId, ...(hum !== undefined ? { hum } : {}) });
       Sound.play("saved");
     } else if (card.mine && card.color !== color) {
       // Era bianca ed è diventata nera: lascia le bianche e passa tra le nere, nello stesso mazzo.
       const [old] = d.white.splice(card.idx, 1);
       d.black.push({ text, cat, deck: old?.deck ?? deckId });
     } else if (card.mine) {
-      Object.assign((card.color === "w" ? d.white : d.black)[card.idx], { text, cat });
+      const target = (card.color === "w" ? d.white : d.black)[card.idx];
+      Object.assign(target, { text, cat });
+      if (card.color === "w") { if (hum === undefined) delete target.hum; else target.hum = hum; }
     } else {
-      // Ufficiale: si salvano solo testo e categoria; l'originale resta intatto e si può ripristinare.
+      // Ufficiale: si salvano solo testo, categoria e umorismo; l'originale resta intatto e si può ripristinare.
       d.textOverride[card.id] = text;
-      if (card.color === "w") d.catOverride[card.id] = cat;
+      if (card.color === "w") {
+        d.catOverride[card.id] = cat;
+        if (hum === (CARDS.white.find((c) => c.id === card.id)?.hum ?? "")) delete d.humOverride[card.id];   // uguale al mazzo: niente da ricordare
+        else d.humOverride[card.id] = hum ?? "";
+      }
     }
     saveCustom(d);
     closeSheet(bg);
@@ -1656,9 +1708,10 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
   const close = () => closeSheet(bg);
   paintColor();
   paintCats();
+  paintHum();
   const bg = openSheet({
     title: !card ? "Nuova carta" : card.mine ? "Modifica carta" : "Modifica carta ufficiale",
-    body: [colorSeg, txt, hints, catNote, catRow],
+    body: [colorSeg, txt, hints, catNote, catRow, humLabel, humRow, humNote],
     actions: [cancelBtn(close), primaryBtn("Salva", save)],
   });
   update();
@@ -1698,6 +1751,7 @@ function importPack(text, deckId = "senza") {
   const clean = (list, color) => (Array.isArray(list) ? list : []).slice(0, 300).map((c) => ({
     text: String(c?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
     cat: color === "b" ? blackCatFor(String(c?.text ?? "")) : (validCat(c?.cat, color) ? c.cat : defaultCat(color)),
+    ...(color === "w" && typeof c?.hum === "string" ? { hum: cleanHum(c.hum) } : {}),
   })).filter((c) => c.text);
   const d = loadCustom();
   const same = (list, x) => list.some((y) => y.text === x.text && y.cat === x.cat);

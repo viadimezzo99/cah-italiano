@@ -82,5 +82,5 @@ test("i bot scelgono una carta che entra nello spazio", () => {
 test("carte personali: la categoria Frasi dà la famiglia CITAZIONE", () => {
   const c = sanitizeCustom({ white: [{ text: "Hasta la vista!", cat: "Frasi" }, { text: "Un gatto", cat: "Soggetti" }], black: [] });
   assert.equal(c.white[0].family, "CITAZIONE");
-  assert.equal(c.white[1].family, undefined);
+  assert.equal(c.white[1].family, "NOME_DETERMINATO", "le altre carte personali prendono la famiglia dalla forma del testo");
 });

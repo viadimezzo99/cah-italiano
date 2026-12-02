@@ -57,3 +57,17 @@ test("durante la partita i giocatori portano statistiche, avatar e se sono bot",
   assert.equal(by.A.isBot, false);
   assert.ok(g.players.every((p) => Number.isInteger(p.avatar)));
 });
+
+test("online: le carte personali portano l'umorismo scelto fino alla partita", () => {
+  const r = room("STDD", [{ games: 1, wins: 0, rounds: 0, jolly: 0 }, undefined, undefined]);
+  r.host.handle(r.phones[0].conn, { type: "addBot", name: "" });
+  const custom = { white: [{ text: "Una cosa maliziosa.", cat: "Situazioni", hum: "sx" }, { text: "Una cosa neutra.", cat: "Situazioni", hum: "" }, { text: "Una cosa a caso.", cat: "Situazioni" }], black: [] };
+  r.host.handle(r.phones[0].conn, { type: "start", winScore: 3, custom });
+  const g = r.host.rooms.get("STDD").game;
+  const by = (t) => [...g.whiteById.values()].find((c) => c.text === t);
+  assert.equal(by("Una cosa maliziosa.").hum, "s", "etichetta pulita: solo lettere valide");
+  assert.equal(by("Una cosa neutra.").hum, "", "nessun umorismo, di proposito");
+  assert.equal(by("Una cosa a caso.").hum, undefined, "non scelto: lo si indovina");
+  const bot = g.players.find((p) => p.isBot);
+  assert.ok(bot.humor, "il bot ha l'umorismo del suo personaggio");
+});

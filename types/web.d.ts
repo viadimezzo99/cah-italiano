@@ -35,6 +35,12 @@ declare global {
   const PERSONAS: typeof Humor.PERSONAS;
   const personaFor: typeof Humor.personaFor;
   const isPersonaName: typeof Humor.isPersonaName;
+  const cleanHum: typeof Humor.cleanHum;
+  const cardHumor: typeof Humor.cardHumor;
+  const guessHumor: typeof Humor.guessHumor;
+  const HUMOR_CODES: typeof Humor.HUMOR_CODES;
+  const HUMOR_BY_CODE: typeof Humor.HUMOR_BY_CODE;
+  const familyOf: typeof Agree.familyOf;
   const affinity: typeof Humor.affinity;
   // Dati incorporati dal build
   const CARDS: CardSet;

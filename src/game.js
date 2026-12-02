@@ -1,5 +1,5 @@
-import { blankAccepts, isQuoteSlot } from "./agreement.js";
-import { affinity, cardHumor, guessHumor, HUMOR_CODES, BOT_HAND_BIAS, BOT_PLAY_NOISE, BOT_JUDGE_NOISE } from "./humor.js";
+import { blankAccepts, isQuoteSlot, familyOf, hasLexicon } from "./agreement.js";
+import { affinity, cardHumor, cleanHum, guessHumor, HUMOR_CODES, BOT_HAND_BIAS, BOT_PLAY_NOISE, BOT_JUDGE_NOISE } from "./humor.js";
 // Motore delle regole di Cards Against Humanity (versione italiana).
 // Nessuna dipendenza esterna: gira identico nel server Node e nel client.
 // Ogni mutazione restituisce una lista di eventi, utile per animare la UI.
@@ -611,9 +611,11 @@ export function sanitizeCustom(c) {
   const hasBlank = (x) => /_{2,}/.test(clean(x));
   const whiteIn = Array.isArray(c?.white) ? c.white : [];
   const white = whiteIn.filter((x) => !hasBlank(x)).slice(0, CUSTOM_MAX_WHITE)
-    .map((x) => ({ text: clean(x), cat: catOf(x) })).filter((x) => x.text)
-    // La categoria "Frasi" è una famiglia a sé: queste carte entrano solo negli spazi di citazione.
-    .map((x, i) => ({ id: `u${i}`, ...x, ...(x.cat === "Frasi" ? { family: "CITAZIONE" } : {}) }));
+    // L'umorismo (etichetta "hum") è facoltativo: senza, lo si indovina dalle parole; con, vale quello scelto (anche "" = nessuno).
+    .map((x) => ({ text: clean(x), cat: catOf(x), ...(typeof x?.hum === "string" ? { hum: cleanHum(x.hum) } : {}) })).filter((x) => x.text)
+    // La categoria "Frasi" è una famiglia a sé: queste carte entrano solo negli spazi di citazione. Le altre prendono la famiglia
+    // dalla forma del testo (come le carte del mazzo base): senza, i bot non saprebbero in quali spazi giocarle.
+    .map((x, i) => ({ id: `u${i}`, ...x, ...(x.cat === "Frasi" ? { family: "CITAZIONE" } : hasLexicon() ? { family: familyOf(x.text) } : {}) }));
   const blackIn = [...(Array.isArray(c?.black) ? c.black : []), ...whiteIn.filter(hasBlank)];
   const black = blackIn.slice(0, CUSTOM_MAX_BLACK)
     .map((x) => {

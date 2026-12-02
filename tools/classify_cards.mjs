@@ -22,37 +22,9 @@ if (!existsSync(lexFile)) {
 }
 const LEX = JSON.parse(readFileSync(lexFile, "utf8"));
 
-const DET = /^(il|lo|la|l'|i|gli|le|un|uno|una|un'|dei|degli|delle|questo|questa|quel|quella|mio|mia|tuo|tua|suo|sua|nostro|nostra|molti|molte|tanti|tante|alcuni|alcune|ogni|nessun|nessuna|qualche)\b/i;
-const NUM = /^(\d+|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|cento|mille|tutti|tutte|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)\b/i;
-const PREP = /^(di|a|da|in|su|con|per|tra|fra)\s/i;
-const CLAUSE = /\b(che|quando|mentre|dove|perché|perche)\b/i;
-const PARTICIPLE = /(ato|uto|ito|oso|ile|ante|ente)$/;
-
-const low = (s) => s.toLowerCase().replace(/[^\p{L}'\d]/gu, "");
-const codes = (w) => LEX[low(w)] || [];
-const isN = (w) => codes(w).some((c) => c.startsWith("N"));
-const isV = (w) => codes(w).some((c) => c.startsWith("V"));
-const isA = (w) => codes(w).some((c) => c.startsWith("A"));
-const isInfEnding = (w) => /(are|ere|ire)(rsi)?$/.test(low(w)) && low(w).length > 3;
-
-export function familyOf(text) {
-  const w = text.trim().replace(/[.!?]+$/, "");
-  const ws = w.split(/\s+/);
-  const f = ws[0];
-  if (ws.length >= 6 || (/,/.test(w) && ws.length >= 5) || CLAUSE.test(w)) return "FRASE";
-  if (NUM.test(w) && ws.length >= 2) return "NUMERO_NOME";
-  if (DET.test(w)) return "NOME_DETERMINATO";
-  if (PREP.test(w)) return "PREPOSIZIONALE";
-  if (isInfEnding(f) && !DET.test(w) && !isN(f)) return "INFINITO";
-  if (/^(far|avere|essere|andare|fare|dare|dire|stare|mettere)$/i.test(f) && ws.length > 1) return "INFINITO";
-  if (ws.length > 1 && PARTICIPLE.test(low(f)) && !isN(f)) return "PARTICIPIO_AGGETTIVO";
-  if (isN(f)) return "NOME_NUDO";
-  if (isA(f) && ws.length === 1) return "AGGETTIVO";
-  if (isA(f)) return "PARTICIPIO_AGGETTIVO";
-  if (ws.length >= 2 && /^\p{Lu}/u.test(f)) return "NOME_NUDO";
-  if (/^[\p{L}\d-]+$/u.test(w)) return "NOME_NUDO";
-  return "SCONOSCIUTA";
-}
+// La regola vive in src/agreement.js (la usa anche l'app per le carte scritte dai giocatori): qui si carica il lessico e la si chiama.
+globalThis.LEX = LEX;
+const { familyOf } = await import("../src/agreement.js");
 
 const cards = JSON.parse(readFileSync(cardsPath, "utf8"));
 const counts = {};

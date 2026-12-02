@@ -1197,3 +1197,41 @@ export function blankAccepts(blackText) {
   for (let i = 0; i < parts.length - 1; i++) out.push(acceptsAt(parts[i]));
   return out;
 }
+
+// ---------------------------------------------------------------- famiglia di una carta bianca
+
+// La forma grammaticale di una carta bianca decide in quali spazi della carta nera può stare. Le carte del mazzo base la portano già
+// (data/cards.json, scritta da tools/classify_cards.mjs con questa stessa funzione); per le carte scritte dai giocatori si calcola qui.
+const FAM_DET = /^(il|lo|la|l'|i|gli|le|un|uno|una|un'|dei|degli|delle|questo|questa|quel|quella|mio|mia|tuo|tua|suo|sua|nostro|nostra|molti|molte|tanti|tante|alcuni|alcune|ogni|nessun|nessuna|qualche)\b/i;
+const FAM_NUM = /^(\d+|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|cento|mille|tutti|tutte|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)\b/i;
+const FAM_PREP = /^(di|a|da|in|su|con|per|tra|fra)\s/i;
+const FAM_CLAUSE = /\b(che|quando|mentre|dove|perché|perche)\b/i;
+const FAM_PARTICIPLE = /(ato|uto|ito|oso|ile|ante|ente)$/;
+const famLow = (w) => w.toLowerCase().replace(/[^\p{L}'\d]/gu, "");
+const famCodes = (w) => LEX_DB[famLow(w)] || [];
+const famIsN = (w) => famCodes(w).some((c) => c.startsWith("N"));
+const famIsA = (w) => famCodes(w).some((c) => c.startsWith("A"));
+const famIsInf = (w) => /(are|ere|ire)(rsi)?$/.test(famLow(w)) && famLow(w).length > 3;
+
+/** Il lessico è caricato? Senza, la famiglia non si può calcolare. */
+export const hasLexicon = () => !!LEX_DB["casa"];
+
+/** La famiglia di una carta bianca, dal testo. Le regole sono in ordine di priorità: la prima che combacia vince. */
+export function familyOf(text) {
+  const w = text.trim().replace(/[.!?]+$/, "");
+  const ws = w.split(/\s+/);
+  const f = ws[0];
+  if (ws.length >= 6 || (/,/.test(w) && ws.length >= 5) || FAM_CLAUSE.test(w)) return "FRASE";
+  if (FAM_NUM.test(w) && ws.length >= 2) return "NUMERO_NOME";
+  if (FAM_DET.test(w)) return "NOME_DETERMINATO";
+  if (FAM_PREP.test(w)) return "PREPOSIZIONALE";
+  if (famIsInf(f) && !FAM_DET.test(w) && !famIsN(f)) return "INFINITO";
+  if (/^(far|avere|essere|andare|fare|dare|dire|stare|mettere)$/i.test(f) && ws.length > 1) return "INFINITO";
+  if (ws.length > 1 && FAM_PARTICIPLE.test(famLow(f)) && !famIsN(f)) return "PARTICIPIO_AGGETTIVO";
+  if (famIsN(f)) return "NOME_NUDO";
+  if (famIsA(f) && ws.length === 1) return "AGGETTIVO";
+  if (famIsA(f)) return "PARTICIPIO_AGGETTIVO";
+  if (ws.length >= 2 && /^\p{Lu}/u.test(f)) return "NOME_NUDO";
+  if (/^[\p{L}\d-]+$/u.test(w)) return "NOME_NUDO";
+  return "SCONOSCIUTA";
+}
