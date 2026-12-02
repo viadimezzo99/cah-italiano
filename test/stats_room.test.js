@@ -61,7 +61,7 @@ test("durante la partita i giocatori portano statistiche, avatar e se sono bot",
 test("online: le carte personali portano l'umorismo scelto fino alla partita", () => {
   const r = room("STDD", [{ games: 1, wins: 0, rounds: 0, jolly: 0 }, undefined, undefined]);
   r.host.handle(r.phones[0].conn, { type: "addBot", name: "" });
-  const custom = { white: [{ text: "Una cosa maliziosa.", cat: "Situazioni", hum: "sx" }, { text: "Una cosa neutra.", cat: "Situazioni", hum: "" }, { text: "Una cosa a caso.", cat: "Situazioni" }], black: [] };
+  const custom = { white: [{ text: "Una cosa maliziosa.", cat: "Situazioni", hum: "sz" }, { text: "Una cosa neutra.", cat: "Situazioni", hum: "" }, { text: "Una cosa a caso.", cat: "Situazioni" }], black: [] };
   r.host.handle(r.phones[0].conn, { type: "start", winScore: 3, custom });
   const g = r.host.rooms.get("STDD").game;
   const by = (t) => [...g.whiteById.values()].find((c) => c.text === t);

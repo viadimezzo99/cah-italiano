@@ -1591,7 +1591,7 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
   // scelgono uno o più tipi (il primo scelto conta di più), o nessuno. Una carta ufficiale parte da quello scelto nel mazzo.
   const official = !!card && !card.mine;
   const typeNames = (hum) => [...String(hum ?? "")].map((ch) => HUMOR_BY_CODE[ch]).filter(Boolean);
-  const HUM_TYPES = ["ignorante", "forbito", "sessuale", "cupo"];
+  const HUM_TYPES = Object.keys(HUMORS);
   /** @type {string[]|null} */
   let humVal = null;
   if (card && card.color === "w") {

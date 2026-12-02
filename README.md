@@ -48,15 +48,17 @@ e portate nello stesso formato (280x400) da `tools/avatars/make_avatars.py` (ser
 
 ## Bot e umorismo
 
-Ogni avatar è un personaggio con un tipo di umorismo (`src/humor.js`: **ignorante**, **forbito**, **sessuale**, **cupo**/nero, due personaggi
-ciascuno). Un bot ha l'umorismo del personaggio del suo avatar e, di default, ne porta il nome (Micio, Spina, Tino, Pingo, Fumo, Burrino, Gorgo, Melo).
-Le carte bianche hanno un'etichetta `hum` in `data/cards.json` (una o due lettere: `i` `f` `s` `c`, la prima è il tipo principale):
-la tabella si modifica in `tools/humor/tags_raw.txt` e si riapplica con `python3 tools/humor/merge_tags.py`. Le carte scritte dai giocatori si etichettano nel foglio della carta ("Umorismo · per i bot": Auto, oppure uno o più tipi, il primo scelto
+Ogni avatar è un personaggio con un tipo di umorismo diverso (`src/humor.js`): il Gatto **forbito**, il Cactus **satirico**, la Patata **ignorante**,
+il Pinguino **assurdo**, la Sigaretta **scorretta**, il Burro **sessuale**, il Formaggio **nerd**, l'Anguria **nera** (cupo). Un bot ha l'umorismo del
+personaggio del suo avatar e, di default, ne porta il nome (Micio, Spina, Tino, Pingo, Fumo, Burrino, Gorgo, Melo).
+Le carte bianche hanno un'etichetta `hum` in `data/cards.json` (da una a quattro lettere: `i` `f` `s` `c` `a` `x` `t` `n`, la prima è il tipo principale):
+la tabella si modifica in `tools/humor/tags_raw.txt` e si riapplica con `python3 tools/humor/merge_tags.py`.
+Le carte scritte dai giocatori si etichettano nel foglio della carta ("Umorismo · per i bot": Auto, oppure uno o più degli otto tipi, il primo scelto
 conta di più, oppure nessuno); con "Auto" l'etichetta si indovina dalle parole (`guessHumor`). Anche le carte ufficiali si possono cambiare
 (`humOverride`, si ripristinano con "Ripristina l'originale"). L'etichetta viaggia con il mazzo (codice di condivisione, partita online).
 Le carte personali prendono anche la famiglia grammaticale dal testo (`familyOf`, la stessa regola di `tools/classify_cards.mjs`):
 senza, i bot non saprebbero in quali spazi giocarle. Ogni carta sta in una mano sola: mani, mazzo e scarti non hanno mai carte in comune. Il motore (`Game`, opzione `humor` del giocatore bot) usa l'umorismo in tre punti:
-- **mano**: un bot pesca, spesso (`BOT_HAND_BIAS`), carte del suo tipo; ogni turno le carte che ci stanno grammaticalmente sono quelle del suo gusto, se ce ne sono;
+- **mano**: si dà prima alle persone, poi ai bot (`dealOrder`): ciò che non prendi tu lo prendono i bot, mai il contrario. Un bot pesca, spesso (`BOT_HAND_BIAS`), carte del suo tipo; ogni turno le carte che ci stanno grammaticalmente sono quelle del suo gusto, se ce ne sono;
 - **giocata**: tra le carte che ci stanno, gioca la più vicina al suo gusto (con un po' di caso, `BOT_PLAY_NOISE`);
 - **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
 

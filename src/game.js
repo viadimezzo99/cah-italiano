@@ -136,6 +136,14 @@ export class Game {
     return id;
   }
 
+  /**
+   * L'ordine in cui si danno le carte: prima le persone, poi i bot. Le persone ricevono una mano come se i bot non ci fossero;
+   * i bot scelgono, tra quello che resta, le carte del loro umorismo. Così ciò che non prendi tu lo prendono i bot, e mai il contrario.
+   */
+  dealOrder() {
+    return [...this.players.filter((p) => !p.isBot), ...this.players.filter((p) => p.isBot)];
+  }
+
   /** Una carta piace a un bot se è del suo tipo di umorismo (principale o secondario). */
   likes(player, cardId) {
     return !!player.humor && affinity(player.humor, this.humById.get(cardId) ?? "") > 0;
@@ -220,7 +228,7 @@ export class Game {
     if (this.phase !== "lobby") throw new Error("La partita è già iniziata");
     const events = [];
     this.dealOpening(events);
-    for (const p of this.players) {
+    for (const p of this.dealOrder()) {
       this.fill(p, events);
     }
     this.judgeIndex = Math.floor(this.rng() * this.players.length);
@@ -239,7 +247,7 @@ export class Game {
       if (i < 0) i = pool.findIndex(pred);
       return i < 0 ? null : pool.splice(i, 1)[0];
     };
-    for (const p of this.players) {
+    for (const p of this.dealOrder()) {
       const picks = [];
       for (let k = 0; k < 4; k++) {
         const id = takeOne((x) => cat(x) === "Soggetti", p);
@@ -301,7 +309,7 @@ export class Game {
     if (!black || !black.blanks) return;
     const accepts = blankAccepts(black.text);
     const fitsSlot = (acc) => (id) => { const w = this.whiteById.get(id); return !!w && acc.includes(w.family); };
-    for (const p of this.players) {
+    for (const p of this.dealOrder()) {
       if (this.judge && p.id === this.activeJudge().id) continue;
       accepts.forEach((acc, slot) => {
         const fits = fitsSlot(acc);
@@ -488,7 +496,7 @@ export class Game {
     if (this.phase !== "roundEnd") throw new Error("Il round non è ancora concluso");
     const events = [];
     this.judgeIndex = (this.judgeIndex + 1) % this.players.length;
-    for (const p of this.players) this.fill(p, events);
+    for (const p of this.dealOrder()) this.fill(p, events);
     this.beginRound(events);
     return events;
   }

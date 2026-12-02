@@ -27,7 +27,7 @@
    "text": "Un poliziotto onesto che non ha niente da perdere.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": ""
+   "hum": "t"
   },
   {
    "id": "w005",
@@ -48,7 +48,7 @@
    "text": "Serpenti volanti che fanno sesso.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "si"
+   "hum": "as"
   },
   {
    "id": "w008",
@@ -104,7 +104,7 @@
    "text": "Un paradosso da viaggio nel tempo.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "f"
+   "hum": "fa"
   },
   {
    "id": "w016",
@@ -125,14 +125,14 @@
    "text": "Consulente.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "t"
   },
   {
    "id": "w019",
    "text": "Oberato dai debiti.",
    "cat": "Situazioni",
    "family": "PARTICIPIO_AGGETTIVO",
-   "hum": "c"
+   "hum": "ct"
   },
   {
    "id": "w020",
@@ -146,7 +146,7 @@
    "text": "Avere l'approvazione di Lapo Elkan.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "i"
+   "hum": "it"
   },
   {
    "id": "w022",
@@ -160,7 +160,7 @@
    "text": "L'ex presidente George W. Bush.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w024",
@@ -181,7 +181,7 @@
    "text": "Covare un uovo.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w027",
@@ -223,7 +223,7 @@
    "text": "L'inevitabile morte termica dell'universo.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "fc"
+   "hum": "fcn"
   },
   {
    "id": "w033",
@@ -237,7 +237,7 @@
    "text": "Il rapimento alieno.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w035",
@@ -251,14 +251,14 @@
    "text": "I privilegi dei bianchi.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "xft"
   },
   {
    "id": "w037",
    "text": "Compiti da moglie.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "xi"
   },
   {
    "id": "w038",
@@ -279,7 +279,7 @@
    "text": "Il sangue di Cristo.",
    "cat": "Oggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w041",
@@ -307,7 +307,7 @@
    "text": "Un robusto mongoloide.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w045",
@@ -342,7 +342,7 @@
    "text": "World of Warcraft.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w050",
@@ -419,7 +419,7 @@
    "text": "Attacchi da Velociraptor.",
    "cat": "Azioni",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w061",
@@ -545,7 +545,7 @@
    "text": "Agente del servizio clienti.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "t"
   },
   {
    "id": "w079",
@@ -573,7 +573,7 @@
    "text": "Scienza.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "fn"
   },
   {
    "id": "w083",
@@ -587,7 +587,7 @@
    "text": "Uccelli incapaci di volare.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w085",
@@ -643,7 +643,7 @@
    "text": "Post-it passivi aggressivi.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w093",
@@ -657,7 +657,7 @@
    "text": "Passare a Vodafone.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "i"
+   "hum": "it"
   },
   {
    "id": "w095",
@@ -671,7 +671,7 @@
    "text": "Video di Barbara D'Urso in lacrime mentre ascolta una storia triste.",
    "cat": "Oggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "it"
   },
   {
    "id": "w097",
@@ -685,7 +685,7 @@
    "text": "Ebrei.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "x"
   },
   {
    "id": "w099",
@@ -741,7 +741,7 @@
    "text": "Skeletor.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w107",
@@ -755,7 +755,7 @@
    "text": "Essere ricco.",
    "cat": "Situazioni",
    "family": "INFINITO",
-   "hum": ""
+   "hum": "t"
   },
   {
    "id": "w109",
@@ -769,21 +769,21 @@
    "text": "Popolo delle Libertà.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w111",
    "text": "Centauri.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "af"
   },
   {
    "id": "w112",
    "text": "Un'antilope che soffre di flatulenza.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w113",
@@ -818,35 +818,35 @@
    "text": "Obiettivi politici degli omosessuali.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "x"
   },
   {
    "id": "w118",
    "text": "Un operoso cinese.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": ""
+   "hum": "x"
   },
   {
    "id": "w119",
    "text": "Un falco con un cappuccio in testa.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": ""
+   "hum": "a"
   },
   {
    "id": "w120",
    "text": "Chierichetti.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "cx"
   },
   {
    "id": "w121",
    "text": "Pac-Man.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w122",
@@ -860,7 +860,7 @@
    "text": "Campioni gratuiti.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "t"
   },
   {
    "id": "w124",
@@ -881,7 +881,7 @@
    "text": "I patti Lateranensi.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "ft"
   },
   {
    "id": "w127",
@@ -895,14 +895,14 @@
    "text": "La pace nel mondo.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "ft"
   },
   {
    "id": "w129",
    "text": "RoboCop.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w130",
@@ -923,7 +923,7 @@
    "text": "Oompa-Loompa.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w133",
@@ -944,7 +944,7 @@
    "text": "Fantasmi.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "a"
   },
   {
    "id": "w136",
@@ -972,7 +972,7 @@
    "text": "Bruno Vespa che si impiglia con lo scroto in un gancio per le tende.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "is"
+   "hum": "ist"
   },
   {
    "id": "w140",
@@ -986,14 +986,14 @@
    "text": "Violenza della polizia.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "cf"
+   "hum": "ct"
   },
   {
    "id": "w142",
    "text": "Totò Riina.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "ct"
   },
   {
    "id": "w143",
@@ -1014,21 +1014,21 @@
    "text": "Mascherare una risata quando vengono menzionati gli Hutu e i Tutsi.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "cf"
+   "hum": "xc"
   },
   {
    "id": "w146",
    "text": "Twittare.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w147",
    "text": "Darth Fenner.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w148",
@@ -1063,7 +1063,7 @@
    "text": "Cellule staminali embrionali.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "fn"
   },
   {
    "id": "w153",
@@ -1105,7 +1105,7 @@
    "text": "Capodogli.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "a"
   },
   {
    "id": "w159",
@@ -1133,7 +1133,7 @@
    "text": "Pac-Man che trangugia sperma.",
    "cat": "Azioni",
    "family": "FRASE",
-   "hum": "si"
+   "hum": "sn"
   },
   {
    "id": "w163",
@@ -1154,7 +1154,7 @@
    "text": "Dio.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w166",
@@ -1231,7 +1231,7 @@
    "text": "Avere soltanto un pollo di gomma con una carrucola in mezzo.",
    "cat": "Oggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "na"
   },
   {
    "id": "w177",
@@ -1245,7 +1245,7 @@
    "text": "Un Liquidator pieno di piscio di gatto.",
    "cat": "Oggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ia"
   },
   {
    "id": "w179",
@@ -1287,7 +1287,7 @@
    "text": "Ronald Reagan.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w185",
@@ -1301,7 +1301,7 @@
    "text": "Una sfacciata donna di colore.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "i"
+   "hum": "xi"
   },
   {
    "id": "w187",
@@ -1315,7 +1315,7 @@
    "text": "Un minuscolo cavallo.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w189",
@@ -1392,7 +1392,7 @@
    "text": "Persone povere.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "ct"
   },
   {
    "id": "w200",
@@ -1462,7 +1462,7 @@
    "text": "Sarah Palin.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w210",
@@ -1483,7 +1483,7 @@
    "text": "Scientology.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "fx"
   },
   {
    "id": "w213",
@@ -1497,7 +1497,7 @@
    "text": "Curare l'omosessualità pregando.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "cf"
+   "hum": "xf"
   },
   {
    "id": "w215",
@@ -1511,14 +1511,14 @@
    "text": "Due nani che stanno cagando in un secchio.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ia"
   },
   {
    "id": "w217",
    "text": "Il KKK.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w218",
@@ -1546,7 +1546,7 @@
    "text": "Bop it.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w475",
@@ -1567,7 +1567,7 @@
    "text": "La giustizia spicciola.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w225",
@@ -1588,14 +1588,14 @@
    "text": "Razzismo.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w228",
    "text": "Lancio dei nani.",
    "cat": "Azioni",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ix"
   },
   {
    "id": "w229",
@@ -1609,7 +1609,7 @@
    "text": "Una scimmia che fuma un sigaro.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w231",
@@ -1812,14 +1812,14 @@
    "text": "Il Papa.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w260",
    "text": "Persone non di colore.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w261",
@@ -1833,7 +1833,7 @@
    "text": "Giuliano Ferrara che vomita convulsamente mentre una nidiata di granchi-ragno si schiude nel suo cervello e fuoriesce dai suoi condotti lacrimali.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "c"
+   "hum": "act"
   },
   {
    "id": "w263",
@@ -1854,14 +1854,14 @@
    "text": "Ballare su ghiaccio con persone dello stesso sesso.",
    "cat": "Azioni",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "xi"
   },
   {
    "id": "w266",
    "text": "Barare alle Paraolimpiadi.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w267",
@@ -1875,7 +1875,7 @@
    "text": "Keanu Reeves.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w269",
@@ -1931,14 +1931,14 @@
    "text": "La violazione dei nostri diritti umani basilari.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w277",
    "text": "DEVI COSTRUIRE ALTRI PILONI.",
    "cat": "Frasi",
    "family": "CITAZIONE",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w278",
@@ -1966,14 +1966,14 @@
    "text": "Super Quark.",
    "cat": "Oggetti",
    "family": "PARTICIPIO_AGGETTIVO",
-   "hum": "f"
+   "hum": "fn"
   },
   {
    "id": "w282",
    "text": "Persone di colore.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "x"
   },
   {
    "id": "w283",
@@ -2001,7 +2001,7 @@
    "text": "Persone totalmente handicappate.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w287",
@@ -2029,21 +2029,21 @@
    "text": "Un altro dannato film sui vampiri.",
    "cat": "Oggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w291",
    "text": "Molle Slinky attorcigliate.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w292",
    "text": "Il vero significato del Natale.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "ft"
   },
   {
    "id": "w293",
@@ -2092,7 +2092,7 @@
    "text": "Impianti cibernetici.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "nf"
   },
   {
    "id": "w300",
@@ -2120,7 +2120,7 @@
    "text": "Allusione sul ceto sociale.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w304",
@@ -2155,14 +2155,14 @@
    "text": "Zuppa che è troppo calda.",
    "cat": "Oggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w309",
    "text": "Maometto.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w310",
@@ -2176,7 +2176,7 @@
    "text": "Mac.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w312",
@@ -2260,7 +2260,7 @@
    "text": "Kim Jong-il.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w324",
@@ -2274,14 +2274,14 @@
    "text": "Testimoni di Geova.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "xi"
   },
   {
    "id": "w326",
    "text": "Discriminazione politica.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w327",
@@ -2302,7 +2302,7 @@
    "text": "Insegnare a un robot ad amare.",
    "cat": "Azioni",
    "family": "FRASE",
-   "hum": "f"
+   "hum": "nf"
   },
   {
    "id": "w428",
@@ -2316,7 +2316,7 @@
    "text": "Un mulino a vento pieno di cadaveri.",
    "cat": "Luoghi",
    "family": "FRASE",
-   "hum": "c"
+   "hum": "ac"
   },
   {
    "id": "w332",
@@ -2337,28 +2337,28 @@
    "text": "Un raggio della morte.",
    "cat": "Oggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "c"
+   "hum": "ac"
   },
   {
    "id": "w335",
    "text": "Il soffitto di vetro.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w336",
    "text": "Un frigorifero pieno di organi.",
    "cat": "Oggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "c"
+   "hum": "ac"
   },
   {
    "id": "w337",
    "text": "Il sogno americano.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w338",
@@ -2407,7 +2407,7 @@
    "text": "Americani.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "xi"
   },
   {
    "id": "w345",
@@ -2428,7 +2428,7 @@
    "text": "Giorgio Napolitano.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w348",
@@ -2470,7 +2470,7 @@
    "text": "Harry Potter erotica.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "s"
+   "hum": "sn"
   },
   {
    "id": "w354",
@@ -2491,7 +2491,7 @@
    "text": "Nazisti.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "cx"
   },
   {
    "id": "w357",
@@ -2505,7 +2505,7 @@
    "text": "Stephen Hawking che parla sporco.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "s"
+   "hum": "sn"
   },
   {
    "id": "w359",
@@ -2526,14 +2526,14 @@
    "text": "Pollici opponibili.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "fn"
   },
   {
    "id": "w362",
    "text": "Test di intelligenza con domande razziste.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w363",
@@ -2547,7 +2547,7 @@
    "text": "Motoseghe al posto delle mani.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "ac"
   },
   {
    "id": "w365",
@@ -2582,14 +2582,14 @@
    "text": "Bruno Vespa molestato da uno stormo di avvoltoi.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "c"
+   "hum": "tc"
   },
   {
    "id": "w370",
    "text": "Repressione.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w371",
@@ -2624,21 +2624,21 @@
    "text": "Dare il 110%.",
    "cat": "Azioni",
    "family": "INFINITO",
-   "hum": "i"
+   "hum": "it"
   },
   {
    "id": "w376",
    "text": "Sua altezza reale, regina Elisabetta II.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w377",
    "text": "I Rhapsody of Fire.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w378",
@@ -2652,7 +2652,7 @@
    "text": "Goblin.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "n"
   },
   {
    "id": "w380",
@@ -2694,7 +2694,7 @@
    "text": "Vichinghi.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w386",
@@ -2722,7 +2722,7 @@
    "text": "Oche.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w390",
@@ -2764,7 +2764,7 @@
    "text": "Suffragio femminile.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w396",
@@ -2785,7 +2785,7 @@
    "text": "Bambini africani.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w399",
@@ -2799,21 +2799,21 @@
    "text": "Barack Obama.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w401",
    "text": "Asiatici che non sono bravi in matematica.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "f"
+   "hum": "xf"
   },
   {
    "id": "w402",
    "text": "Anziani uomini giapponesi.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "xi"
   },
   {
    "id": "w403",
@@ -2827,7 +2827,7 @@
    "text": "Coppie omosessuali.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "x"
   },
   {
    "id": "w405",
@@ -2869,14 +2869,14 @@
    "text": "Un leone depresso.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "c"
+   "hum": "ac"
   },
   {
    "id": "w411",
    "text": "Un sacchetto di fagioli magici.",
    "cat": "Oggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w412",
@@ -2904,7 +2904,7 @@
    "text": "Una tartaruga alligatore che ti sta mordendo la punta del pene.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "s"
+   "hum": "sa"
   },
   {
    "id": "w416",
@@ -2925,7 +2925,7 @@
    "text": "Il Big Bang.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "f"
+   "hum": "fn"
   },
   {
    "id": "w419",
@@ -2946,7 +2946,7 @@
    "text": "Capre che si stanno mangiando lattine.",
    "cat": "Soggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w478",
@@ -2988,7 +2988,7 @@
    "text": "Battute fuori luogo sull'olocausto.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "c"
+   "hum": "xc"
   },
   {
    "id": "w429",
@@ -3009,7 +3009,7 @@
    "text": "Donne nelle pubblicità di yogurt.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": "s"
+   "hum": "st"
   },
   {
    "id": "w432",
@@ -3023,7 +3023,7 @@
    "text": "Essere un fottuto stregone.",
    "cat": "Situazioni",
    "family": "INFINITO",
-   "hum": "i"
+   "hum": "ni"
   },
   {
    "id": "w434",
@@ -3037,7 +3037,7 @@
    "text": "Travestiti passabili.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "s"
+   "hum": "sx"
   },
   {
    "id": "w436",
@@ -3065,7 +3065,7 @@
    "text": "Attrito.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "fa"
   },
   {
    "id": "w440",
@@ -3100,7 +3100,7 @@
    "text": "Sistema Oasi Tecnologica del Riposo materassi Eminflex.",
    "cat": "Oggetti",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "it"
   },
   {
    "id": "w445",
@@ -3121,7 +3121,7 @@
    "text": "Gay.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "x"
   },
   {
    "id": "w448",
@@ -3135,7 +3135,7 @@
    "text": "Uomini.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
-   "hum": ""
+   "hum": "x"
   },
   {
    "id": "w450",
@@ -3149,14 +3149,14 @@
    "text": "Uova di pterodattilo.",
    "cat": "Oggetti",
    "family": "NOME_NUDO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w452",
    "text": "Esercizi di “costruzione del gruppo”.",
    "cat": "Azioni",
    "family": "NOME_NUDO",
-   "hum": "f"
+   "hum": "tf"
   },
   {
    "id": "w453",
@@ -3191,7 +3191,7 @@
    "text": "L'uomo del latte.",
    "cat": "Soggetti",
    "family": "NOME_DETERMINATO",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w458",
@@ -3212,7 +3212,7 @@
    "text": "Farsi prosciugare il conto da un onlyfanser.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "si"
+   "hum": "sit"
   },
   {
    "id": "w461",
@@ -3226,21 +3226,21 @@
    "text": "Comprare 10 copie del mondo al contrario.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w463",
    "text": "Andare a votare disegnando un cazzo sulla scheda.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "is"
+   "hum": "ist"
   },
   {
    "id": "w464",
    "text": "Amare un boiler di 200 kg.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w465",
@@ -3254,7 +3254,7 @@
    "text": "Pagare un travone con Klarna.",
    "cat": "Situazioni",
    "family": "INFINITO",
-   "hum": "si"
+   "hum": "sx"
   },
   {
    "id": "w467",
@@ -3268,21 +3268,21 @@
    "text": "Scopare una nana culona.",
    "cat": "Situazioni",
    "family": "INFINITO",
-   "hum": "s"
+   "hum": "sx"
   },
   {
    "id": "w469",
    "text": "Il gioco d'azzardo.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "c"
+   "hum": "ct"
   },
   {
    "id": "w470",
    "text": "La prostituzione.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
-   "hum": "s"
+   "hum": "st"
   },
   {
    "id": "w481",
@@ -3310,7 +3310,7 @@
    "text": "Fare un pompino a un nano peloso.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "s"
+   "hum": "sx"
   },
   {
    "id": "w485",
@@ -3324,7 +3324,7 @@
    "text": "Prendere lo scopettone del cesso e agitarlo come una fatina.",
    "cat": "Situazioni",
    "family": "FRASE",
-   "hum": "i"
+   "hum": "ai"
   },
   {
    "id": "w487",

@@ -2,8 +2,8 @@
 """Scrive il campo "hum" (tipo di umorismo) nelle carte bianche di data/cards.json, dalla tabella tools/humor/tags_raw.txt.
 
 Uso:  python3 tools/humor/merge_tags.py
-Ogni riga della tabella è "numero codici": i = ignorante, f = forbito, s = sessuale, c = cupo (umorismo nero); il primo
-codice è il principale, il secondo (facoltativo) è secondario. Una carta senza riga è neutra ("hum" vuoto).
+Ogni riga della tabella è "numero codici": i = ignorante, f = forbito, s = sessuale, c = cupo (umorismo nero), a = assurdo, x = scorretto, t = satirico, n = nerd; il primo
+codice è il principale (fino a quattro). Una carta senza riga è neutra ("hum" vuoto).
 Da lanciare dopo classify_cards.mjs (che riscrive le carte): lo stesso file, un campo in più.
 """
 import json, pathlib
@@ -17,7 +17,7 @@ for line in (ROOT / "tools" / "humor" / "tags_raw.txt").read_text(encoding="utf-
     if not line:
         continue
     n, code = line.split()
-    assert set(code) <= set("ifsc") and 1 <= len(code) <= 2 and len(set(code)) == len(code), (n, code)
+    assert set(code) <= set("ifscaxtn") and 1 <= len(code) <= 4 and len(set(code)) == len(code), (n, code)
     tags[f"w{n}"] = code
 ids = {c["id"] for c in cards["white"]}
 assert set(tags) <= ids, sorted(set(tags) - ids)

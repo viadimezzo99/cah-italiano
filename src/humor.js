@@ -1,36 +1,41 @@
 // Umorismo dei bot: ogni personaggio ha il suo tipo di umorismo. Ne guida tre cose (vedi game.js): quali carte pesca,
 // quali carte gioca e quale risposta premia quando fa il Re. Le carte portano un'etichetta "hum" (data/cards.json):
-// una o due lettere, la prima è il tipo principale, la seconda (facoltativa) è secondaria.
+// da una a quattro lettere, la prima è il tipo principale, le altre contano meno.
 //   i = ignorante   f = forbito   s = sessuale   c = cupo (umorismo nero)
-// Una carta può avere fino a quattro etichette (le scelgono i giocatori per le carte scritte da loro); la prima conta di più.
-// Le carte senza etichetta (per esempio quelle scritte a mano, se non se ne sceglie una) si indovinano dalle parole, in modo grossolano.
+//   a = assurdo     x = scorretto t = satirico   n = nerd
+// Le etichette di una carta scritta dai giocatori si scelgono nel foglio della carta; se non se ne sceglie nessuna ("Auto"),
+// si indovinano dalle parole, in modo grossolano.
 
-export const HUMOR_CODES = { ignorante: "i", forbito: "f", sessuale: "s", cupo: "c" };
+export const HUMOR_CODES = { ignorante: "i", forbito: "f", sessuale: "s", cupo: "c", assurdo: "a", scorretto: "x", satirico: "t", nerd: "n" };
 
-/** Nome, gusti e antipatie di ciascun tipo di umorismo (per la scheda del bot). */
+/** Nome, gusti e antipatie di ciascun tipo di umorismo (per la scheda del bot e per il foglio della carta). */
 export const HUMORS = {
   ignorante: { nome: "Ignorante", gusti: "volgarità, cacca e piscio, il trash in TV, tutto ciò che si dice meglio ridendo che pensando", storce: "i riferimenti colti" },
-  forbito: { nome: "Forbito", gusti: "storia, scienza, politica e religione, la cattiveria elegante e il sottinteso", storce: "le volgarità gratuite" },
-  sessuale: { nome: "Sessuale", gusti: "doppi sensi, corpi e tutto ciò che si può prendere nel modo sbagliato", storce: "la politica e le cose serie" },
+  forbito: { nome: "Forbito", gusti: "storia, filosofia e religione, la cattiveria elegante e il sottinteso", storce: "le volgarità gratuite" },
+  sessuale: { nome: "Sessuale", gusti: "doppi sensi, corpi e tutto ciò che si può prendere nel modo sbagliato", storce: "le cose serie" },
   cupo: { nome: "Nero", gusti: "morte, malattie, disgrazie e tragedie, meglio se raccontate come un picnic", storce: "le cose allegre" },
+  assurdo: { nome: "Assurdo", gusti: "creature impossibili, scene senza senso e situazioni che non stanno in piedi", storce: "le battute ovvie" },
+  scorretto: { nome: "Scorretto", gusti: "tutto ciò che non si può dire: stereotipi, religione, razza e le cose che fanno abbassare la voce", storce: "il politicamente corretto" },
+  satirico: { nome: "Satirico", gusti: "politici, vip, uffici, burocrazia e le piccole ingiustizie di ogni giorno", storce: "il nonsense" },
+  nerd: { nome: "Nerd", gusti: "videogiochi, fantascienza, scienza e citazioni che capiscono in pochi", storce: "la volgarità senza idee" },
 };
 
-// Un personaggio per avatar (stesso ordine di AVATARS nella pagina). Di ognuno: nome, nome breve (quello di default del bot), umorismo e descrizione.
+// Un personaggio per avatar (stesso ordine di AVATARS nella pagina), un umorismo ciascuno. Di ognuno: nome, nome breve (quello di default del bot), umorismo e descrizione.
 export const PERSONAS = [
   { nome: "Il Gatto Cabarettista", breve: "Micio", humor: "forbito",
     testo: "Microfono-salame in pugno e sguardo da chi la sa lunga. Cita, allude, lascia cadere un nome e aspetta che qualcuno capisca: ride sempre per ultimo." },
-  { nome: "Il Cactus Responsabile", breve: "Spina", humor: "cupo",
-    testo: "Cravatta storta, cartellino al collo e zero pazienza. Elenca con un sorriso tutto ciò che andrà storto, e di solito ha ragione." },
+  { nome: "Il Cactus Responsabile", breve: "Spina", humor: "satirico",
+    testo: "Cravatta storta, cartellino al collo e zero pazienza. Ride di politici, uffici e capi con la voce di chi ha già visto tutto e non ha ottenuto niente." },
   { nome: "La Patata in Tuta", breve: "Tino", humor: "ignorante",
     testo: "Tuta acetata, pollo di gomma e un gran cuore. Più la battuta è sciocca, più ride: se c'è una scoreggia di mezzo, ha già vinto." },
-  { nome: "Il Pinguino della Pizza", breve: "Pingo", humor: "ignorante",
-    testo: "Ride prima che la frase sia finita, di solito sbagliando battuta. Umorismo da cena in piedi, pizza surgelata e risate che si sentono dal pianerottolo." },
-  { nome: "La Sigaretta", breve: "Fumo", humor: "sessuale",
-    testo: "Giacca di jeans, occhiolino e accendino sempre pronto. Per lei tutto ha un doppio senso, e di solito è il secondo quello giusto." },
+  { nome: "Il Pinguino della Pizza", breve: "Pingo", humor: "assurdo",
+    testo: "Ride prima che la frase sia finita, di solito per un motivo che non esiste. Più la scena è senza senso, tra pinguini in tinello e pizze surgelate in ascensore, più è contento." },
+  { nome: "La Sigaretta", breve: "Fumo", humor: "scorretto",
+    testo: "Giacca di jeans e nessun filtro. Dice quello che non si dovrebbe dire, con un sorriso che lo rende peggio: ride di ciò su cui di solito si abbassa la voce." },
   { nome: "Il Burro", breve: "Burrino", humor: "sessuale",
     testo: "Si scioglie alla prima allusione. Sornione e untuoso, è sempre a un passo da una battuta che ti fa arrossire." },
-  { nome: "Il Formaggio Stagionato", breve: "Gorgo", humor: "forbito",
-    testo: "Gilet e pazienza: è maturato col tempo. Le sue battute hanno bisogno di due riletture, e le ride solo chi ha letto il libro." },
+  { nome: "Il Formaggio Stagionato", breve: "Gorgo", humor: "nerd",
+    testo: "Gilet con troppe tasche e un archivio mentale senza fondo: sa a memoria la storia di ogni gioco e te la racconta. Le sue battute si capiscono solo se hai giocato al gioco giusto." },
   { nome: "L'Anguria", breve: "Melo", humor: "cupo",
     testo: "Rossa di dentro, rilassata di fuori. Ride delle tragedie come se fossero un picnic, e il peggio per lei è sempre il pezzo migliore." },
 ];
@@ -50,6 +55,10 @@ const GUESS = [
   ["s", /\b(sess|porn|erotic|erezion|orgi[ae]|orgasm|masturb|segone|pugnett|pompin|scopar|scopa\b|scopat|trombar|tett[ae]\b|seno\b|capezzol|cosce?\b|pene\b|penis|vagin|clitor|scrot|testicol|genital|nud[oiae]|spoglia|mutand|intim[oi]\b|profilattic|preservativ|viagra|prostitut|puttan|sperma|sedu[cz]|sexy|sexting|anal[ei]\b|petting|preliminar|accoppiament|fottere|cazz)/g],
   ["c", /\b(mort[eoi]|morir|cadaver|omicid|stupr|cancro|tumor|aids|lebbr|suicid|strage|massacr|nazist|hitler|olocaust|auschwitz|guerra|terror|bomba|uccid|assassin|tortur|abort|abus|pedofil|feto\b|neonat|funeral|tomba|sangue|ferit[ae]|handicap|mutilat|eroina|metanfet|depress|tristezz|carestia|povert|malattia|epidemi|peste\b|incident|violenz|disgrazi|tragedi)/g],
   ["i", /\b(cacca|cagar|caga\b|piscio|piscia|pisciar|pip[iì]\b|scorr?eg|flato|flatulenz|rutt|vomit|caccol|culo|merd|stronz|birra|sbronz|sballar|ubriac|reality|calcio\b|pizza|kebab|panino|nutella|stupid|idiot|cretin|coglion|rompic)/g],
+  ["a", /\b(alien|dinosaur|velociraptor|pterodattil|unicorn|fantasm|zombie|mostro|drago\b|draghi|gigante|giganti|minuscol|volante|volanti|parlant|magic[oahi]|stregon|fata\b|gnomo|sirena|centaur|yeti|polpo|piovra|tartarug|capre?\b|oche?\b|papera|gallina|frigorifero|boiler|ananas|calzin|tostapane|criceto|anatra|pinguin|mucca|cavalli?\b|scimmi)/g],
+  ["x", /\b(razz|negr|di colore|ebre[oi]|musulman|islam|omosessual|lesbic|\bgay\b|trans\b|travest|mongol|nani\b|nano\b|zingar|gitan|cines[ei]|giappones|africani|immigrat|femminis|maschilis|bianchi|neri\b|vecchi\b|anziani|disabil|handicap|clandestin)/g],
+  ["t", /\b(politic|governo|president|ministr|parlament|elezion|partito|tasse|fisco|sindacat|sciopero|stipendio|lavoro|capo\b|capi\b|ufficio|burocrazi|berlusconi|salvini|renzi|trump|meloni|napolitano|vip\b|talk show|giornalist|crisi|banche|mutuo|disoccup|precari|pension|reality)/g],
+  ["n", /\b(videogioc|console|playstation|nintendo|pokemon|minecraft|star wars|star trek|signore degli anelli|hobbit|harry potter|marvel|supereroi|anime|manga|cosplay|computer|programm|software|internet|wifi|hacker|robot|intelligenza artificiale|fantascienza|nerd|geek|dungeon|warcraft|pac-man|mario\b|zelda|linux|windows|iphone|tweet|twitter|social|youtube|stream|cyber)/g],
   ["f", /\b(filosof|storia\b|storic|scienz|scientific|letterat|poesi|romanzo|teatro|museo|latino|nietzsche|freud|edipo|bibbia|chiesa|papa\b|religion|politic|governo|democrazi|costituzion|economi|capitalism|marx|universo|big bang|evoluzion|darwin|cultura|universit|professor|paradoss|etic[ao]\b|moral[ei]\b|dottrina|diritt|giustizia|libert|rinascimento|medioevo|impero)/g],
 ];
 
@@ -75,8 +84,8 @@ export function cardHumor(card) {
   return typeof card?.hum === "string" ? card.hum : guessHumor(card?.text);
 }
 
-// Chi ama il forbito storce il naso davanti all'ignorante, e viceversa: gli altri tipi non hanno antipatie.
-const DISLIKES = { forbito: "i", ignorante: "f" };
+// Chi ama il forbito (o il nerd) storce il naso davanti all'ignorante, e viceversa: gli altri tipi non hanno antipatie.
+const DISLIKES = { forbito: "i", nerd: "i", ignorante: "f" };
 
 /**
  * Quanto una carta con quell'etichetta piace a chi ha quel tipo di umorismo: 1 se è il suo tipo principale,
