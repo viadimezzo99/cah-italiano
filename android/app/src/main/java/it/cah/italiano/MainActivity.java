@@ -104,6 +104,10 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        // Niente zoom: né pizzico né doppio tocco né comandi sullo schermo. Il pizzico che cambia le colonne dei mazzi è fatto dalla pagina.
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
         // Nessuna barra di scorrimento disegnata dal telefono: la pagina scorre lo stesso, ma senza la striscia a destra.
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);

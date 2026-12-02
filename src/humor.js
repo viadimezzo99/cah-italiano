@@ -43,6 +43,19 @@ export const PERSONAS = [
 /** Il nome breve è quello di default di un bot: se chi lo aggiunge non ne sceglie un altro, il bot si chiama come il suo personaggio. */
 export const isPersonaName = (name) => PERSONAS.some((p) => p.breve.toLowerCase() === String(name ?? "").trim().toLowerCase());
 
+/**
+ * Un nome non ancora usato: se c'è già, si aggiunge " 2", " 3"... tagliando il nome di base perché resti entro `max` lettere.
+ * @param {string} name @param {Set<string>} taken @param {number} [max]
+ */
+export function uniqueName(name, taken, max = 16) {
+  let out = name;
+  for (let n = 2; taken.has(out) && n < 1000; n++) {
+    const suffix = ` ${n}`;
+    out = name.replace(/ \d+$/, "").slice(0, max - suffix.length) + suffix;
+  }
+  return out;
+}
+
 /** Il personaggio di un avatar (l'indice può uscire dall'elenco: si riporta dentro). */
 export function personaFor(avatar) {
   const n = PERSONAS.length;

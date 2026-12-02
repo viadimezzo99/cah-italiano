@@ -1,8 +1,9 @@
 // Suoni e musica. La musica sono brani registrati incorporati nella pagina: quattro per la home (alternati con dissolvenza), uno per la partita.
-// Gli effetti sono sintetizzati con Web Audio (nessun file): tutti sulle note della tonalità dei brani (do minore),
-// tutti allo stesso livello di picco, così stanno insieme alla musica senza coprirla né sparire.
+// Gli effetti sono sintetizzati con Web Audio (nessun file): tutti sulle note della tonalità dei brani (do minore).
+// Il mix: la musica è un sottofondo basso (si parla, si legge ad alta voce, si ride), gli effetti di gioco ci stanno sopra di qualche dB
+// e i suoni dell'interfaccia (tocchi, tasti) sono più bassi ma si sentono. Misure e livelli di riferimento: tools/music/measure_sfx.cjs.
 const Sound = (() => {
-  let ctx = null, master = null, sfxBus = null;
+  let ctx = null, master = null, sfxBus = null, limiter = null;
   let musicOn = false, sfxOn = true;
   let gestureSeen = false, gestureArmed = false;
   let theme = "menu";                 // "menu" o "game": decide quale brano suona
@@ -12,7 +13,13 @@ const Sound = (() => {
 
   // Brani. Ogni brano ha la sua sonorità misurata (LUFS integrati, vedi tools/music/prepare_tracks.py): il volume si regola
   // su quella, così tutti arrivano allo stesso livello anche se uno è più forte o più dinamico di un altro.
-  const MUSIC_TARGET_LUFS = -19;      // sonorità di un brano con il cursore delle impostazioni al 100%
+  const MUSIC_TARGET_LUFS = -22;      // sonorità di un brano con il cursore delle impostazioni al 100% (di default il cursore è al 60%: circa -26 LUFS)
+  const GAME_TRACK_DB = -2;           // in partita la musica sta un po' più giù che in home: si parla, si leggono le carte ad alta voce
+  // Quando suona un evento importante la musica si abbassa un attimo (di DUCK_DB) per lasciarlo emergere. Secondi di abbassamento.
+  const DUCK_DB = -6;
+  const DUCK_SEC = { win: 1.4, trumpet: 1.6, boom: 1.2 };
+  let duck = 0;                       // 0..1: quanto la musica è abbassata dall'evento in corso
+  let duckUntil = 0;                  // quando finisce l'evento (ms)
   /** @type {Record<string, {src: string, lufs: number}>} */
   const TRACKS = /*TRACKS*/{};
   // Home e menu: quattro brani che si alternano. Partita: un brano solo, in loop.
@@ -66,7 +73,7 @@ const Sound = (() => {
     return audioEls[name];
   }
   function trackTarget(name) {
-    const gain = Math.pow(10, (MUSIC_TARGET_LUFS - TRACKS[name].lufs) / 20);
+    const gain = Math.pow(10, (MUSIC_TARGET_LUFS - TRACKS[name].lufs + (name === "game" ? GAME_TRACK_DB : 0)) / 20);
     return Math.max(0, Math.min(1, gain * musicLevel));
   }
   // Volume finale = livello di sonorità del brano x dissolvenza. La dissolvenza è a potenza costante (seno), così
@@ -75,12 +82,18 @@ const Sound = (() => {
     const a = audioEls[name];
     if (!a) return;
     const k = Math.max(0, Math.min(1, level[name] ?? 0));
-    try { a.volume = Math.max(0, Math.min(1, trackTarget(name) * Math.sin(k * Math.PI / 2))); } catch (e) { /* alcuni browser non cambiano il volume */ }
+    const ducked = Math.pow(10, (DUCK_DB * duck) / 20);
+    try { a.volume = Math.max(0, Math.min(1, trackTarget(name) * Math.sin(k * Math.PI / 2) * ducked)); } catch (e) { /* alcuni browser non cambiano il volume */ }
   }
   function fade(name, to, sec, done) {
     fades.set(name, { from: level[name] ?? 0, to, t0: Date.now(), ms: sec * 1000, done });
   }
   function tickMusic() {
+    // Abbassamento per un effetto: scende in circa mezzo secondo, resta finché l'effetto suona, poi risale piano.
+    if (duck > 0 || Date.now() < duckUntil) {
+      duck = Date.now() < duckUntil ? Math.min(1, duck + 0.34) : Math.max(0, duck - 0.15);
+      for (const name in audioEls) applyVolume(name);
+    }
     for (const [name, f] of [...fades]) {
       const k = f.ms <= 0 ? 1 : Math.min(1, (Date.now() - f.t0) / f.ms);
       level[name] = f.from + (f.to - f.from) * k;
@@ -117,11 +130,12 @@ const Sound = (() => {
     else crossing = false;
   }
 
-  // Effetti: guadagno che porta il picco di ciascuno a -12 dB (effetti di gioco) o -18 dB (interfaccia).
-  // Valori misurati renderizzando ogni effetto (vedi scratchpad/audio/measure.cjs); ricalcolare se cambia un suono.
+  // Effetti: guadagno che porta il picco di ciascuno al livello di riferimento (dBFS, con il volume effetti al 100 per cento):
+  //   eventi di gioco da -11 a -8 (vittoria, tromba, schiocco, mescolata...), interfaccia più giù: tocco -15, scatto -19, tasto -21.
+  // Valori misurati renderizzando ogni effetto (node tools/music/measure_sfx.cjs); ricalcolare se cambia un suono.
   const TRIM_DB = {
-    shuffle: 2.5, slam: -5.6, paper: 7.7, tick: -8.4, key: 6.4, boom: -8.6, pick: 6.0, deal: 12.1,
-    flip: 14.3, tap: 10.5, error: -2.3, win: -0.9, confirm: -0.8, turn: 0.5, trumpet: 5.4, pair: 0.5,
+    shuffle: 5.1, slam: -4.0, paper: 7.8, tick: -10.3, key: 1.0, boom: -6.6, pick: 3.5, deal: 13.4,
+    flip: 17.1, tap: 12.6, error: -1.2, win: 1.2, confirm: -0.7, turn: 1.6, trumpet: 7.5, pair: 0.6,
   };
   // Vibrazione breve per ogni evento (millisecondi; liste = pausa, vibrazione, ...).
   const HAPTIC = {
@@ -141,9 +155,21 @@ const Sound = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       ctx = new AC();
+      // Gli effetti passano da un limitatore dolce: se ne suonano più insieme (mescolata, schiocco, tromba) la somma non satura mai.
+      // Fino a 0,7 (circa -3 dBFS) il suono passa com'è; oltre, la curva si piega e arriva a 0,93 (-0,6 dBFS) senza mai superarlo.
+      limiter = ctx.createWaveShaper();
+      const curve = new Float32Array(4097);
+      for (let i = 0; i < curve.length; i++) {
+        const x = (i / (curve.length - 1)) * 2 - 1;   // l'ingresso va da -1 a 1: oltre, il valore resta quello dell'estremo
+        const m = Math.abs(x);
+        curve[i] = Math.sign(x) * (m < 0.7 ? m : 0.7 + 0.3 * Math.tanh((m - 0.7) / 0.3));
+      }
+      limiter.curve = curve;
+      limiter.oversample = "2x";
+      limiter.connect(ctx.destination);
       master = ctx.createGain();
-      master.gain.value = 0.8;
-      master.connect(ctx.destination);
+      master.gain.value = 1;
+      master.connect(limiter);
       sfxBus = ctx.createGain();
       sfxBus.gain.value = sfxLevel;
       sfxBus.connect(master);
@@ -302,6 +328,7 @@ const Sound = (() => {
       bus.gain.value = Math.pow(10, (TRIM_DB[name] ?? 0) / 20);
       bus.connect(sfxBus);
       fx(ctx.currentTime + 0.01, bus);
+      if (DUCK_SEC[name]) duckUntil = Date.now() + DUCK_SEC[name] * 1000;
     },
     setHaptics(on) { hapticsOn = !!on; },
     setTheme(name) {

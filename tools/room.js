@@ -392,9 +392,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         // Il nome lo sceglie l'ospite; se manca (o è il nome di un personaggio), il bot si chiama come il personaggio del suo avatar.
         const chosen = String(msg.name ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
         const avatar = pickAvatar(room, null);
-        let name = chosen && !isPersonaName(chosen) ? chosen : personaFor(avatar).breve;
-        const used = new Set(room.players.map((p) => p.name));
-        for (let n = 2; used.has(name); n++) name = `${name.replace(/ \d+$/, "")} ${n}`.slice(0, 16);
+        const name = uniqueName(chosen && !isPersonaName(chosen) ? chosen : personaFor(avatar).breve, new Set(room.players.map((p) => p.name)));
         room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar });
         broadcast(room);
         return;

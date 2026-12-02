@@ -35,6 +35,7 @@ declare global {
   const PERSONAS: typeof Humor.PERSONAS;
   const personaFor: typeof Humor.personaFor;
   const isPersonaName: typeof Humor.isPersonaName;
+  const uniqueName: typeof Humor.uniqueName;
   const cleanHum: typeof Humor.cleanHum;
   const cardHumor: typeof Humor.cardHumor;
   const guessHumor: typeof Humor.guessHumor;

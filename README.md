@@ -72,6 +72,17 @@ dall'ultimo suonato) e uno per la partita (`game.mp3`, in loop). Ogni brano ha l
 (LUFS): `tools/audio.js` regola il volume su quella, così tutti arrivano allo stesso livello. Per aggiungere brani:
 `python3 tools/music/prepare_tracks.py brano.wav ...` (serve ffmpeg) taglia il silenzio, codifica in mp3 e misura.
 
+Il mix (`tools/audio.js`): la musica è un sottofondo basso, a -22 LUFS con il cursore al 100% (di default il cursore è al 60%: circa -26 LUFS),
+in partita 2 dB sotto la home, e si abbassa di 6 dB sotto vittoria, tromba e colpo d'apertura. Gli effetti di gioco hanno picchi tra -11 e -8 dBFS
+(circa -21 LUFS di sonorità d'evento), quelli dell'interfaccia più giù (tocco -15, scatto -19, tasto -21); passano da un limitatore dolce che non
+supera -0,6 dBFS. `node tools/music/measure_sfx.cjs` li renderizza offline, li misura e dice se qualcuno è fuori livello (serve Playwright);
+`test/audio_mix.test.js` controlla la sonorità dei brani, il livello della partita e l'abbassamento sotto gli eventi.
+
+## Zoom
+
+L'app non si zooma: viewport con `maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` sulla pagina, gesti di zoom di iOS e Ctrl + rotella
+bloccati, e nella WebView Android `setSupportZoom(false)`. Il pizzico che cambia le colonne dei mazzi è fatto dall'app con i tocchi e continua a funzionare.
+
 ## Mazzi: codice di condivisione
 
 "Mazzi → Opzioni → Condividi o importa → Crea il codice" carica il mazzo su Firebase (6 caratteri, 14 giorni) e

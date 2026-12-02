@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Game, seededRng, mergeCustom, sanitizeCustom } from "../src/game.js";
-import { HUMOR_CODES, HUMORS, PERSONAS, affinity, cardHumor, cleanHum, guessHumor, personaFor } from "../src/humor.js";
+import { HUMOR_CODES, HUMORS, PERSONAS, affinity, cardHumor, cleanHum, guessHumor, personaFor, uniqueName } from "../src/humor.js";
 
 const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
 const TYPES = Object.keys(HUMOR_CODES);
@@ -220,4 +220,17 @@ test("si dà prima alle persone, poi ai bot: la mano di una persona non è svuot
     if (kinds.size >= 4) varied++;
   }
   assert.ok(varied >= 24, `mani varie per la persona: ${varied}/30`);
+});
+
+test("nomi unici anche a 16 lettere: il numero non fa mai ripetere il nome (niente giri infiniti)", () => {
+  const long = "A".repeat(16);
+  assert.equal(uniqueName("Micio", new Set()), "Micio");
+  assert.equal(uniqueName("Micio", new Set(["Micio"])), "Micio 2");
+  assert.equal(uniqueName("Micio", new Set(["Micio", "Micio 2"])), "Micio 3");
+  const taken = new Set([long]);
+  const n2 = uniqueName(long, taken);
+  assert.ok(!taken.has(n2) && n2.length <= 16 && n2.endsWith(" 2"), n2);
+  taken.add(n2);
+  const n3 = uniqueName(long, taken);
+  assert.ok(!taken.has(n3) && n3.length <= 16 && n3.endsWith(" 3"), n3);
 });

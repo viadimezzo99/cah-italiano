@@ -668,8 +668,7 @@ function start() {
   for (const p of players) {
     if (!p.isBot) continue;
     if (!p.name || isPersonaName(p.name)) p.name = personaFor(localAvatars[p.id]).breve;
-    const taken = new Set(players.filter((q) => q !== p && q.name).map((q) => q.name));
-    for (let n = 2; taken.has(p.name); n++) p.name = `${p.name.replace(/ \d+$/, "")} ${n}`.slice(0, 16);
+    p.name = uniqueName(p.name, new Set(players.filter((q) => q !== p && q.name).map((q) => q.name)));
   }
   // Ogni bot ha l'umorismo del suo personaggio (quello del suo avatar): guida le carte che pesca e gioca, e le risposte che premia da Re.
   for (const p of players) if (p.isBot) p.humor = personaFor(localAvatars[p.id]).humor;
@@ -2557,6 +2556,11 @@ function shrinkWinner(total, from = null) {
   shrinkGhost = ghost;
   setTimeout(() => { ghost.remove(); if (shrinkGhost === ghost) shrinkGhost = null; }, wait + run);
 }
+
+// Nessuno zoom della pagina: il browser dentro iOS ignora user-scalable=no e manda "gesturestart"; sul computer Ctrl + rotella zooma.
+// (Il pizzico che ingrandisce le carte negli elenchi dei mazzi ascolta i tocchi per conto suo e non ne dipende.)
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (e) => e.preventDefault());
+document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
 // Ogni pulsante suona e vibra un poco (i pulsanti disattivati no).
 document.addEventListener("click", (e) => {
