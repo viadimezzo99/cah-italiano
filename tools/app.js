@@ -188,6 +188,10 @@ function openSettings() {
   const buildSheetContent = () => [
     el("div", { class: "row" }, el("h2", { style: "font-size:22px" }, "Impostazioni"),
       el("button", { type: "button", class: "ghost", onclick: close }, "Chiudi")),
+    // Il tutorial: un giro dell'app e una partita di prova. Non si può far partire a metà partita (la prova ne comincia una sua).
+    el("div", { class: "group" }, el("span", { class: "label" }, "Tutorial"),
+      el("button", { type: "button", class: "ghost", disabled: inGame() || !!online, onclick: () => { close(); startTutorial(); } }, "Avvia tutorial"),
+      el("p", { class: "hidden-msg" }, inGame() || online ? "Si può avviare dalla schermata iniziale, fuori da una partita o da una stanza." : "Un giro guidato dell'app e una partita di prova.")),
     el("div", { class: "group" }, el("span", { class: "label" }, "Tema"),
       seg("theme", [["system", "Sistema"], ["light", "Chiaro"], ["dark", "Scuro"]])),
     el("div", { class: "group" }, el("span", { class: "label" }, "Font delle carte"),
@@ -247,6 +251,7 @@ function still(key) {
 function setup() {
   dropStrayFocus();   // nome o codice appena scritti: la tastiera si chiude prima che i campi spariscano
   game = null;
+  practice = false;
   localGameSeq++;
   still("setup:" + homeTab);
   Sound.setTheme("menu");
@@ -543,7 +548,10 @@ function showHome() {
       card("hc-white", "Online", "Stanza con codice, fino a 10.", () => { homeTab = "online"; setup(); }),
       card("hc-accent", "Le carte", "Carte, categorie e pacchetti.", () => cardsScreen()))));
   dealHome([...app.querySelectorAll(".hcard")], first ? 1950 : 0);
-  if (first) requestAnimationFrame(() => playIntro(top));
+  if (first) {
+    requestAnimationFrame(() => playIntro(top));
+    setTimeout(maybeAutoTutorial, 3400);   // la prima volta il tutorial parte da solo, a logo finito
+  }
 }
 
 // Disegni delle carte della home (tratto, colore del testo della carta): telefono che passa di mano, mondo, carte in pila.
@@ -662,14 +670,20 @@ function nextRoomAvatar(players) {
   return players.length % n;
 }
 
-function start() {
+/**
+ * Parte la partita locale. Senza argomenti usa le scelte fatte nella schermata Locale; con `over` (la partita di prova del tutorial)
+ * usa quelle e basta: niente nome salvato nel profilo, niente statistiche.
+ * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, firstJudge?: number}|null} [over]
+ */
+function start(over = null) {
   dropFocus();   // un nome appena scritto: la tastiera non deve restare aperta (né ricomparire) in partita
   unlocked = true;
   applySettings();
-  const names = cfg.names.map((n, i) => (n || "").trim().slice(0, 16) || `Giocatore ${i + 1}`);
-  if (names[0] !== "Tu" && !names[0].startsWith("Giocatore ")) rememberName(names[0]);   // il profilo non ha ancora un nome: questo diventa il suo
+  const c = over ?? cfg;
+  const names = c.names.map((n, i) => (n || "").trim().slice(0, 16) || `Giocatore ${i + 1}`);
+  if (!over && names[0] !== "Tu" && !names[0].startsWith("Giocatore ")) rememberName(names[0]);   // il profilo non ha ancora un nome: questo diventa il suo
   /** @type {import("../types/cah.js").PlayerInput[]} */
-  const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...cfg.bots.map((n, i) => ({ id: `b${i}`, name: n.trim(), isBot: true }))];
+  const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...c.bots.map((n, i) => ({ id: `b${i}`, name: n.trim(), isBot: true }))];
   localAvatars = assignLocalAvatars(players.map((p) => p.id));
   // Un bot senza nome (o con il nome di un personaggio) si chiama come il suo personaggio; due uguali si distinguono con un numero.
   for (const p of players) {
@@ -690,7 +704,8 @@ function start() {
   }
   localGameSeq++;
   botsScheduled = null;
-  game = new Game(players, deck, { winScore: cfg.winScore, pool: localPool, jolly: false, reshuffles: cfg.reshuffles });   // il jolly (e il Memory del Re) esiste solo online
+  practice = !!over;
+  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
   selected = [];
   judgeSel = null;
   viewer = null;
@@ -2378,7 +2393,7 @@ function render() {
   if (s.phase === "playing" && selected.length === 0) wordsShown = 0;
   if (s.phase === "playing") stripShown = -1;   // nuovo giro: le combinazioni ripartono coperte
   if (s.phase === "over") {
-    if (!online && countedSeq !== localGameSeq) {
+    if (!online && !practice && countedSeq !== localGameSeq) {
       countedSeq = localGameSeq;
       bumpStat("games");
       if (!game.player(game.winner).isBot) bumpStat("wins");
@@ -2470,7 +2485,7 @@ function render() {
     const last = game.lastWinner ? game.player(game.lastWinner) : null;
     if (wonRound !== s.round && last) {
       wonRound = s.round;
-      if (!online && !last.isBot) bumpStat("rounds");
+      if (!online && !practice && !last.isBot) bumpStat("rounds");
       Sound.play("win");
     }
     note = null;
@@ -3037,13 +3052,14 @@ function openGameMenu() {
 window.onNativeBack = () => {
   const open = openSheets().pop();
   if (open) { closeSheet(open); return true; }
+  if (tut) { tutorialEnd("skipped"); return true; }   // il tutorial si salta anche con Indietro
   if (inGame()) { openGameMenu(); return true; }
   return false;
 };
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   const open = openSheets().pop();
-  if (open) closeSheet(open); else openGameMenu();
+  if (open) closeSheet(open); else if (tut) tutorialEnd("skipped"); else openGameMenu();
 });
 // Scorrimento dal bordo sinistro verso destra. Con la navigazione a gesti di Android è il gesto Indietro del telefono a farlo (stessa finestra);
 // qui serve con i tre tasti, nel browser e dove il bordo arriva alla pagina.
@@ -3052,7 +3068,7 @@ document.addEventListener("keydown", (e) => {
   let edge = null;
   document.addEventListener("touchstart", (e) => {
     const t = e.touches[0];
-    edge = e.touches.length === 1 && t.clientX <= 18 && inGame() ? { x: t.clientX, y: t.clientY } : null;
+    edge = e.touches.length === 1 && t.clientX <= 18 && inGame() && !tut ? { x: t.clientX, y: t.clientY } : null;
   }, { passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!edge) return;

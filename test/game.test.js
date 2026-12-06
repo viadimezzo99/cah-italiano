@@ -261,3 +261,24 @@ test("carta personale bianca con lo spazio ____ (o ___): diventa nera, anche onl
   assert.deepEqual(out.black.map((c) => c.text), ["Perché ____?", "La mamma mi ha detto di non accettare caramelle da ____."]);
   assert.equal(out.black[1].blanks, 1);
 });
+
+test("firstJudge fissa il primo Re (e poi il turno passa al giocatore dopo)", () => {
+  const ps = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }];
+  const white = Array.from({ length: 120 }, (_, i) => ({ id: `w${i}`, text: `Carta ${i}.` }));
+  const black = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
+  for (const [first, then] of [[0, 1], [1, 2], [2, 0]]) {
+    const game = new Game(ps, { white, black }, { firstJudge: first, winScore: 99 });
+    game.start();
+    assert.equal(game.judge.id, ps[first].id, `primo Re: ${first}`);
+    for (const p of game.players) if (p.id !== game.judge.id) game.play(p.id, [p.hand[0]]);
+    game.pick(game.judge.id, 0);
+    game.nextRound();
+    assert.equal(game.judge.id, ps[then].id, `secondo Re dopo ${first}`);
+  }
+  // Valori che non servono (fuori misura, non interi, assenti): si torna al caso.
+  for (const bad of [-1, 3, 1.5, "1", null, undefined]) {
+    const game = new Game(ps, { white, black }, { firstJudge: bad, winScore: 99 });
+    game.start();
+    assert.ok(game.judge && ps.some((p) => p.id === game.judge.id), `firstJudge ${String(bad)} ignorato`);
+  }
+});

@@ -548,3 +548,29 @@ button.frow[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 
 .frow-n { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .frow-bar { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .frow-bar i { display: block; height: 100%; border-radius: 3px; }
+
+/* --- Tutorial guidato: riflettore, blocchi dei tocchi e scheda --------------------------------------------------------------------- */
+/* Il riflettore è un riquadro trasparente con un'ombra enorme: scurisce tutto il resto. Quattro blocchi trasparenti (e un quinto sopra il riquadro
+   nei passi senza "fai tu") fermano i tocchi; nei passi "fai tu" i tocchi dentro il riquadro arrivano all'app. */
+.tut { position: fixed; inset: 0; z-index: 800; pointer-events: none; }
+.tut [hidden] { display: none !important; }
+.tut.dim { background: rgba(8, 6, 4, .7); }
+.tut-block { position: fixed; pointer-events: auto; touch-action: none; }
+.tut-hole { position: fixed; pointer-events: none; box-shadow: 0 0 0 3px var(--accent), 0 0 0 100vmax rgba(8, 6, 4, .7);
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+.tut-hole.pulse::after { content: ""; position: absolute; inset: -5px; border-radius: inherit; border: 2px solid var(--accent); opacity: 0; animation: tutPulse 1.5s ease-out infinite; }
+@keyframes tutPulse { 0% { opacity: .9; transform: scale(.97); } 100% { opacity: 0; transform: scale(1.07); } }
+body.no-motion .tut-hole, body.no-motion .tut-card { transition: none; }
+body.no-motion .tut-hole.pulse::after { animation: none; }
+.tut-card { position: fixed; pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px;
+  background: var(--paper); color: var(--fg); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 40px -12px #000c; transition: top .25s ease; }
+.tut-count { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tut-bar { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 30%, transparent); overflow: hidden; }
+.tut-bar > i { display: block; height: 100%; background: var(--accent); transition: width .25s ease; }
+.tut-title { margin: 2px 0 0; font-size: 21px; line-height: 1.15; }
+.tut-text { margin: 0; font-size: 15px; line-height: 1.4; }
+.tut-hint { margin: 0; font-size: 13px; font-weight: 700; color: var(--accent-ink); }
+.tut-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; }
+.tut-actions button { min-height: 44px; }
+.tut-actions .tut-skip { margin-right: auto; }
+.tut-actions .tut-next { margin-left: auto; }

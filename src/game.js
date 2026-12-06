@@ -17,6 +17,7 @@ export const DEFAULTS = {
   winScore: 8, // le regole non fissano una fine: è un'opzione della stanza
   jolly: true, // la regola del jolly (il Re vince il jolly con il Memory): si sceglie a inizio partita
   reshuffles: 3, // quante volte a testa si può cambiare tutta la mano (0 = mai, 99 = a ogni turno): si sceglie a inizio partita
+  firstJudge: null, // posizione (0, 1, 2...) di chi è il primo Re; null = a caso. Serve alla partita di prova del tutorial
 };
 
 // Generatore pseudo-casuale deterministico (mulberry32) per test ripetibili.
@@ -231,7 +232,8 @@ export class Game {
     for (const p of this.dealOrder()) {
       this.fill(p, events);
     }
-    this.judgeIndex = Math.floor(this.rng() * this.players.length);
+    const first = this.opts.firstJudge;
+    this.judgeIndex = typeof first === "number" && Number.isInteger(first) && first >= 0 && first < this.players.length ? first : Math.floor(this.rng() * this.players.length);
     this.beginRound(events);
     return events;
   }

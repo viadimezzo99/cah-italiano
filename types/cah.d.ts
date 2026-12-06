@@ -33,6 +33,8 @@ export interface GameOptions {
   jolly?: boolean;
   /** Cambi mano a testa: 0 mai, 99 a ogni turno. */
   reshuffles?: number;
+  /** Posizione del primo Re (0, 1, 2...); assente = a caso. */
+  firstJudge?: number | null;
   rng?: () => number;
   pool?: CardPool;
 }

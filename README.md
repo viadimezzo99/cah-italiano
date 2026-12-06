@@ -26,7 +26,7 @@ Il codice resta JavaScript: nessuna compilazione, l'app non cambia. TypeScript l
 e segnala gli errori prima che arrivino nell'app (nomi sbagliati, argomenti mancanti, valori che possono essere null).
 
 - `tsconfig.json` — motore (`src/`) e server: controllo anche dei valori null.
-- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `audio.js`, `spell.js`), che nel file finale
+- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `audio.js`, `spell.js`), che nel file finale
   condividono lo stesso spazio di nomi.
 - `types/` — forme condivise (carte, partita, lessico) e nomi globali della pagina.
 
@@ -108,6 +108,23 @@ In partita in alto c'è solo la fila delle schede dei giocatori: niente freccia,
 - **Uscita**: la finestra "Partita in corso" (Impostazioni, Esci dalla partita, Continua a giocare) si apre con il tasto o il gesto **Indietro**
   di Android (`MainActivity.onBackPressed` chiede alla pagina, `window.onNativeBack`), con uno scorrimento dal bordo sinistro verso destra (primi
   18 px, almeno 70 px in orizzontale) o con **Esc**. Con un foglio aperto, Indietro lo chiude; fuori dalla partita non cambia nulla e l'app si chiude.
+
+## Tutorial
+
+Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial.js`.
+
+- **Quando parte**: da solo la prima volta che si apre l'app (3,4 secondi dopo l'apertura, quando il marchio è sparito) e ogni volta da
+  **Impostazioni → Tutorial → Avvia tutorial**. Il segno è `localStorage["cah-tutorial"]` ("done" o "skipped"): una volta messo non riparte da solo.
+  Non parte in partita né online (il pulsante in Impostazioni è disattivato).
+- **Come si salta**: "Salta" su ogni scheda, Indietro di Android, Esc. Saltare vale quanto finire: non riparte più da solo, si rifà dalle Impostazioni.
+- **Come funziona**: un riflettore (`.tut-hole`, ombra enorme attorno al bersaglio) illumina ciò che si spiega e cinque blocchi (`.tut-block`) fermano i tocchi
+  fuori dal riflettore. I passi "fai tu" (`pass`) lasciano passare i tocchi nel riflettore e vanno avanti da soli (`until`) quando il gesto è fatto
+  (tocca «Locale», gira la carta, conferma con la V...); gli altri hanno "Avanti". La scheda (`.tut-card`) sta sopra o sotto il riflettore, dove c'è più posto,
+  e segue ridimensionamenti e scorrimenti; se il bersaglio sparisce per più di 1,2 secondi resta la sola scheda.
+- **Partita di prova**: vera partita locale con te e due bot, si vince a 3 punti, 3 cambi mano e tu sei il Re al secondo turno (`firstJudge`, opzione del motore
+  che fissa il primo Re; di norma lo sceglie il caso). È marcata `practice`: non tocca statistiche né il nome del profilo, e alla fine si torna alla home.
+- **Contenuto**: benvenuto, le quattro schede della home, Impostazioni, partita (punti, cambia mano, mazzi), poi in gioco le schede dei giocatori, il Re e il
+  martelletto, "TURNO N", Cambia mano, rispondere con le carte, la V di conferma, leggere le combinazioni, scegliere la migliore, come si esce e il saluto.
 
 ## Zoom
 
