@@ -40,6 +40,9 @@ Il controllo gira anche su GitHub prima di compilare l'APK.
   Una carta personale con categoria "Frasi" si comporta allo stesso modo.
 - **Cambia mano**: all'avvio si sceglie Mai / 3 a testa / A ogni turno (`reshuffles` 0 / 3 / 99). Si cambia tutta la mano al massimo
   una volta per turno, chi non è il Re e non ha ancora risposto. Online lo sceglie l'ospite (`setReshuffles`).
+  Il pulsante è un tondo da 46 px sopra la mano, come il volto dei giocatori: simbolo e anello arancioni, in alto un numerino con i cambi
+  rimasti (**∞** se è "a ogni turno"). Grigio quando i cambi sono finiti o l'hai già usato in questo turno; il numerino scende con un piccolo balzo.
+  Non ha scritte: il significato sta nell'`aria-label` ("Cambia mano, 3 cambi rimasti", "Mano cambiata in questo turno", "Cambi finiti").
 
 ## Avatar del profilo
 

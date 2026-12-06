@@ -2212,6 +2212,8 @@ function turnTag(s, cls) {
 const CROWN_SVG = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 34 L8 9 L22 22 L32 3 L42 22 L56 9 L60 34 Z" fill="#ff7a3d"/><rect x="4" y="31" width="56" height="7" rx="2" fill="#ff7a3d"/></svg>';
 // Martelletto del Re: mazzuolo con due fasce sulla testa, manico e blocchetto sotto. Pieno, perché a 14 px i tratti sottili si perdono.
 const GAVEL_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-38 12 8)"><rect x="2.5" y="4.2" width="19" height="7.2" rx="2.2"/><rect x="6.2" y="2.2" width="3" height="11.2" rx="1"/><rect x="14.8" y="2.2" width="3" height="11.2" rx="1"/><rect x="10.7" y="10" width="2.6" height="13" rx="1.3"/></g><rect x="13" y="20.2" width="9.5" height="3" rx="1.2"/></svg>';
+// Cambia mano: due frecce che girano (stile "aggiorna"), a tratto, come le altre icone.
+const CHANGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
 
 // Schermata di vittoria per tutti: stesso stile del passaggio di turno, con la corona e un segnaposto per punto.
 // Chi gioca con il nome "Tu" vince in seconda persona: "Hai vinto tu, grazie alla tua…", non "Ha vinto Tu… alla sua".
@@ -2547,14 +2549,17 @@ function render() {
       }));
   }
 
-  // Cambia mano: sopra la mano, finché hai da rispondere. Dice quanti cambi restano e, a conferma, scarta tutto.
+  // Cambia mano: sopra la mano, finché hai da rispondere. Un tondo come il volto dei giocatori: il simbolo è arancione e il numerino in alto dice
+  // quanti cambi restano (∞ se si può a ogni turno, una volta). Esaurito, o già usato in questo turno, il tondo diventa grigio. Alla conferma scarta tutto.
   let reshuffleRow = null;
   if (rail && s.phase === "playing" && !isJudge && !me.hasPlayed && s.reshuffleRule > 0) {
     const left = s.reshufflesLeft, unlimited = s.reshuffleRule >= 99, can = !!s.canReshuffle;
-    const label = can ? (unlimited ? "↻ Cambia mano" : `↻ Cambia mano · ${left} ${left === 1 ? "rimasto" : "rimasti"}`)
-      : s.reshuffledNow ? "Mano cambiata" : "Cambi finiti";
+    const said = can ? (unlimited ? "Cambia mano, una volta a turno" : `Cambia mano, ${left} ${left === 1 ? "cambio rimasto" : "cambi rimasti"}`)
+      : s.reshuffledNow ? `Mano cambiata in questo turno${unlimited ? "" : `, ${left} ${left === 1 ? "cambio rimasto" : "cambi rimasti"}`}` : "Cambi finiti";
     reshuffleRow = el("div", { class: "rail-tools" },
-      el("button", { type: "button", class: "ghost reshuffle", disabled: !can, onclick: () => askReshuffle(me.id, left, unlimited) }, label));
+      el("button", { type: "button", class: "reshuffle", disabled: !can, "aria-label": said, title: said, onclick: () => askReshuffle(me.id, left, unlimited) },
+        svgNode(CHANGE_SVG),
+        el("span", { class: "rs-badge" + (unlimited ? " inf" : ""), "aria-hidden": "true" }, unlimited ? "∞" : String(left))));
   }
   const railBlock = rail ? el("div", { class: "col rail-block", style: "gap:6px" },
     railLabel ? el("span", { class: "label" }, railLabel) : null,
@@ -2584,12 +2589,18 @@ function render() {
   requestAnimationFrame(() => { fitText(app); refreshFades(app); keepSeatsInView(); });
   const oldRow = app.querySelector(".combo-row");
   comboScroll = oldRow ? oldRow.scrollLeft : null;
+  const oldLeft = app.querySelector(".reshuffle .rs-badge")?.textContent;
   app.replaceChildren(
     el("div", { class: "game" },
       el("header", { class: "hud" }, boardWrap(board)),
       el("main", { class: "stage" }, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
       el("footer", { class: "dock" }, actions, railBlock),
       who));
+  // Il numerino dei cambi che scende fa un piccolo balzo.
+  const newLeft = app.querySelector(".reshuffle .rs-badge");
+  if (newLeft && oldLeft != null && oldLeft !== newLeft.textContent && motionOn() && newLeft.animate) {
+    newLeft.animate([{ transform: "scale(1)" }, { transform: "scale(1.6)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.4)" });
+  }
   // La fila ricostruita riprende la posizione in cui la stava guardando chi scorre.
   const row = app.querySelector(".combo-row");
   if (row && comboScroll !== null) row.scrollLeft = comboScroll;

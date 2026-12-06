@@ -394,10 +394,22 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 .hc-stats .hc-num .n { font-size: 19px; }
 .hc-stats .hc-num .l { font-size: 10.5px; }
 
-/* --- Cambia mano: un pulsante piccolo sopra la mano, a destra ------------------------------------------------------- */
-.rail-tools { display: flex; justify-content: flex-end; padding: 0 4px; }
-button.ghost.reshuffle { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; border-radius: 999px; }
-button.ghost.reshuffle:disabled { opacity: .55; }
+/* --- Cambia mano: un tondo sopra la mano, a destra, come il volto dei giocatori ---------------------------------------- */
+/* Simbolo arancione con anello arancione e numerino in alto (quanti cambi restano, ∞ se a ogni turno). Esaurito o già usato: tutto grigio. */
+.rail-tools { display: flex; justify-content: flex-end; padding: 2px 8px 0 4px; }
+button.reshuffle {
+  position: relative; flex: none; width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--paper); color: var(--accent); border: 0; box-shadow: 0 0 0 2.5px var(--accent);
+}
+button.reshuffle svg { width: 24px; height: 24px; display: block; }
+button.reshuffle .rs-badge {
+  position: absolute; top: -5px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; background: var(--fg); color: var(--bg); box-shadow: 0 0 0 2px var(--bg);
+  font-family: "Bricolage Grotesque", sans-serif; font-size: 12px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+button.reshuffle .rs-badge.inf { font-size: 16px; padding: 0 4px; padding-bottom: 1px; }
+button.reshuffle:disabled { opacity: 1; color: var(--muted); box-shadow: 0 0 0 2px color-mix(in srgb, var(--muted) 55%, transparent); background: color-mix(in srgb, var(--paper) 70%, var(--bg)); }
+button.reshuffle:disabled .rs-badge { background: var(--muted); }
 
 /* --- Scorrimento rapido negli elenchi lunghi: il cursore sul bordo destro e il cartellino con la posizione ------------- */
 .fs { position: fixed; right: max(4px, env(safe-area-inset-right, 0px)); top: 300px; bottom: 90px; width: 34px; z-index: 19; pointer-events: none; opacity: 0; transition: opacity .25s var(--ease-out, ease-out); }
@@ -511,10 +523,9 @@ html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-siz
 /* --- Coerenza dei pulsanti: stessa altezza nelle righe di azioni, bersagli di tocco comodi ------------------------------------------ */
 /* Annulla e Salva (o Chiudi e Azzera) stanno alla stessa altezza: prima l'azione principale era di 3 px più alta. */
 .sheet .actions button, .sheet .actions button.primary { height: 48px; padding-top: 0; padding-bottom: 0; }
-/* Filtri e tipi (chip), pillola "Cambia mano" e linguette: almeno 40-44 px di altezza, come i pulsanti. */
+/* Filtri e tipi (chip) e linguette: almeno 40-44 px di altezza, come i pulsanti. Il tondo del Cambia mano è già da 46 px. */
 button.chip { min-height: 42px; }
 .spell-hints .chip { min-height: 36px; }
-button.ghost.reshuffle { min-height: 40px; }
 .tabs button { min-height: 44px; }
 
 /* --- Filtro e equilibrio del mazzo: pulsante accanto alla ricerca e foglio con i conteggi ---------------------------------------- */
