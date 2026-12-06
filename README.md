@@ -151,8 +151,11 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Quando**: opzione `twists` del motore, 0 = mai, 1 = ogni tanto (un turno su 4), 2 = spesso (uno su 2). Mai al turno 1, mai la stessa due volte di fila, `steal` solo
   se qualcuno ha punti. Con `twists: 0` il motore non estrae numeri casuali in più: le partite con seme restano identiche a prima. Il valore predefinito nell'app è
   "Ogni tanto"; la partita di prova del tutorial non ne ha.
-- **Dove si sceglie**: Locale, riga "Round speciali" (Mai / Ogni tanto / Spesso). Online lo sceglie chi ospita, nella sala d'attesa (`setTwists`, solo prima che la
-  partita cominci; gli altri leggono il valore).
+- **Quali**: opzione `twistKinds` del motore (elenco di nomi di `TWISTS`; assente o `null` = tutti, elenco vuoto = nessuno; `normalizeTwistKinds` lo ripulisce e lo
+  mette nell'ordine fisso). Se ne resta accesa una sola può uscire anche due turni di fila; con tutte accese il motore estrae esattamente come prima.
+- **Dove si sceglie**: Locale, riga "Round speciali": Mai / Ogni tanto / Spesso e, sotto, quattro tessere (`twistKindsRow`) per accendere o spegnere ogni variante
+  (compaiono se non è "Mai"; ne resta sempre almeno una accesa). Online lo sceglie chi ospita, nella sala d'attesa: `setTwists` (quanto spesso) e `setTwistKinds`
+  (quali), solo prima che la partita cominci; gli altri leggono il valore dal testo sotto.
 - **Cosa si vede**: `twistBanner` (in `tools/app.js`) mette sopra la carta nera "ROUND SPECIALE", il nome e la regola; a fine turno racconta com'è andata ("Tu prende un
   punto a Spina."). `publicState` espone `twist` e, solo a fine turno, `steal` (`{fromId, toId}`). Nel round Al buio la carta coperta (`.black.covered`) esce dal controllo
   del testo che si rimpicciolisce; quando il turno passa al giudizio si scopre con un mezzo giro (`.unveil`, spento con `body.no-motion`). La domanda resta nei dati dello

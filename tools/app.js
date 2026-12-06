@@ -28,7 +28,7 @@ function saveSettings() {
 let settings = loadSettings();
 let unlocked = false;   // l'audio parte solo dopo un gesto dell'utente
 let game = null;
-let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3, twists: 1 }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
+let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3, twists: 1, twistKinds: [...TWISTS] }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
 
 // Il nome di un bot, se non lo scegli, è quello del suo personaggio: la scheda in partita lo descrive. Qui si propone quello che avrà.
 function askBotName(suggest, onOk) {
@@ -577,10 +577,31 @@ const reshuffleSeg = (current, set) => el("div", { class: "seg" }, RESHUFFLE_CHO
 // Round speciali: ogni tanto un turno cambia regola (vedi TWISTS nel motore). Mai / Ogni tanto / Spesso.
 const TWIST_CHOICES = [["Mai", 0], ["Ogni tanto", 1], ["Spesso", 2]];
 const twistName = (v) => (v === 0 ? "mai" : v >= 2 ? "spesso" : "ogni tanto");
-const twistHint = (v) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
-  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: punto doppio, vince la peggiore, ruba punto o carta al buio. Un banner lo dice a tutti.`);
+/** "punto doppio, ruba punto o carta al buio" */
+const twistList = (kinds) => {
+  const n = normalizeTwistKinds(kinds).map((k) => TWIST_INFO[k].phrase);
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} o ${n[n.length - 1]}` : (n[0] ?? "");
+};
+const twistHint = (v, kinds) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
+  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: ${twistList(kinds)}. Un banner lo dice a tutti.`);
 const twistSeg = (current, set) => el("div", { class: "seg" }, TWIST_CHOICES.map(([label, v]) => el("button", {
   type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
+/** Le varianti si accendono e spengono una per una; ne resta sempre almeno una (per non averne c'è "Mai").
+ *  @param {string[]|undefined} current @param {(kinds: string[]) => void} set */
+const twistKindsRow = (current, set) => {
+  const on = new Set(normalizeTwistKinds(current));
+  return el("div", { class: "tw-opts", role: "group", "aria-label": "Quali round speciali possono uscire" }, TWISTS.map((k) => {
+    const t = TWIST_INFO[k], sel = on.has(k);
+    return el("button", { type: "button", class: "tw-opt", "aria-pressed": String(sel), onclick: () => {
+      const next = new Set(on);
+      if (sel) next.delete(k); else next.add(k);
+      if (!next.size) { toast("Ne serve almeno uno. Per non averne scegli Mai."); return; }
+      set(TWISTS.filter((x) => next.has(x)));
+    } },
+      el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph),
+      el("span", { class: "tw-t" }, el("b", {}, t.name), el("small", {}, t.short)));
+  }));
+};
 
 function subHead(title) {
   return el("div", { class: "subhead" },
@@ -650,7 +671,8 @@ function localPanel() {
     el("p", { class: "hidden-msg" }, reshuffleHint(cfg.reshuffles)),
     el("span", { class: "label" }, "Round speciali · una regola diversa"),
     twistSeg(cfg.twists, (v) => { cfg.twists = v; setup(); }),
-    el("p", { class: "hidden-msg" }, twistHint(cfg.twists)),
+    cfg.twists > 0 ? twistKindsRow(cfg.twistKinds, (k) => { cfg.twistKinds = k; setup(); }) : null,
+    el("p", { class: "hidden-msg" }, twistHint(cfg.twists, cfg.twistKinds)),
     el("span", { class: "label" }, "Carte · quali mazzi entrano"),
     deckBox,
     hint,
@@ -686,7 +708,7 @@ function nextRoomAvatar(players) {
 /**
  * Parte la partita locale. Senza argomenti usa le scelte fatte nella schermata Locale; con `over` (la partita di prova del tutorial)
  * usa quelle e basta: niente nome salvato nel profilo, niente statistiche.
- * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, twists?: number, firstJudge?: number}|null} [over]
+ * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, twists?: number, twistKinds?: string[], firstJudge?: number}|null} [over]
  */
 function start(over = null) {
   dropFocus();   // un nome appena scritto: la tastiera non deve restare aperta (né ricomparire) in partita
@@ -719,7 +741,7 @@ function start(over = null) {
   botsScheduled = null;
   wins = [];
   practice = !!over;
-  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
+  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, twistKinds: c.twistKinds, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
   selected = [];
   judgeSel = null;
   viewer = null;
@@ -2245,12 +2267,12 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
 // Round speciali: il banner sopra la carta nera dice a tutti quale regola vale in questo turno; a turno concluso racconta com'è andata.
 const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
 const DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>';
-/** @type {Record<string, {name: string, rule: string, glyph?: string, svg?: string}>} */
+/** @type {Record<string, {name: string, phrase: string, short: string, rule: string, glyph?: string, svg?: string}>} */
 const TWIST_INFO = {
-  double: { name: "Punto doppio", rule: "Chi vince il turno prende 2 punti.", glyph: "×2" },
-  worst: { name: "Vince la peggiore", rule: "Il Re sceglie la risposta più brutta.", svg: DOWN_SVG },
-  steal: { name: "Ruba punto", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
-  blind: { name: "Al buio", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
+  double: { name: "Punto doppio", phrase: "punto doppio", short: "2 punti a chi vince", rule: "Chi vince il turno prende 2 punti.", glyph: "×2" },
+  worst: { name: "Vince la peggiore", phrase: "vince la peggiore", short: "Vince la più brutta", rule: "Il Re sceglie la risposta più brutta.", svg: DOWN_SVG },
+  steal: { name: "Ruba punto", phrase: "ruba punto", short: "Rubi un punto a chi è avanti", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
+  blind: { name: "Al buio", phrase: "carta al buio", short: "Carta nera coperta", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
 };
 /** @param {any} s stato pubblico della partita */
 function twistBanner(s) {
@@ -3342,7 +3364,8 @@ function renderLobby() {
         el("p", { class: "hidden-msg" }, isHost ? reshuffleHint(st.reshuffles ?? 3) : `Cambia mano: ${reshuffleName(st.reshuffles ?? 3)}. ${reshuffleHint(st.reshuffles ?? 3)}`),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Round speciali · una regola diversa") : null,
         isHost ? twistSeg(st.twists ?? 1, (v) => netSend({ type: "setTwists", twists: v })) : null,
-        el("p", { class: "hidden-msg" }, isHost ? twistHint(st.twists ?? 1) : `Round speciali: ${twistName(st.twists ?? 1)}. ${twistHint(st.twists ?? 1)}`),
+        isHost && (st.twists ?? 1) > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
+        el("p", { class: "hidden-msg" }, isHost ? twistHint(st.twists ?? 1, st.twistKinds) : `Round speciali: ${twistName(st.twists ?? 1)}. ${twistHint(st.twists ?? 1, st.twistKinds)}`),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Carte · quali mazzi entrano") : null,
         deckBox,
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Jolly · il Re lo vince con il Memory") : null,

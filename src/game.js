@@ -19,6 +19,7 @@ export const DEFAULTS = {
   reshuffles: 3, // quante volte a testa si può cambiare tutta la mano (0 = mai, 99 = a ogni turno): si sceglie a inizio partita
   firstJudge: null, // posizione (0, 1, 2...) di chi è il primo Re; null = a caso. Serve alla partita di prova del tutorial
   twists: 0, // round speciali: 0 mai, 1 ogni tanto, 2 spesso. Con 0 il motore non tira nessun dado in più, quindi le partite di prova restano uguali
+  twistKinds: null, // quali round speciali sono accesi (nomi di TWISTS); null o assente = tutti
 };
 
 // Round speciali: ogni tanto un turno cambia regola. Si decide a inizio turno e si vede (publicState.twist) in un banner.
@@ -26,6 +27,13 @@ export const DEFAULTS = {
 //  blind: la carta nera resta coperta finché tutti non hanno risposto (lo nasconde la UI; per le regole non cambia nulla)
 export const TWISTS = ["double", "worst", "steal", "blind"];
 const TWIST_CHANCE = [0, 0.25, 0.5];   // probabilità per turno, per "mai / ogni tanto / spesso"
+
+/** I round speciali accesi, sempre nell'ordine di TWISTS. Se non è un elenco (o manca) sono tutti; i nomi che non esistono si scartano.
+ *  @param {unknown} kinds @returns {string[]} */
+export function normalizeTwistKinds(kinds) {
+  if (!Array.isArray(kinds)) return [...TWISTS];
+  return TWISTS.filter((t) => kinds.includes(t));
+}
 
 
 // Generatore pseudo-casuale deterministico (mulberry32) per test ripetibili.
@@ -318,12 +326,15 @@ export class Game {
     events.push({ type: "round", round: this.round, judgeId: this.activeJudge().id, blackId: black.id, twist: this.twist });
   }
 
-  /** Il round speciale di questo turno (o null). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
+  /** Il round speciale di questo turno (o null), tra quelli accesi (opts.twistKinds). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
   pickTwist() {
     const level = Math.max(0, Math.min(2, Math.floor(Number(this.opts.twists) || 0)));
     if (!level || this.round < 2 || this.rng() >= TWIST_CHANCE[level]) return null;
     const anyPoints = this.players.some((p) => p.score > 0);
-    const kinds = TWISTS.filter((t) => t !== this.twist && (t !== "steal" || anyPoints));
+    const allowed = normalizeTwistKinds(this.opts.twistKinds).filter((t) => t !== "steal" || anyPoints);
+    // Mai lo stesso due volte di fila, a meno che non ce ne sia altro da estrarre (una sola variante accesa).
+    const others = allowed.filter((t) => t !== this.twist);
+    const kinds = others.length ? others : allowed;
     return kinds[Math.floor(this.rng() * kinds.length)] ?? null;
   }
 

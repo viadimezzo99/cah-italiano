@@ -596,10 +596,10 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 /* --- Round speciali: banner sopra la carta nera e carta coperta ("Al buio") ------------------------------------------ */
 .twist { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; flex: 0 0 auto; margin-bottom: 2px; padding: 8px 14px 8px 8px;
   border-radius: 18px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--fg); animation: twist-in .35s cubic-bezier(.2, .8, .2, 1) both; }
-.twist .tw-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff;
+.tw-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff;
   font-family: var(--card-font); font-weight: 800; font-size: 17px; line-height: 1; }
-.twist .tw-ic svg { width: 22px; height: 22px; }
-.twist .tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.tw-ic svg { width: 22px; height: 22px; }
+.tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .twist .tw-k { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
 .twist b { font-size: 17px; line-height: 1.15; }
 .twist small { font-size: 13px; line-height: 1.25; color: var(--muted); }
@@ -612,3 +612,16 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 .unveil .black { animation: unveil .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; backface-visibility: hidden; }
 @keyframes unveil { from { transform: rotateY(-90deg); } to { transform: none; } }
 body.no-motion .twist, body.no-motion .unveil .black { animation: none; }
+
+/* Scelta delle singole varianti (Locale e sala d'attesa): due colonne di tessere che si accendono e spengono. */
+.tw-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+button.tw-opt { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 58px; padding: 8px 10px; text-align: left;
+  border-radius: 16px; border: 1.5px solid var(--line); background: transparent; color: var(--fg); font-weight: 400; }
+button.tw-opt .tw-ic { width: 34px; height: 34px; font-size: 14px; background: color-mix(in srgb, var(--muted) 30%, transparent); color: var(--muted); }
+button.tw-opt .tw-ic svg { width: 18px; height: 18px; }
+button.tw-opt .tw-t { text-align: left; }
+button.tw-opt b { font-size: 14px; line-height: 1.15; }
+button.tw-opt small { font-size: 11.5px; line-height: 1.2; color: var(--muted); }
+button.tw-opt[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+button.tw-opt[aria-pressed="true"] .tw-ic { background: var(--accent); color: #fff; }
+button.tw-opt[aria-pressed="false"] b { color: var(--muted); }

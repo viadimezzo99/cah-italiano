@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, seededRng, segments, TWISTS } from "../src/game.js";
+import { Game, seededRng, segments, TWISTS, normalizeTwistKinds } from "../src/game.js";
 const TWISTS_FOR_TEST = TWISTS;
 
 const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
@@ -396,4 +396,48 @@ test("round speciali: 'vince la peggiore' — il Re bot premia ciò che gli piac
   assert.equal(game.revealOrder[game.botChoice()], "b", "normale: la risposta che gli piace");
   game.twist = "worst";
   assert.equal(game.revealOrder[game.botChoice()], "c", "vince la peggiore: quella che gli piace di meno");
+});
+
+// ---- round speciali scelti uno per uno (twistKinds) ----
+
+test("round speciali scelti: normalizeTwistKinds — tutti se manca, ordine fisso, nomi sconosciuti scartati", () => {
+  assert.deepEqual(normalizeTwistKinds(undefined), [...TWISTS]);
+  assert.deepEqual(normalizeTwistKinds(null), [...TWISTS]);
+  assert.deepEqual(normalizeTwistKinds("double"), [...TWISTS], "se non è un elenco vale come niente scelto: tutti");
+  assert.deepEqual(normalizeTwistKinds(["blind", "double", "pippo", "double"]), ["double", "blind"]);
+  assert.deepEqual(normalizeTwistKinds([]), [], "un elenco vuoto resta vuoto: nessuna variante");
+});
+
+test("round speciali scelti: con tutte accese il motore estrae come prima (stesso seme, stessi turni)", () => {
+  const a = twistGame({ twists: 2 }, 21), b = twistGame({ twists: 2, twistKinds: [...TWISTS] }, 21), c = twistGame({ twists: 2, twistKinds: null }, 21);
+  for (let i = 0; i < 80; i++) {
+    const ta = twistRound(a).twist, tb = twistRound(b).twist, tc = twistRound(c).twist;
+    assert.equal(ta, tb); assert.equal(ta, tc);
+    a.nextRound(); b.nextRound(); c.nextRound();
+  }
+});
+
+test("round speciali scelti: escono solo quelli accesi", () => {
+  for (const kinds of [["double"], ["blind", "worst"], ["steal", "double", "worst"]]) {
+    const game = twistGame({ twists: 2, twistKinds: kinds }, 9);
+    const seen = new Set();
+    for (let i = 0; i < 150; i++) { const t = twistRound(game).twist; if (t) seen.add(t); game.nextRound(); }
+    assert.ok([...seen].every((t) => kinds.includes(t)), `solo ${kinds}: usciti ${[...seen]}`);
+    assert.deepEqual([...seen].sort(), [...kinds].sort(), `escono tutti quelli accesi (${kinds})`);
+  }
+});
+
+test("round speciali scelti: una sola accesa può ripetersi, due si alternano; elenco vuoto o solo 'ruba' senza punti = niente", () => {
+  const one = twistGame({ twists: 2, twistKinds: ["double"] }, 4);
+  let run = 0, best = 0;
+  for (let i = 0; i < 100; i++) { run = twistRound(one).twist ? run + 1 : 0; best = Math.max(best, run); one.nextRound(); }
+  assert.ok(best >= 2, "con una variante sola può uscire due turni di fila");
+  const two = twistGame({ twists: 2, twistKinds: ["double", "worst"] }, 4);
+  let prev = null;
+  for (let i = 0; i < 100; i++) { const t = twistRound(two).twist; if (t) assert.notEqual(t, prev); prev = t; two.nextRound(); }
+  const none = twistGame({ twists: 2, twistKinds: [] }, 4);
+  for (let i = 0; i < 60; i++) { assert.equal(twistRound(none).twist, null); none.nextRound(); }
+  const steal = twistGame({ twists: 2, twistKinds: ["steal"] }, 4);
+  steal.round = 1;
+  for (let i = 0; i < 100; i++) assert.equal(steal.pickTwist(), null, "nessuno ha punti: ruba punto non può uscire");
 });

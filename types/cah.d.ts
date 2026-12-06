@@ -37,6 +37,7 @@ export interface GameOptions {
   firstJudge?: number | null;
   /** Round speciali: 0 mai, 1 ogni tanto, 2 spesso. */
   twists?: number;
+  twistKinds?: string[] | null;
   rng?: () => number;
   pool?: CardPool;
 }

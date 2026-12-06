@@ -819,6 +819,7 @@ export const DEFAULTS = {
   reshuffles: 3, // quante volte a testa si può cambiare tutta la mano (0 = mai, 99 = a ogni turno): si sceglie a inizio partita
   firstJudge: null, // posizione (0, 1, 2...) di chi è il primo Re; null = a caso. Serve alla partita di prova del tutorial
   twists: 0, // round speciali: 0 mai, 1 ogni tanto, 2 spesso. Con 0 il motore non tira nessun dado in più, quindi le partite di prova restano uguali
+  twistKinds: null, // quali round speciali sono accesi (nomi di TWISTS); null o assente = tutti
 };
 
 // Round speciali: ogni tanto un turno cambia regola. Si decide a inizio turno e si vede (publicState.twist) in un banner.
@@ -826,6 +827,13 @@ export const DEFAULTS = {
 //  blind: la carta nera resta coperta finché tutti non hanno risposto (lo nasconde la UI; per le regole non cambia nulla)
 export const TWISTS = ["double", "worst", "steal", "blind"];
 const TWIST_CHANCE = [0, 0.25, 0.5];   // probabilità per turno, per "mai / ogni tanto / spesso"
+
+/** I round speciali accesi, sempre nell'ordine di TWISTS. Se non è un elenco (o manca) sono tutti; i nomi che non esistono si scartano.
+ *  @param {unknown} kinds @returns {string[]} */
+export function normalizeTwistKinds(kinds) {
+  if (!Array.isArray(kinds)) return [...TWISTS];
+  return TWISTS.filter((t) => kinds.includes(t));
+}
 
 
 // Generatore pseudo-casuale deterministico (mulberry32) per test ripetibili.
@@ -1118,12 +1126,15 @@ export class Game {
     events.push({ type: "round", round: this.round, judgeId: this.activeJudge().id, blackId: black.id, twist: this.twist });
   }
 
-  /** Il round speciale di questo turno (o null). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
+  /** Il round speciale di questo turno (o null), tra quelli accesi (opts.twistKinds). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
   pickTwist() {
     const level = Math.max(0, Math.min(2, Math.floor(Number(this.opts.twists) || 0)));
     if (!level || this.round < 2 || this.rng() >= TWIST_CHANCE[level]) return null;
     const anyPoints = this.players.some((p) => p.score > 0);
-    const kinds = TWISTS.filter((t) => t !== this.twist && (t !== "steal" || anyPoints));
+    const allowed = normalizeTwistKinds(this.opts.twistKinds).filter((t) => t !== "steal" || anyPoints);
+    // Mai lo stesso due volte di fila, a meno che non ce ne sia altro da estrarre (una sola variante accesa).
+    const others = allowed.filter((t) => t !== this.twist);
+    const kinds = others.length ? others : allowed;
     return kinds[Math.floor(this.rng() * kinds.length)] ?? null;
   }
 
@@ -3368,6 +3379,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
       twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
+      twistKinds: room.twistKinds ?? [...TWISTS],   // e quali: l'elenco delle varianti accese
       players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null })),
       game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
     };
@@ -3478,7 +3490,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       // Un bot ha l'umorismo del suo personaggio (quello del suo avatar): vedi humor.js.
       room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, humor: p.isBot ? personaFor(p.avatar).humor : undefined })),
       deck,
-      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1 },
+      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1, twistKinds: room.twistKinds ?? null },
     );
     room.game.start();
     afterChange(room);
@@ -3700,6 +3712,17 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare questa regola");
         if (room.game) throw new Error("La partita è già in corso");
         room.twistsChoice = [0, 1, 2].includes(msg.twists) ? msg.twists : 1;
+        broadcast(room);
+        return;
+      }
+      case "setTwistKinds": {
+        // Quali round speciali possono uscire: li sceglie l'ospite nella lobby, ne serve almeno uno (per non averne c'è "mai").
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare questa regola");
+        if (room.game) throw new Error("La partita è già in corso");
+        const kinds = normalizeTwistKinds(msg.kinds);
+        if (!kinds.length) throw new Error("Serve almeno un round speciale");
+        room.twistKinds = kinds;
         broadcast(room);
         return;
       }
@@ -4304,7 +4327,7 @@ function saveSettings() {
 let settings = loadSettings();
 let unlocked = false;   // l'audio parte solo dopo un gesto dell'utente
 let game = null;
-let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3, twists: 1 }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
+let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3, twists: 1, twistKinds: [...TWISTS] }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
 
 // Il nome di un bot, se non lo scegli, è quello del suo personaggio: la scheda in partita lo descrive. Qui si propone quello che avrà.
 function askBotName(suggest, onOk) {
@@ -4853,10 +4876,31 @@ const reshuffleSeg = (current, set) => el("div", { class: "seg" }, RESHUFFLE_CHO
 // Round speciali: ogni tanto un turno cambia regola (vedi TWISTS nel motore). Mai / Ogni tanto / Spesso.
 const TWIST_CHOICES = [["Mai", 0], ["Ogni tanto", 1], ["Spesso", 2]];
 const twistName = (v) => (v === 0 ? "mai" : v >= 2 ? "spesso" : "ogni tanto");
-const twistHint = (v) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
-  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: punto doppio, vince la peggiore, ruba punto o carta al buio. Un banner lo dice a tutti.`);
+/** "punto doppio, ruba punto o carta al buio" */
+const twistList = (kinds) => {
+  const n = normalizeTwistKinds(kinds).map((k) => TWIST_INFO[k].phrase);
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} o ${n[n.length - 1]}` : (n[0] ?? "");
+};
+const twistHint = (v, kinds) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
+  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: ${twistList(kinds)}. Un banner lo dice a tutti.`);
 const twistSeg = (current, set) => el("div", { class: "seg" }, TWIST_CHOICES.map(([label, v]) => el("button", {
   type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
+/** Le varianti si accendono e spengono una per una; ne resta sempre almeno una (per non averne c'è "Mai").
+ *  @param {string[]|undefined} current @param {(kinds: string[]) => void} set */
+const twistKindsRow = (current, set) => {
+  const on = new Set(normalizeTwistKinds(current));
+  return el("div", { class: "tw-opts", role: "group", "aria-label": "Quali round speciali possono uscire" }, TWISTS.map((k) => {
+    const t = TWIST_INFO[k], sel = on.has(k);
+    return el("button", { type: "button", class: "tw-opt", "aria-pressed": String(sel), onclick: () => {
+      const next = new Set(on);
+      if (sel) next.delete(k); else next.add(k);
+      if (!next.size) { toast("Ne serve almeno uno. Per non averne scegli Mai."); return; }
+      set(TWISTS.filter((x) => next.has(x)));
+    } },
+      el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph),
+      el("span", { class: "tw-t" }, el("b", {}, t.name), el("small", {}, t.short)));
+  }));
+};
 
 function subHead(title) {
   return el("div", { class: "subhead" },
@@ -4926,7 +4970,8 @@ function localPanel() {
     el("p", { class: "hidden-msg" }, reshuffleHint(cfg.reshuffles)),
     el("span", { class: "label" }, "Round speciali · una regola diversa"),
     twistSeg(cfg.twists, (v) => { cfg.twists = v; setup(); }),
-    el("p", { class: "hidden-msg" }, twistHint(cfg.twists)),
+    cfg.twists > 0 ? twistKindsRow(cfg.twistKinds, (k) => { cfg.twistKinds = k; setup(); }) : null,
+    el("p", { class: "hidden-msg" }, twistHint(cfg.twists, cfg.twistKinds)),
     el("span", { class: "label" }, "Carte · quali mazzi entrano"),
     deckBox,
     hint,
@@ -4962,7 +5007,7 @@ function nextRoomAvatar(players) {
 /**
  * Parte la partita locale. Senza argomenti usa le scelte fatte nella schermata Locale; con `over` (la partita di prova del tutorial)
  * usa quelle e basta: niente nome salvato nel profilo, niente statistiche.
- * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, twists?: number, firstJudge?: number}|null} [over]
+ * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, twists?: number, twistKinds?: string[], firstJudge?: number}|null} [over]
  */
 function start(over = null) {
   dropFocus();   // un nome appena scritto: la tastiera non deve restare aperta (né ricomparire) in partita
@@ -4995,7 +5040,7 @@ function start(over = null) {
   botsScheduled = null;
   wins = [];
   practice = !!over;
-  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
+  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, twistKinds: c.twistKinds, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
   selected = [];
   judgeSel = null;
   viewer = null;
@@ -6521,12 +6566,12 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
 // Round speciali: il banner sopra la carta nera dice a tutti quale regola vale in questo turno; a turno concluso racconta com'è andata.
 const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
 const DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>';
-/** @type {Record<string, {name: string, rule: string, glyph?: string, svg?: string}>} */
+/** @type {Record<string, {name: string, phrase: string, short: string, rule: string, glyph?: string, svg?: string}>} */
 const TWIST_INFO = {
-  double: { name: "Punto doppio", rule: "Chi vince il turno prende 2 punti.", glyph: "×2" },
-  worst: { name: "Vince la peggiore", rule: "Il Re sceglie la risposta più brutta.", svg: DOWN_SVG },
-  steal: { name: "Ruba punto", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
-  blind: { name: "Al buio", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
+  double: { name: "Punto doppio", phrase: "punto doppio", short: "2 punti a chi vince", rule: "Chi vince il turno prende 2 punti.", glyph: "×2" },
+  worst: { name: "Vince la peggiore", phrase: "vince la peggiore", short: "Vince la più brutta", rule: "Il Re sceglie la risposta più brutta.", svg: DOWN_SVG },
+  steal: { name: "Ruba punto", phrase: "ruba punto", short: "Rubi un punto a chi è avanti", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
+  blind: { name: "Al buio", phrase: "carta al buio", short: "Carta nera coperta", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
 };
 /** @param {any} s stato pubblico della partita */
 function twistBanner(s) {
@@ -7618,7 +7663,8 @@ function renderLobby() {
         el("p", { class: "hidden-msg" }, isHost ? reshuffleHint(st.reshuffles ?? 3) : `Cambia mano: ${reshuffleName(st.reshuffles ?? 3)}. ${reshuffleHint(st.reshuffles ?? 3)}`),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Round speciali · una regola diversa") : null,
         isHost ? twistSeg(st.twists ?? 1, (v) => netSend({ type: "setTwists", twists: v })) : null,
-        el("p", { class: "hidden-msg" }, isHost ? twistHint(st.twists ?? 1) : `Round speciali: ${twistName(st.twists ?? 1)}. ${twistHint(st.twists ?? 1)}`),
+        isHost && (st.twists ?? 1) > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
+        el("p", { class: "hidden-msg" }, isHost ? twistHint(st.twists ?? 1, st.twistKinds) : `Round speciali: ${twistName(st.twists ?? 1)}. ${twistHint(st.twists ?? 1, st.twistKinds)}`),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Carte · quali mazzi entrano") : null,
         deckBox,
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Jolly · il Re lo vince con il Memory") : null,
@@ -8692,10 +8738,10 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 /* --- Round speciali: banner sopra la carta nera e carta coperta ("Al buio") ------------------------------------------ */
 .twist { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; flex: 0 0 auto; margin-bottom: 2px; padding: 8px 14px 8px 8px;
   border-radius: 18px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--fg); animation: twist-in .35s cubic-bezier(.2, .8, .2, 1) both; }
-.twist .tw-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff;
+.tw-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff;
   font-family: var(--card-font); font-weight: 800; font-size: 17px; line-height: 1; }
-.twist .tw-ic svg { width: 22px; height: 22px; }
-.twist .tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.tw-ic svg { width: 22px; height: 22px; }
+.tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .twist .tw-k { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
 .twist b { font-size: 17px; line-height: 1.15; }
 .twist small { font-size: 13px; line-height: 1.25; color: var(--muted); }
@@ -8708,6 +8754,19 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 .unveil .black { animation: unveil .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; backface-visibility: hidden; }
 @keyframes unveil { from { transform: rotateY(-90deg); } to { transform: none; } }
 body.no-motion .twist, body.no-motion .unveil .black { animation: none; }
+
+/* Scelta delle singole varianti (Locale e sala d'attesa): due colonne di tessere che si accendono e spengono. */
+.tw-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+button.tw-opt { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 58px; padding: 8px 10px; text-align: left;
+  border-radius: 16px; border: 1.5px solid var(--line); background: transparent; color: var(--fg); font-weight: 400; }
+button.tw-opt .tw-ic { width: 34px; height: 34px; font-size: 14px; background: color-mix(in srgb, var(--muted) 30%, transparent); color: var(--muted); }
+button.tw-opt .tw-ic svg { width: 18px; height: 18px; }
+button.tw-opt .tw-t { text-align: left; }
+button.tw-opt b { font-size: 14px; line-height: 1.15; }
+button.tw-opt small { font-size: 11.5px; line-height: 1.2; color: var(--muted); }
+button.tw-opt[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+button.tw-opt[aria-pressed="true"] .tw-ic { background: var(--accent); color: #fff; }
+button.tw-opt[aria-pressed="false"] b { color: var(--muted); }
 `));
 
 </script>
