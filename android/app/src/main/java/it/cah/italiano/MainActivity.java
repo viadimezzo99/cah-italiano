@@ -120,6 +120,20 @@ public class MainActivity extends Activity {
         nascondiBarre();
     }
 
+    // Indietro: la pagina decide. Chiude il foglio aperto o, in partita, apre "Partita in corso" (Impostazioni / Esci dalla partita).
+    // Se non se ne occupa (o non è ancora pronta) l'app si chiude come prima.
+    @Override
+    public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(function(){return !!(window.onNativeBack && window.onNativeBack());})()", value -> {
+            if (!"true".equals(value)) chiudiApp();
+        });
+    }
+
+    private void chiudiApp() {
+        super.onBackPressed();
+    }
+
     @Override
     protected void onDestroy() {
         if (dlDone != null) {

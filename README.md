@@ -90,6 +90,22 @@ supera -0,6 dBFS. `node tools/music/measure_sfx.cjs` li renderizza offline, li m
   una riga "più carte / meno carte" per vedere dove il mazzo pende. Toccando una riga si filtra l'elenco (una categoria alla volta, gli umorismi
   anche più insieme); il pulsante mostra quanti filtri sono accesi.
 
+## Testata di gioco
+
+In partita in alto c'è solo la fila delle schede dei giocatori: niente freccia, pallini né ingranaggio.
+
+- **Arancione**: in locale è la scheda di chi tiene il telefono (`.now`; con bot e un solo umano è sempre lui, con più persone sullo stesso
+  telefono segue il passaggio). Online resta com'era: arancione il Re (`.judge`) e un filo scuro attorno a te (`.turn`). Il cerchio verde attorno
+  al volto (`.played`) segna chi ha già risposto.
+- **Re**: la scheda porta la classe `.re` e nel tondo del punteggio c'è un martelletto (`GAVEL_SVG`, 22 px) al posto del numero: nel turno in cui
+  giudica non fa punti. Per l'accessibilità il nome della scheda dice "Re".
+- **Turno**: la scritta "TURNO N" sta in fondo alla carta nera, a destra (`.turn-no`); quando non c'è una carta grande, cioè con le combinazioni
+  affiancate, sta sopra la fila (`.turn-top`). Non c'è un "di M" perché la partita finisce quando qualcuno arriva al punteggio, non dopo un numero
+  fisso di turni.
+- **Uscita**: la finestra "Partita in corso" (Impostazioni, Esci dalla partita, Continua a giocare) si apre con il tasto o il gesto **Indietro**
+  di Android (`MainActivity.onBackPressed` chiede alla pagina, `window.onNativeBack`), con uno scorrimento dal bordo sinistro verso destra (primi
+  18 px, almeno 70 px in orizzontale) o con **Esc**. Con un foglio aperto, Indietro lo chiude; fuori dalla partita non cambia nulla e l'app si chiude.
+
 ## Zoom
 
 L'app non si zooma: viewport con `maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` sulla pagina, gesti di zoom di iOS e Ctrl + rotella

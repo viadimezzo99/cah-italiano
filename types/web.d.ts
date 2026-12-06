@@ -57,6 +57,8 @@ declare global {
     AndroidBridge?: any;
     /** Errori nativi segnalati dall'app Android. */
     onNativeError?: (message: string) => void;
+    /** Tasto Indietro di Android: la pagina risponde true se se ne è occupata (chiude un foglio, apre "Partita in corso"). */
+    onNativeBack?: () => boolean;
     firebase?: any;
     /** Safari vecchi: AudioContext con il prefisso. */
     webkitAudioContext?: typeof AudioContext;

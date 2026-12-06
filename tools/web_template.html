@@ -93,8 +93,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .seat.won { animation: pop .6s cubic-bezier(.2,.9,.3,1.4); }
 .status { font-size: 14px; color: var(--muted); }
 .status strong { color: var(--fg); }
-.roundline { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: nowrap; }
-.roundline .status { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Carta nera */
 .black-wrap { display: flex; justify-content: center; perspective: 900px; }
@@ -239,18 +237,11 @@ input, textarea { caret-color: var(--accent); }
 /* Chi ha già risposto: spunta verde accanto al nome e sottolineatura verde. */
 .seat.played { border-bottom-color: var(--ok); }
 .seat.played .name::before { content: "✓ "; color: var(--ok); font-weight: 800; }
-/* Avanzamento del turno: pallini e conteggio, al centro sotto i giocatori. */
-.round-progress { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
-.rp-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
-.rp-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); transition: background-color var(--t-base), border-color var(--t-base); }
-.rp-dot.on { background: var(--ok); border-color: var(--ok); }
-.rp-count { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .board::-webkit-scrollbar { display: none; }
 .seat { flex: 0 0 auto; min-width: 96px; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px; }
 .seat .name { grid-column: 1; }
 .seat .tag { grid-column: 1; font-size: 10.5px; }
 .seat .pts { grid-column: 2; grid-row: 1 / span 2; font-size: 24px; line-height: 1; }
-.roundline { font-size: 13px; }
 
 .stage { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; overflow: hidden; }
 .stage .black-wrap { flex: 1 1 auto; min-height: 0; width: 100%; align-items: center; container-type: size; }
@@ -289,7 +280,6 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   .board { padding-bottom: 0; }
   .seat { padding: 5px 9px; min-width: 88px; }
   .seat .pts { font-size: 20px; }
-  .roundline { font-size: 12px; }
 }
 
 /* Home: poster, due modalità, pannello sotto */
@@ -326,8 +316,8 @@ html, body, .card, .pcard, .black, .black .text, .rail .card .txt { hyphens: aut
   border: none; border-bottom: 3px solid var(--accent); border-radius: 8px 8px 0 0; transition: border-color .3s, box-shadow .3s;
   background: color-mix(in srgb, var(--accent) 12%, var(--paper));
 }
-.seat.judge { border-color: var(--accent); background: var(--accent); color: #fff; box-shadow: none; }
-.seat.judge .tag, .seat.judge .name, .seat.judge .pts { color: #fff; }
+.seat.judge, .seat.now { border-color: var(--accent); background: var(--accent); color: #fff; box-shadow: none; }
+.seat.judge .tag, .seat.judge .name, .seat.judge .pts, .seat.now .tag, .seat.now .name, .seat.now .pts { color: #fff; }
 .seat.won { border-bottom-color: var(--ok); }
 .seat.turn { box-shadow: 0 0 0 2px var(--fg); }
 .seat .marks { grid-column: 1; grid-row: 2; display: flex; gap: 3px; min-width: 0; margin-top: 4px; }
@@ -369,8 +359,6 @@ html, body, .card, .pcard, .black, .black .text, .rail .card .txt { hyphens: aut
 /* Pallino impostazioni e freccia indietro: piccoli, senza testo */
 .home-settings { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; flex: none; color: var(--accent); display: grid; place-items: center; }
 .home .home-top .home-settings { margin-left: auto; }
-.roundline .home-settings { align-self: center; }
-.back-arrow { background: none; border: 0; padding: 0; width: 40px; min-height: 40px; display: grid; place-items: center; color: var(--accent); font-size: 20px; line-height: 1; box-shadow: none; align-self: center; }
 /* Vittoria: come il passaggio di turno, con corona e segnaposti */
 .crown-screen { position: fixed; inset: 0; z-index: 60; background: #000; overflow: hidden; color: #fff; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; padding: 28px 26px 26px; }
 .crown-screen .iw { position: relative; margin-bottom: 28px; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: clamp(36px, min(15vw, 8vh), 76px); line-height: 1.04; letter-spacing: -.02em; white-space: nowrap; }

@@ -2161,9 +2161,9 @@ function previewWhites(s) {
 /**
  * @param {any} s stato pubblico della partita
  * @param {string[]} whites testi da inserire negli spazi
- * @param {{canPlay?: boolean, label?: string, slam?: boolean, jollyAt?: number}} [opts]
+ * @param {{canPlay?: boolean, label?: string, slam?: boolean, jollyAt?: number, turn?: boolean}} [opts]   turn: scrive "Turno N" in fondo alla carta
  */
-function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1 } = {}) {
+function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false } = {}) {
   const segs = fillSentence(s.black.text, whites);
   // La virgoletta che apre una citazione ("«") sta con la risposta: non resta sola in fondo alla riga.
   /** @type {Map<number, string>} */
@@ -2200,11 +2200,18 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1 } = {}) {
     el("div", { class: "black" + (slam ? " slam" : ""), role: "region", "aria-label": "Carta nera" },
       el("div", { class: "text" }, ...nodes),
       el("div", { class: "foot" }, catIcon(BLACK_CATS[Math.min(3, Math.max(1, s.black.blanks)) - 1], "cat-ico"),
-        el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")))));
+        el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")),
+        turn ? turnTag(s, "turn-no") : null)));
+}
+// "Turno 7": solo la scritta, discreta. Le partite finiscono quando qualcuno arriva al punteggio, quindi il totale dei turni non si conosce.
+function turnTag(s, cls) {
+  return el("span", { class: cls, role: "status", "aria-label": `Turno ${s.round}` }, `Turno ${s.round}`);
 }
 
 
 const CROWN_SVG = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 34 L8 9 L22 22 L32 3 L42 22 L56 9 L60 34 Z" fill="#ff7a3d"/><rect x="4" y="31" width="56" height="7" rx="2" fill="#ff7a3d"/></svg>';
+// Martelletto del Re: mazzuolo con due fasce sulla testa, manico e blocchetto sotto. Pieno, perché a 14 px i tratti sottili si perdono.
+const GAVEL_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-38 12 8)"><rect x="2.5" y="4.2" width="19" height="7.2" rx="2.2"/><rect x="6.2" y="2.2" width="3" height="11.2" rx="1"/><rect x="14.8" y="2.2" width="3" height="11.2" rx="1"/><rect x="10.7" y="10" width="2.6" height="13" rx="1.3"/></g><rect x="13" y="20.2" width="9.5" height="3" rx="1.2"/></svg>';
 
 // Schermata di vittoria per tutti: stesso stile del passaggio di turno, con la corona e un segnaposto per punto.
 // Chi gioca con il nome "Tu" vince in seconda persona: "Hai vinto tu, grazie alla tua…", non "Ha vinto Tu… alla sua".
@@ -2401,10 +2408,13 @@ function render() {
       const won = s.phase === "roundEnd" && game.lastWinner === p.id;
       const isRe = p.id === s.judgeId;
       const tappable = !!online || !!p.isBot;
+      // In locale la scheda arancione è di chi tiene il telefono (con un solo umano e dei bot, sempre lui); il Re si riconosce dal martelletto.
+      // Online resta com'era: arancione il Re, un filo scuro attorno a te.
+      const isNow = !online && p.id === viewer;
       const open = tappable ? () => { Sound.play("tap"); openPlayerCard(p, s); } : null;
       return el("div", {
-        class: ["seat", isRe ? "judge" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
-          p.id === viewer && !isRe ? "turn" : "", tappable ? "tappable" : ""].join(" "),
+        class: ["seat", isRe ? "re" : "", online && isRe ? "judge" : "", isNow ? "now" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
+          online && p.id === viewer && !isRe ? "turn" : "", tappable ? "tappable" : ""].join(" "),
         role: tappable ? "button" : "group",
         ...(tappable ? { tabindex: "0", "aria-haspopup": "dialog", onclick: open,
           onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } } : {}),
@@ -2413,14 +2423,9 @@ function render() {
         faceNode(playerAvatar(p), "av"),
         el("div", { class: "who" },
           el("div", { class: "name" }, s.jollyHolder === p.id ? el("span", { class: "jolly-crown", title: "Ha il jolly", innerHTML: CROWN_SVG }) : null, p.name),
-          el("div", { class: "pts" }, p.score)));
+          // Nel turno in cui giudica il Re non fa punti: nel tondo del punteggio c'è il martelletto.
+          isRe ? el("div", { class: "pts gv", role: "img", "aria-label": "Re" }, svgNode(GAVEL_SVG)) : el("div", { class: "pts" }, p.score)));
     }));
-
-  // Freccia e pallino stanno sulla riga del round: non occupano altro spazio in verticale.
-  const roundline = el("div", { class: "roundline" },
-    el("button", { type: "button", class: "back-arrow", "aria-label": "Indietro", onclick: () => { homeTab = "home"; exitGame(); } }, "←"),
-    roundProgress(s),
-    el("button", { type: "button", class: "home-settings", "aria-label": "Impostazioni", title: "Impostazioni", onclick: openSettings }, settingsIcon()));
 
   let mainCard = null;
   let extraRow = null;    // fila delle combinazioni, sotto la carta nera (per chi non è il Re)
@@ -2439,7 +2444,7 @@ function render() {
     const total = s.reveal.length;
     if (judgeMode === "browse") {
       const r = s.reveal[judgeView];
-      mainCard = blackCard(s, r.cards.map((c) => c.text), { label: `Combinazione ${judgeView + 1} di ${total}` });
+      mainCard = blackCard(s, r.cards.map((c) => c.text), { label: `Combinazione ${judgeView + 1} di ${total}`, turn: true });
       note = el("p", { class: "hidden-msg" }, "Leggi tutte le combinazioni. Non sai chi le ha giocate.");
       actions = el("div", { class: "judge-nav" },
         el("button", { type: "button", disabled: judgeView === 0, onclick: () => { setJudgeView(judgeView - 1); render(); } }, "← Precedente"),
@@ -2492,7 +2497,7 @@ function render() {
     const progress = canPlay && need > 0 && selected.length > 0
       ? (selected.length >= need ? "Pronta" : `${selected.length} di ${need} scelte`)
       : undefined;
-    mainCard = blackCard(s, previewWhites(s), { canPlay, slam, jollyAt: canPlay ? selected.indexOf(JOLLY) : -1, label: progress });
+    mainCard = blackCard(s, previewWhites(s), { canPlay, slam, jollyAt: canPlay ? selected.indexOf(JOLLY) : -1, label: progress, turn: true });
     // Risposte complete: sulla carta nera compaiono X (annulla la scelta) e V (conferma), come per il Re.
     if (canPlay && need > 0 && selected.length === need) {
       const blk = mainCard.querySelector(".black");
@@ -2581,8 +2586,8 @@ function render() {
   comboScroll = oldRow ? oldRow.scrollLeft : null;
   app.replaceChildren(
     el("div", { class: "game" },
-      el("header", { class: "hud" }, boardWrap(board), roundline),
-      el("main", { class: "stage" }, mainCard, extraRow, note),
+      el("header", { class: "hud" }, boardWrap(board)),
+      el("main", { class: "stage" }, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
       el("footer", { class: "dock" }, actions, railBlock),
       who));
   // La fila ricostruita riprende la posizione in cui la stava guardando chi scorre.
@@ -3002,6 +3007,50 @@ function askReshuffle(id, left, unlimited) {
     actions: [cancelBtn(close), primaryBtn("Cambia mano", go)] });
 }
 
+// Finestra "Partita in corso": al posto della freccia e dell'ingranaggio in alto. Si apre con il tasto o il gesto Indietro di Android,
+// con uno scorrimento dal bordo sinistro verso destra o con Esc. Il gioco intorno non si ferma (come con le impostazioni).
+const inGame = () => document.body.classList.contains("in-game");
+const openSheets = () => [...document.querySelectorAll(".sheet-bg")].filter((b) => !(/** @type {HTMLElement} */ (b)).dataset.closing);
+function openGameMenu() {
+  if (!inGame() || openSheets().length) return;
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: "Partita in corso",
+    body: [actionList([
+      { label: "Impostazioni", run: openSettings },
+      { label: "Esci dalla partita", danger: true, run: () => { homeTab = "home"; exitGame(); } },
+    ], close)],
+    actions: [primaryBtn("Continua a giocare", close)] });
+}
+// Indietro di Android (vedi MainActivity): prima chiude il foglio aperto, in partita apre la finestra; altrove false = si chiude l'app come prima.
+window.onNativeBack = () => {
+  const open = openSheets().pop();
+  if (open) { closeSheet(open); return true; }
+  if (inGame()) { openGameMenu(); return true; }
+  return false;
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  const open = openSheets().pop();
+  if (open) closeSheet(open); else openGameMenu();
+});
+// Scorrimento dal bordo sinistro verso destra. Con la navigazione a gesti di Android è il gesto Indietro del telefono a farlo (stessa finestra);
+// qui serve con i tre tasti, nel browser e dove il bordo arriva alla pagina.
+{
+  /** @type {{x: number, y: number}|null} */
+  let edge = null;
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    edge = e.touches.length === 1 && t.clientX <= 18 && inGame() ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!edge) return;
+    const t = e.touches[0], dx = t.clientX - edge.x, dy = Math.abs(t.clientY - edge.y);
+    if (dx > 70 && dx > dy * 2) { edge = null; openGameMenu(); } else if (dy > 40 || dx < -20) edge = null;
+  }, { passive: true });
+  for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, () => { edge = null; }, { passive: true });
+}
+
 function exitGame() {
   if (online) {
     netSend({ type: "leave" });
@@ -3095,17 +3144,6 @@ document.addEventListener("scroll", (e) => {
   if (r instanceof Element && r.matches(FADE_ROWS)) updateFade(r);
 }, true);
 
-// Mentre si gioca: un pallino per ogni giocatore che deve rispondere, pieno quando ha risposto, e il conteggio.
-// Fuori da quella fase resta uno spazio vuoto che tiene ai lati freccia e impostazioni.
-function roundProgress(s) {
-  if (s.phase !== "playing") return el("span", { class: "spacer" });
-  const answering = s.players.filter((p) => p.id !== s.judgeId);
-  const done = answering.filter((p) => p.hasPlayed).length;
-  return el("span", { class: "spacer round-progress", role: "status", "aria-label": `${done} risposte su ${answering.length}` },
-    el("span", { class: "rp-dots", "aria-hidden": "true" }, answering.map((p) => el("span", { class: "rp-dot" + (p.hasPlayed ? " on" : "") }))),
-    el("span", { class: "rp-count", "aria-hidden": "true" }, `${done}/${answering.length}`));
-}
-
 // Il volto di un avatar come immagine (da mostrare in un cerchio). L'indice può essere fuori misura: si riporta nell'elenco.
 function avatarAt(index) {
   const n = AVATARS.length;
@@ -3130,7 +3168,7 @@ function boardWrap(board) {
 function keepSeatsInView(instant = false) {
   const board = app.querySelector(".board");
   if (!board || board.scrollWidth <= board.clientWidth) return;
-  const target = board.querySelector(".seat.won") || board.querySelector(".seat.turn") || board.querySelector(".seat.judge");
+  const target = board.querySelector(".seat.won") || board.querySelector(".seat.now") || board.querySelector(".seat.turn") || board.querySelector(".seat.judge");
   if (!target) return;
   const b = board.getBoundingClientRect(), t = target.getBoundingClientRect();
   if (t.left < b.left + 24 || t.right > b.right - 24) {

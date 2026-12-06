@@ -42,7 +42,7 @@ button.primary, .mode[aria-pressed="true"], .hc-accent, .hc-accent .hc-sub, .fab
   color: var(--on-accent);
 }
 .hc-accent .hc-sub { opacity: 1; }
-.seat.judge, .seat.judge .tag, .seat.judge .name, .seat.judge .pts { color: var(--on-accent); }
+.seat.judge, .seat.judge .tag, .seat.judge .name, .seat.judge .pts, .seat.now, .seat.now .name { color: var(--on-accent); }
 .err, .danger, .turn-line, .add, .action-list button.danger { color: var(--accent-ink); }
 
 /* --- Leggibilità: niente testo sotto i 12 px ---------------------------------------- */
@@ -60,7 +60,7 @@ button.primary, .mode[aria-pressed="true"], .hc-accent, .hc-accent .hc-sub, .fab
 input[type="text"]:focus, input[type="url"]:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* --- Bersagli tattili: almeno 44 px -------------------------------------------------- */
-.back-arrow, .home-settings { width: 44px; min-height: 44px; height: 44px; }
+.home-settings { width: 44px; min-height: 44px; height: 44px; }
 .subhead .back, .topbar .ghost, .add { min-height: 44px; display: inline-flex; align-items: center; }
 
 /* --- Home: gerarchia e affordance ------------------------------------------------------ */
@@ -188,10 +188,6 @@ body.no-motion button.blocked.shake { animation: none; }
   .memgrid { grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(100%, 560px); }
   .hud { flex-direction: row; align-items: center; gap: 6px; }
   .hud .board-wrap { flex: 1 1 auto; min-width: 0; }
-  .hud .roundline { display: contents; }
-  .hud .roundline .spacer:not(.round-progress) { display: none; }
-  .hud .round-progress { flex: 0 0 auto; }
-  .hud .back-arrow { order: -1; }
 }
 
 /* --- Testo selezionato: arancio del gioco in entrambi i temi ------------------------------ */
@@ -435,13 +431,20 @@ body.no-motion .fs { transition: none; }
 .seat .pts { position: absolute; top: 2px; left: calc(50% + 4px); min-width: 19px; height: 19px; padding: 0 5px; margin: 0; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 12px; line-height: 1; transform-origin: center;
   background: var(--fg); color: var(--bg); box-shadow: 0 0 0 2px var(--paper); }
-/* Il Re: scheda arancione e cerchio bianco. Chi ha già risposto: cerchio verde. Chi deve giocare adesso: filo scuro attorno alla scheda. */
-.board > .seat.judge { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.seat.judge .name { color: var(--on-accent); }
-.seat.judge .pts { color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
-.seat.judge .av { box-shadow: 0 0 0 2.5px #fff; }
-.seat.played .av { box-shadow: 0 0 0 3px var(--ok); }
+/* Arancione: in locale la scheda di chi tiene il telefono (.now); online il Re (.judge). Cerchio bianco; chi ha già risposto: cerchio verde.
+   Online chi sei tu ha un filo scuro attorno alla scheda (.turn). Il Re (.re) si riconosce dal martelletto nel tondo del punteggio. */
+.board > .seat.judge, .board > .seat.now { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.seat.judge .name, .seat.now .name { color: var(--on-accent); }
+.seat.judge .pts, .seat.now .pts { color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+.seat.judge .av, .seat.now .av { box-shadow: 0 0 0 2.5px #fff; }
+.seat.played .av, .seat.judge.played .av, .seat.now.played .av { box-shadow: 0 0 0 3px var(--ok); }
 .seat.turn { box-shadow: 0 0 0 2px var(--fg); }
+/* Il martelletto sta nel tondo del punteggio: il Re, nel turno in cui giudica, non fa punti. */
+.seat .pts.gv { width: 22px; min-width: 22px; height: 22px; padding: 0; }
+.seat .pts.gv svg { width: 15px; height: 15px; display: block; }
+/* "Turno N": solo la scritta. In fondo alla carta nera a destra; quando non c'è una carta grande (combinazioni affiancate), sopra la fila. */
+.black .foot .turn-no { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.stage > .turn-top { align-self: flex-end; margin: 0 4px -2px 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .seat.won { border-color: var(--ok); }
 /* Niente "RE ·" né spunta davanti al nome, né segnalini dei punti. */
 .seat.judge .name::before, .seat.played .name::before { content: none; }
