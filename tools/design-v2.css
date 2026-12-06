@@ -592,3 +592,23 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 .cr-actions .cr-btn { margin-top: 0; opacity: 1; animation: none; }
 .cr-actions .share-btn { color: #fff; border-color: rgba(255, 255, 255, .35); }
 .cr-actions .share-btn svg { color: #f08a5d; }
+
+/* --- Round speciali: banner sopra la carta nera e carta coperta ("Al buio") ------------------------------------------ */
+.twist { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; flex: 0 0 auto; margin-bottom: 2px; padding: 8px 14px 8px 8px;
+  border-radius: 18px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--fg); animation: twist-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+.twist .tw-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff;
+  font-family: var(--card-font); font-weight: 800; font-size: 17px; line-height: 1; }
+.twist .tw-ic svg { width: 22px; height: 22px; }
+.twist .tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.twist .tw-k { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
+.twist b { font-size: 17px; line-height: 1.15; }
+.twist small { font-size: 13px; line-height: 1.25; color: var(--muted); }
+@keyframes twist-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.black.covered .text { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .35em; }
+.black.covered .cv-q { font-size: 5.2em; line-height: .9; font-weight: 800; color: #f08a5d; text-shadow: 0 0 .6em rgba(240, 138, 93, .35); }
+.black.covered .cv-t { font-size: 1.05em; font-weight: 700; letter-spacing: .02em; }
+.black.covered .cv-s { font-family: "IBM Plex Sans", sans-serif; font-size: .62em; line-height: 1.3; letter-spacing: 0; opacity: .6; max-width: 17em; }
+/* La domanda si scopre con un mezzo giro, una sola volta, quando comincia il giudizio. */
+.unveil .black { animation: unveil .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; backface-visibility: hidden; }
+@keyframes unveil { from { transform: rotateY(-90deg); } to { transform: none; } }
+body.no-motion .twist, body.no-motion .unveil .black { animation: none; }

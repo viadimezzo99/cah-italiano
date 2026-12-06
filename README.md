@@ -141,6 +141,23 @@ Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial
   `ImmaginiProvider` (un `ContentProvider` minimo, in sola lettura, solo la cartella `condividi` della cache, senza librerie aggiuntive). Browser: condivisione
   dei file del browser se c'è, altrimenti si scarica il PNG.
 
+## Round speciali
+
+Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `src/game.js`) all'inizio del turno; l'interfaccia le mostra con un banner.
+
+- **Le quattro varianti** (`TWISTS`): `double` **Punto doppio** (chi vince prende 2 punti); `worst` **Vince la peggiore** (il Re sceglie la risposta più brutta: i bot
+  Re invertono il gusto); `steal` **Ruba punto** (chi vince prende anche 1 punto al giocatore più avanti; a pari merito a caso; se nessuno ha punti, niente da rubare);
+  `blind` **Al buio** (si risponde senza leggere la carta nera: resta coperta, con solo il numero di risposte, e si scopre quando comincia il giudizio).
+- **Quando**: opzione `twists` del motore, 0 = mai, 1 = ogni tanto (un turno su 4), 2 = spesso (uno su 2). Mai al turno 1, mai la stessa due volte di fila, `steal` solo
+  se qualcuno ha punti. Con `twists: 0` il motore non estrae numeri casuali in più: le partite con seme restano identiche a prima. Il valore predefinito nell'app è
+  "Ogni tanto"; la partita di prova del tutorial non ne ha.
+- **Dove si sceglie**: Locale, riga "Round speciali" (Mai / Ogni tanto / Spesso). Online lo sceglie chi ospita, nella sala d'attesa (`setTwists`, solo prima che la
+  partita cominci; gli altri leggono il valore).
+- **Cosa si vede**: `twistBanner` (in `tools/app.js`) mette sopra la carta nera "ROUND SPECIALE", il nome e la regola; a fine turno racconta com'è andata ("Tu prende un
+  punto a Spina."). `publicState` espone `twist` e, solo a fine turno, `steal` (`{fromId, toId}`). Nel round Al buio la carta coperta (`.black.covered`) esce dal controllo
+  del testo che si rimpicciolisce; quando il turno passa al giudizio si scopre con un mezzo giro (`.unveil`, spento con `body.no-motion`). La domanda resta nei dati dello
+  stato (online la vede chi guarda la rete): è un gioco tra amici, la copertura è solo dell'interfaccia.
+
 ## Zoom
 
 L'app non si zooma: viewport con `maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` sulla pagina, gesti di zoom di iOS e Ctrl + rotella

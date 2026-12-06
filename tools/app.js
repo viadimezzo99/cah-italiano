@@ -28,7 +28,7 @@ function saveSettings() {
 let settings = loadSettings();
 let unlocked = false;   // l'audio parte solo dopo un gesto dell'utente
 let game = null;
-let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3 }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
+let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3, twists: 1 }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
 
 // Il nome di un bot, se non lo scegli, è quello del suo personaggio: la scheda in partita lo descrive. Qui si propone quello che avrà.
 function askBotName(suggest, onOk) {
@@ -66,6 +66,8 @@ let dealPending = false;
 let slamPending = false;
 let enterPending = false;
 let wonRound = -1;
+let blindNow = false;   // round "Al buio" in corso: la carta nera è coperta
+let blindRound = -1;    // il turno in cui la carta è stata coperta: serve a scoprirla con un'animazione
 let shrinkRound = -1;  // round in cui la carta vincente è già diventata il segnaposto
 let botTimer = null;
 let judgeTimer = null;
@@ -572,6 +574,13 @@ const reshuffleHint = (v) => (v === 0 ? "Le carte in mano restano quelle che esc
   : `In ogni partita puoi cambiare tutta la mano ${v} volte, al massimo una per turno.`);
 const reshuffleSeg = (current, set) => el("div", { class: "seg" }, RESHUFFLE_CHOICES.map(([label, v]) => el("button", {
   type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
+// Round speciali: ogni tanto un turno cambia regola (vedi TWISTS nel motore). Mai / Ogni tanto / Spesso.
+const TWIST_CHOICES = [["Mai", 0], ["Ogni tanto", 1], ["Spesso", 2]];
+const twistName = (v) => (v === 0 ? "mai" : v >= 2 ? "spesso" : "ogni tanto");
+const twistHint = (v) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
+  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: punto doppio, vince la peggiore, ruba punto o carta al buio. Un banner lo dice a tutti.`);
+const twistSeg = (current, set) => el("div", { class: "seg" }, TWIST_CHOICES.map(([label, v]) => el("button", {
+  type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
 
 function subHead(title) {
   return el("div", { class: "subhead" },
@@ -639,6 +648,9 @@ function localPanel() {
     el("span", { class: "label" }, "Cambia mano · carte nuove"),
     reshuffleSeg(cfg.reshuffles, (v) => { cfg.reshuffles = v; setup(); }),
     el("p", { class: "hidden-msg" }, reshuffleHint(cfg.reshuffles)),
+    el("span", { class: "label" }, "Round speciali · una regola diversa"),
+    twistSeg(cfg.twists, (v) => { cfg.twists = v; setup(); }),
+    el("p", { class: "hidden-msg" }, twistHint(cfg.twists)),
     el("span", { class: "label" }, "Carte · quali mazzi entrano"),
     deckBox,
     hint,
@@ -674,7 +686,7 @@ function nextRoomAvatar(players) {
 /**
  * Parte la partita locale. Senza argomenti usa le scelte fatte nella schermata Locale; con `over` (la partita di prova del tutorial)
  * usa quelle e basta: niente nome salvato nel profilo, niente statistiche.
- * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, firstJudge?: number}|null} [over]
+ * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, twists?: number, firstJudge?: number}|null} [over]
  */
 function start(over = null) {
   dropFocus();   // un nome appena scritto: la tastiera non deve restare aperta (né ricomparire) in partita
@@ -707,7 +719,7 @@ function start(over = null) {
   botsScheduled = null;
   wins = [];
   practice = !!over;
-  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
+  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
   selected = [];
   judgeSel = null;
   viewer = null;
@@ -2178,9 +2190,19 @@ function previewWhites(s) {
 /**
  * @param {any} s stato pubblico della partita
  * @param {string[]} whites testi da inserire negli spazi
- * @param {{canPlay?: boolean, label?: string, slam?: boolean, jollyAt?: number, turn?: boolean}} [opts]   turn: scrive "Turno N" in fondo alla carta
+ * @param {{canPlay?: boolean, label?: string, slam?: boolean, jollyAt?: number, turn?: boolean, covered?: boolean}} [opts]   turn: scrive "Turno N" in fondo alla carta; covered: round "Al buio", il testo non si legge
  */
-function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false } = {}) {
+function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false, covered = false } = {}) {
+  if (covered) {
+    // Al buio: si sa solo quante risposte servono (il numero sta in fondo), la domanda si scopre quando tutti hanno risposto.
+    return el("div", { class: "black-wrap" },
+      el("div", { class: "black covered", role: "region", "aria-label": "Carta nera coperta" },
+        el("div", { class: "text" }, el("span", { class: "cv-q", "aria-hidden": "true" }, "?"), el("span", { class: "cv-t" }, "Carta coperta"),
+          el("span", { class: "cv-s" }, "La domanda si scopre quando tutti hanno risposto.")),
+        el("div", { class: "foot" }, catIcon(BLACK_CATS[Math.min(3, Math.max(1, s.black.blanks)) - 1], "cat-ico"),
+          el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")),
+          turn ? turnTag(s, "turn-no") : null)));
+  }
   const segs = fillSentence(s.black.text, whites);
   // La virgoletta che apre una citazione ("«") sta con la risposta: non resta sola in fondo alla riga.
   /** @type {Map<number, string>} */
@@ -2219,6 +2241,32 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
       el("div", { class: "foot" }, catIcon(BLACK_CATS[Math.min(3, Math.max(1, s.black.blanks)) - 1], "cat-ico"),
         el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")),
         turn ? turnTag(s, "turn-no") : null)));
+}
+// Round speciali: il banner sopra la carta nera dice a tutti quale regola vale in questo turno; a turno concluso racconta com'è andata.
+const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
+const DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>';
+/** @type {Record<string, {name: string, rule: string, glyph?: string, svg?: string}>} */
+const TWIST_INFO = {
+  double: { name: "Punto doppio", rule: "Chi vince il turno prende 2 punti.", glyph: "×2" },
+  worst: { name: "Vince la peggiore", rule: "Il Re sceglie la risposta più brutta.", svg: DOWN_SVG },
+  steal: { name: "Ruba punto", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
+  blind: { name: "Al buio", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
+};
+/** @param {any} s stato pubblico della partita */
+function twistBanner(s) {
+  const t = s.twist ? TWIST_INFO[s.twist] : null;
+  if (!t) return null;
+  let rule = t.rule;
+  if (s.phase === "roundEnd" || s.phase === "over") {
+    const nameOf = (/** @type {string|null|undefined} */ id) => s.players.find((/** @type {any} */ p) => p.id === id)?.name ?? "";
+    const winner = nameOf(game?.lastWinner);
+    if (s.twist === "double" && winner) rule = `${winner} prende 2 punti.`;
+    else if (s.twist === "worst") rule = "Ha vinto la peggiore.";
+    else if (s.twist === "steal") rule = s.steal ? `${nameOf(s.steal.toId)} prende un punto a ${nameOf(s.steal.fromId)}.` : "Nessuno aveva punti da prendere.";
+  }
+  return el("div", { class: "twist", role: "status", "aria-label": `Round speciale: ${t.name}. ${rule}` },
+    el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph),
+    el("span", { class: "tw-t" }, el("span", { class: "tw-k" }, "Round speciale"), el("b", {}, t.name), el("small", {}, rule)));
 }
 // "Turno 7": solo la scritta, discreta. Le partite finiscono quando qualcuno arriva al punteggio, quindi il totale dei turni non si conosce.
 function turnTag(s, cls) {
@@ -2511,6 +2559,7 @@ function render() {
   // già compilata con quella scelta; le altre restano in elenco.
   // Chi non è il Re vede la stessa schermata del Re (combinazioni affiancate), senza poter scegliere.
   const comparing = (judging && judgeMode === "compare" && showPrivate) || (s.phase === "judging" && !isJudge);
+  blindNow = false;
   const memoryUp = !!(note && note.classList && note.classList.contains("memory"));
   if (!comparing && !memoryUp) {
     const canPlay = s.phase === "playing" && !isJudge && !me.hasPlayed && showPrivate;
@@ -2521,7 +2570,9 @@ function render() {
     const progress = canPlay && need > 0 && selected.length > 0
       ? (selected.length >= need ? "Pronta" : `${selected.length} di ${need} scelte`)
       : undefined;
-    mainCard = blackCard(s, previewWhites(s), { canPlay, slam, jollyAt: canPlay ? selected.indexOf(JOLLY) : -1, label: progress, turn: true });
+    // Al buio: finché si risponde, la carta nera resta coperta (per tutti, anche per il Re); si scopre quando comincia il giudizio.
+    blindNow = s.twist === "blind" && s.phase === "playing";
+    mainCard = blackCard(s, previewWhites(s), { canPlay, slam, jollyAt: canPlay ? selected.indexOf(JOLLY) : -1, label: progress, turn: true, covered: blindNow });
     // Risposte complete: sulla carta nera compaiono X (annulla la scelta) e V (conferma), come per il Re.
     if (canPlay && need > 0 && selected.length === need) {
       const blk = mainCard.querySelector(".black");
@@ -2533,6 +2584,14 @@ function render() {
         blk.append(ctrl);
       }
     }
+  }
+
+  // Al buio: la prima volta che la domanda si vede (inizio del giudizio) la carta si scopre con un piccolo giro.
+  if (blindNow) blindRound = s.round;
+  else if (blindRound === s.round && s.phase !== "playing" && mainCard) {
+    blindRound = -1;
+    mainCard.classList.add("unveil");
+    Sound.play("flip");
   }
 
   // Mano: fila di default quando non stai giudicando e lo schermo è tuo.
@@ -2615,7 +2674,7 @@ function render() {
   app.replaceChildren(
     el("div", { class: "game" },
       el("header", { class: "hud" }, boardWrap(board)),
-      el("main", { class: "stage" }, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
+      el("main", { class: "stage" }, twistBanner(s), mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
       el("footer", { class: "dock" }, actions, railBlock),
       who));
   // Il numerino dei cambi che scende fa un piccolo balzo.
@@ -3281,6 +3340,9 @@ function renderLobby() {
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Cambia mano · carte nuove") : null,
         isHost ? reshuffleSeg(st.reshuffles ?? 3, (v) => netSend({ type: "setReshuffles", reshuffles: v })) : null,
         el("p", { class: "hidden-msg" }, isHost ? reshuffleHint(st.reshuffles ?? 3) : `Cambia mano: ${reshuffleName(st.reshuffles ?? 3)}. ${reshuffleHint(st.reshuffles ?? 3)}`),
+        isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Round speciali · una regola diversa") : null,
+        isHost ? twistSeg(st.twists ?? 1, (v) => netSend({ type: "setTwists", twists: v })) : null,
+        el("p", { class: "hidden-msg" }, isHost ? twistHint(st.twists ?? 1) : `Round speciali: ${twistName(st.twists ?? 1)}. ${twistHint(st.twists ?? 1)}`),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Carte · quali mazzi entrano") : null,
         deckBox,
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Jolly · il Re lo vince con il Memory") : null,
@@ -3627,7 +3689,7 @@ function fitNode(node) {
 }
 /** @param {ParentNode} [root] */
 function fitText(root = document) {
-  /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".black .text, .rail .card .txt, .pcard .txt")).forEach(fitNode);
+  /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".black:not(.covered) .text, .rail .card .txt, .pcard .txt")).forEach(fitNode);
 }
 let fitTimer = 0;
 // Rotazione o finestra che cambia: si ricalcola (solo dove la carta ha cambiato misura).

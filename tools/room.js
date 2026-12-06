@@ -49,6 +49,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       turnSeconds,
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
+      twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
       players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null })),
       game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
     };
@@ -159,7 +160,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       // Un bot ha l'umorismo del suo personaggio (quello del suo avatar): vedi humor.js.
       room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, humor: p.isBot ? personaFor(p.avatar).humor : undefined })),
       deck,
-      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3 },
+      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1 },
     );
     room.game.start();
     afterChange(room);
@@ -372,6 +373,15 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare questa regola");
         if (room.game) throw new Error("La partita è già in corso");
         room.reshufflesChoice = [0, 3, 99].includes(msg.reshuffles) ? msg.reshuffles : 3;
+        broadcast(room);
+        return;
+      }
+      case "setTwists": {
+        // Come i cambi mano: nella lobby l'ospite sceglie quanto spesso un turno cambia regola; lo vedono tutti.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare questa regola");
+        if (room.game) throw new Error("La partita è già in corso");
+        room.twistsChoice = [0, 1, 2].includes(msg.twists) ? msg.twists : 1;
         broadcast(room);
         return;
       }

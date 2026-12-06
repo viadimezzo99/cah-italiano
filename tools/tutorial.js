@@ -15,7 +15,7 @@ const tutorialMark = (v) => { try { localStorage.setItem(TUT_KEY, v); } catch { 
 
 // La partita di prova: tu e due bot, a 3 punti, cambi mano a testa; il primo Re è un bot (l'ultimo), il secondo turno tocca a te.
 function tutorialStartGame() {
-  start({ names: [loadProfile().name || "Tu"], bots: ["", ""], winScore: 3, reshuffles: 3, firstJudge: 2 });
+  start({ names: [loadProfile().name || "Tu"], bots: ["", ""], winScore: 3, reshuffles: 3, twists: 0, firstJudge: 2 });
   return !!game;
 }
 const tutorialHumanRe = () => !!game && game.judge?.id === "h0" && game.phase === "judging";

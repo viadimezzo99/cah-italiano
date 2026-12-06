@@ -18,7 +18,15 @@ export const DEFAULTS = {
   jolly: true, // la regola del jolly (il Re vince il jolly con il Memory): si sceglie a inizio partita
   reshuffles: 3, // quante volte a testa si può cambiare tutta la mano (0 = mai, 99 = a ogni turno): si sceglie a inizio partita
   firstJudge: null, // posizione (0, 1, 2...) di chi è il primo Re; null = a caso. Serve alla partita di prova del tutorial
+  twists: 0, // round speciali: 0 mai, 1 ogni tanto, 2 spesso. Con 0 il motore non tira nessun dado in più, quindi le partite di prova restano uguali
 };
+
+// Round speciali: ogni tanto un turno cambia regola. Si decide a inizio turno e si vede (publicState.twist) in un banner.
+//  double: chi vince prende 2 punti · worst: il Re sceglie la risposta peggiore · steal: chi vince ruba anche 1 punto a chi è più avanti
+//  blind: la carta nera resta coperta finché tutti non hanno risposto (lo nasconde la UI; per le regole non cambia nulla)
+export const TWISTS = ["double", "worst", "steal", "blind"];
+const TWIST_CHANCE = [0, 0.25, 0.5];   // probabilità per turno, per "mai / ogni tanto / spesso"
+
 
 // Generatore pseudo-casuale deterministico (mulberry32) per test ripetibili.
 export function seededRng(seed) {
@@ -115,6 +123,10 @@ export class Game {
     this.pickedIndex = null;
     /** @type {string|null} */
     this.winner = null;
+    /** @type {string|null} */
+    this.twist = null;         // il round speciale del turno in corso (vedi TWISTS), o null
+    /** @type {{fromId: string, toId: string}|null} */
+    this.lastSteal = null;     // "steal": a chi è stato rubato il punto e da chi (null se non c'era nulla da rubare)
     /** @type {string|null} */
     this.jollyHolder = null;   // id del giocatore che tiene il jolly (o null)
     /** @type {Map<string, string>} */
@@ -300,8 +312,19 @@ export class Game {
     this.submissions = new Map();
     this.jollyTexts = new Map();
     this.revealOrder = [];
+    this.lastSteal = null;
+    this.twist = this.pickTwist();
     this.phase = "playing";
-    events.push({ type: "round", round: this.round, judgeId: this.activeJudge().id, blackId: black.id });
+    events.push({ type: "round", round: this.round, judgeId: this.activeJudge().id, blackId: black.id, twist: this.twist });
+  }
+
+  /** Il round speciale di questo turno (o null). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
+  pickTwist() {
+    const level = Math.max(0, Math.min(2, Math.floor(Number(this.opts.twists) || 0)));
+    if (!level || this.round < 2 || this.rng() >= TWIST_CHANCE[level]) return null;
+    const anyPoints = this.players.some((p) => p.score > 0);
+    const kinds = TWISTS.filter((t) => t !== this.twist && (t !== "steal" || anyPoints));
+    return kinds[Math.floor(this.rng() * kinds.length)] ?? null;
   }
 
   // Ogni giocatore che deve rispondere ha in mano almeno due carte che entrano in ogni spazio della nera:
@@ -446,14 +469,23 @@ export class Game {
     }
     const winnerId = this.revealOrder[index];
     const winner = this.player(winnerId);
-    winner.score += 1;
+    winner.score += this.twist === "double" ? 2 : 1;
+    // Ruba punto: oltre al suo, il vincitore prende 1 punto a chi, tra gli altri, ne ha di più (a pari punti, a sorte). Se nessuno ne ha, niente.
+    this.lastSteal = null;
+    if (this.twist === "steal") {
+      const rivals = this.players.filter((p) => p.id !== winnerId && p.score > 0);
+      const top = Math.max(0, ...rivals.map((p) => p.score));
+      const tied = rivals.filter((p) => p.score === top);
+      const victim = tied[Math.floor(this.rng() * tied.length)];
+      if (victim) { victim.score -= 1; winner.score += 1; this.lastSteal = { fromId: victim.id, toId: winnerId }; }
+    }
     this.lastWinner = winnerId;
     this.pickedIndex = index;
     this.lastWinCards = this.submitted(winnerId).map((id) => this.cardTextFor(winnerId, id));
     this.phase = "roundEnd";
 
     /** @type {import("../types/cah.js").GameEvent[]} */
-    const events = [{ type: "picked", winnerId, index, blackId: this.activeBlack().id }];
+    const events = [{ type: "picked", winnerId, index, blackId: this.activeBlack().id, twist: this.twist, steal: this.lastSteal }];
     const turnEnd = this.checkWinner();
     if (turnEnd) events.push(turnEnd);
     return events;
@@ -549,11 +581,12 @@ export class Game {
     const judge = this.activeJudge();
     if (!judge.humor) return Math.floor(this.rng() * this.revealOrder.length);
     let best = 0, bestScore = -Infinity;
+    const sign = this.twist === "worst" ? -1 : 1;   // "vince la peggiore": il Re bot premia quella che gli piace di meno
     this.revealOrder.forEach((pid, i) => {
       const ids = this.submissions.get(pid) ?? [];
       const hum = (id) => (id === JOLLY ? guessHumor(this.jollyTexts.get(pid)) : this.humById.get(id) ?? "");
       const taste = ids.reduce((sum, id) => sum + affinity(judge.humor, hum(id)), 0) / Math.max(1, ids.length);
-      const score = taste + this.rng() * BOT_JUDGE_NOISE;
+      const score = sign * taste + this.rng() * BOT_JUDGE_NOISE;
       if (score > bestScore) { bestScore = score; best = i; }
     });
     return best;
@@ -580,6 +613,9 @@ export class Game {
       reshufflesLeft: forPlayerId ? this.players.find((p) => p.id === forPlayerId)?.reshufflesLeft ?? 0 : 0,
       reshuffledNow: forPlayerId ? this.players.find((p) => p.id === forPlayerId)?.reshuffledRound === this.round : false,
       judgeId: this.judge?.id ?? null,
+      twist: this.twist,
+      // Ruba punto: chi ha perso un punto e chi lo ha preso, finché il turno è concluso
+      steal: this.phase === "roundEnd" || this.phase === "over" ? this.lastSteal : null,
       black: this.currentBlack ? { id: this.currentBlack.id, text: this.currentBlack.text, blanks: this.currentBlack.blanks } : null,
       players: this.players.map((p) => ({
         id: p.id,

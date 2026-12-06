@@ -35,6 +35,8 @@ export interface GameOptions {
   reshuffles?: number;
   /** Posizione del primo Re (0, 1, 2...); assente = a caso. */
   firstJudge?: number | null;
+  /** Round speciali: 0 mai, 1 ogni tanto, 2 spesso. */
+  twists?: number;
   rng?: () => number;
   pool?: CardPool;
 }

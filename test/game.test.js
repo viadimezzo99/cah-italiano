@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, seededRng, segments } from "../src/game.js";
+import { Game, seededRng, segments, TWISTS } from "../src/game.js";
+const TWISTS_FOR_TEST = TWISTS;
 
 const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
 
@@ -298,4 +299,101 @@ test("winnerCards: la combinazione vincente resta visibile a fine turno e a part
   assert.equal(s.winnerCards.length, 1, "la combinazione che ha chiuso la partita è ancora lì");
   assert.match(s.winnerCards[0], /^Carta \d+$/);
   assert.ok(s.black && /^Nera \d+ ____\.$/.test(s.black.text), "e la carta nera con cui si è giocato");
+});
+
+// ---- round speciali (twists) ----
+
+function twistGame(opts = {}, seed = 7) {
+  const ps = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }, { id: "d", name: "D" }];
+  const white = Array.from({ length: 400 }, (_, i) => ({ id: `w${i}`, text: `Carta ${i}`, hum: ["f", "i", "n"][i % 3] }));
+  const black = Array.from({ length: 80 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
+  const game = new Game(ps, { white, black }, { winScore: 9999, rng: seededRng(seed), ...opts });
+  game.start();
+  return game;
+}
+// Un turno intero: tutti rispondono, il Re sceglie la risposta in posizione `index`. Restituisce i punteggi prima e dopo.
+function twistRound(game, index = 0) {
+  const before = Object.fromEntries(game.players.map((p) => [p.id, p.score]));
+  for (const p of game.players) if (p.id !== game.judge.id) game.play(p.id, [p.hand[0]]);
+  game.pick(game.judge.id, index);
+  const after = Object.fromEntries(game.players.map((p) => [p.id, p.score]));
+  return { before, after, winner: game.lastWinner, twist: game.twist };
+}
+
+test("round speciali: con twists 0 (o assente) non ce n'è mai e il motore non tira nessun dado in più", () => {
+  const a = twistGame({}), b = twistGame({ twists: 0 });
+  for (let i = 0; i < 12; i++) {
+    assert.equal(a.twist, null); assert.equal(b.twist, null);
+    assert.equal(a.publicState("a").twist, null);
+    assert.equal(a.currentBlack.id, b.currentBlack.id, "stesse carte nere");
+    assert.deepEqual(a.players.map((p) => p.hand), b.players.map((p) => p.hand), "stesse mani");
+    twistRound(a); twistRound(b);
+    a.nextRound(); b.nextRound();
+  }
+});
+
+test("round speciali: mai al primo turno, mai lo stesso due volte di fila, e tutti e quattro escono", () => {
+  const game = twistGame({ twists: 2 });
+  assert.equal(game.twist, null, "il primo turno è normale");
+  const seen = new Set(); let prev = null;
+  for (let i = 0; i < 150; i++) {
+    const t = twistRound(game);
+    if (t.twist) { seen.add(t.twist); assert.notEqual(t.twist, prev, "mai uguale al turno prima"); assert.ok(TWISTS_FOR_TEST.includes(t.twist)); }
+    prev = t.twist;
+    game.nextRound();
+  }
+  assert.deepEqual([...seen].sort(), [...TWISTS_FOR_TEST].sort(), "con 150 turni sono usciti tutti");
+});
+
+test("round speciali: punteggi — doppio +2, ruba punto +1 al vincitore e −1 a chi era più avanti, gli altri +1", () => {
+  const game = twistGame({ twists: 2 }, 11);
+  const found = new Set();
+  for (let i = 0; i < 400 && !(found.has("double") && found.has("steal")); i++) {
+    const r = twistRound(game, i % 3);
+    const delta = (id) => r.after[id] - r.before[id];
+    const others = game.players.filter((p) => p.id !== r.winner);
+    if (r.twist === "double") { found.add("double"); assert.equal(delta(r.winner), 2); assert.ok(others.every((p) => delta(p.id) === 0)); }
+    else if (r.twist === "steal") {
+      found.add("steal");
+      const s = game.publicState("a").steal;
+      if (s) {
+        assert.equal(s.toId, r.winner);
+        assert.equal(delta(r.winner), 2); assert.equal(delta(s.fromId), -1);
+        const topBefore = Math.max(...others.map((p) => r.before[p.id]));
+        assert.equal(r.before[s.fromId], topBefore, "il punto si prende a chi era più avanti tra gli altri");
+        assert.ok(others.filter((p) => p.id !== s.fromId).every((p) => delta(p.id) === 0));
+      } else {
+        assert.equal(delta(r.winner), 1, "nessuno aveva punti: solo il punto normale");
+      }
+    } else { assert.equal(delta(r.winner), 1); assert.ok(others.every((p) => delta(p.id) === 0)); if (r.twist) found.add(r.twist); }
+    game.nextRound();
+  }
+  assert.ok(found.has("double") && found.has("steal"), "provati sia doppio che ruba punto");
+});
+
+test("round speciali: ruba punto non si estrae se nessuno ha punti; i punti non scendono sotto zero", () => {
+  const game = twistGame({ twists: 2 }, 5);
+  // Il primo turno non è mai speciale e assegna un punto: da lì in poi qualcuno ne ha, e 'steal' può uscire.
+  twistRound(game); game.nextRound();
+  for (let i = 0; i < 120; i++) { twistRound(game); assert.ok(game.players.every((p) => p.score >= 0)); game.nextRound(); }
+  const fresh = twistGame({ twists: 2 }, 5);
+  assert.ok(fresh.players.every((p) => p.score === 0));
+  fresh.round = 1;   // il turno 2 non può essere 'steal' se nessuno ha punti
+  for (let i = 0; i < 300; i++) assert.notEqual(fresh.pickTwist(), "steal");
+});
+
+test("round speciali: 'vince la peggiore' — il Re bot premia ciò che gli piace di meno", () => {
+  const ps = [{ id: "a", name: "A", isBot: true, humor: "forbito" }, { id: "b", name: "B" }, { id: "c", name: "C" }];
+  const white = Array.from({ length: 120 }, (_, i) => ({ id: `w${i}`, text: `Carta ${i}`, hum: ["f", "i", "n"][i % 3] }));
+  const black = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
+  const game = new Game(ps, { white, black }, { firstJudge: 0, winScore: 99, rng: seededRng(3) });
+  game.start();
+  game.player("b").hand[0] = "w0";   // "f": piace al Re forbito
+  game.player("c").hand[0] = "w1";   // "i": non gli piace
+  game.play("b", ["w0"]); game.play("c", ["w1"]);
+  game.rng = () => 0.5;              // lo stesso caso per tutti: decide solo il gusto
+  game.twist = null;
+  assert.equal(game.revealOrder[game.botChoice()], "b", "normale: la risposta che gli piace");
+  game.twist = "worst";
+  assert.equal(game.revealOrder[game.botChoice()], "c", "vince la peggiore: quella che gli piace di meno");
 });
