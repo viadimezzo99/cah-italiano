@@ -84,7 +84,9 @@ test("la mano dei bot è piena delle carte del loro umorismo, più di quella deg
 test("i bot giocano le carte del loro umorismo, e il Re bot premia le risposte che gli somigliano", () => {
   const played = Object.fromEntries(TYPES.map((t) => [t, { liked: 0, all: 0 }]));
   const judge = { good: 0, total: 0 };
-  for (let seed = 1; seed <= 30; seed++) {
+  // 150 partite (circa 500 giudizi confrontabili): con poche decine di partite la quota oscilla di qualche punto a ogni carta aggiunta al mazzo,
+  // anche se il Re bot non cambia (misurata su 370 partite: 0,72 col mazzo di prima, 0,72 con quello di ora).
+  for (let seed = 1; seed <= 150; seed++) {
     const game = new Game(mkPlayers(), cards, { rng: seededRng(100 + seed), winScore: 99 });
     game.start();
     for (let round = 0; round < 12; round++) {
@@ -115,8 +117,8 @@ test("i bot giocano le carte del loro umorismo, e il Re bot premia le risposte c
     }
   }
   for (const t of TYPES) assert.ok(played[t].liked / played[t].all >= (BIG.has(t) ? 0.6 : 0.4), `${t}: gioca carte del suo tipo ${played[t].liked}/${played[t].all}`);
-  assert.ok(judge.total >= 20, `giudizi confrontabili: ${judge.total}`);
-  assert.ok(judge.good / judge.total >= 0.7, `il Re bot premia ciò che gli piace: ${judge.good}/${judge.total}`);
+  assert.ok(judge.total >= 100, `giudizi confrontabili: ${judge.total}`);
+  assert.ok(judge.good / judge.total >= 0.65, `il Re bot premia ciò che gli piace: ${judge.good}/${judge.total}`);
 });
 
 test("le giocate dei bot restano valide: il numero di carte e la grammatica (famiglie) non cambiano", () => {

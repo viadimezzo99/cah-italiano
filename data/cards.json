@@ -3360,6 +3360,664 @@
    "cat": "Situazioni",
    "family": "FRASE",
    "hum": "s"
+  },
+  {
+   "id": "w492",
+   "text": "Un cugino imprenditore digitale.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "nt"
+  },
+  {
+   "id": "w493",
+   "text": "Lo zio delle catene su WhatsApp.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w494",
+   "text": "Il gruppo WhatsApp del condominio.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w495",
+   "text": "Un influencer in lacrime.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "tc"
+  },
+  {
+   "id": "w496",
+   "text": "Il commentatore di Facebook sempre in maiuscolo.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w497",
+   "text": "Un italiano all'estero in cerca del bidet.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "xi"
+  },
+  {
+   "id": "w498",
+   "text": "Il pizzaiolo napoletano davanti all'ananas.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "xi"
+  },
+  {
+   "id": "w499",
+   "text": "Un nonno con l'iPad e nessuna paura.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ia"
+  },
+  {
+   "id": "w500",
+   "text": "Un guru dell'imprenditoria che vive con i suoi.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tf"
+  },
+  {
+   "id": "w501",
+   "text": "Il tuo ex che guarda le tue storie.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w502",
+   "text": "Un tronista con dodici parole di vocabolario.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "it"
+  },
+  {
+   "id": "w503",
+   "text": "Tralalero Tralala.",
+   "cat": "Soggetti",
+   "family": "NOME_NUDO",
+   "hum": "an"
+  },
+  {
+   "id": "w504",
+   "text": "Ballerina Cappuccina.",
+   "cat": "Soggetti",
+   "family": "NOME_NUDO",
+   "hum": "an"
+  },
+  {
+   "id": "w505",
+   "text": "Bombardiro Crocodilo.",
+   "cat": "Soggetti",
+   "family": "NOME_NUDO",
+   "hum": "an"
+  },
+  {
+   "id": "w506",
+   "text": "Tung Tung Tung Sahur.",
+   "cat": "Soggetti",
+   "family": "NOME_NUDO",
+   "hum": "an"
+  },
+  {
+   "id": "w507",
+   "text": "Un omino Lego che fa una freddura.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ain"
+  },
+  {
+   "id": "w508",
+   "text": "Un cane con più follower di te.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "at"
+  },
+  {
+   "id": "w509",
+   "text": "Un sindaco che inaugura una rotonda.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tf"
+  },
+  {
+   "id": "w510",
+   "text": "Una carbonara con la panna.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "xi"
+  },
+  {
+   "id": "w511",
+   "text": "Cappuccino dopo la pizza.",
+   "cat": "Oggetti",
+   "family": "NOME_NUDO",
+   "hum": "ix"
+  },
+  {
+   "id": "w512",
+   "text": "Spaghetti spezzati a metà.",
+   "cat": "Oggetti",
+   "family": "NOME_NUDO",
+   "hum": "ia"
+  },
+  {
+   "id": "w513",
+   "text": "Ananas sulla pizza.",
+   "cat": "Oggetti",
+   "family": "NOME_NUDO",
+   "hum": "ia"
+  },
+  {
+   "id": "w514",
+   "text": "Ketchup sulla pasta.",
+   "cat": "Oggetti",
+   "family": "NOME_NUDO",
+   "hum": "ia"
+  },
+  {
+   "id": "w515",
+   "text": "Parmesan in polvere.",
+   "cat": "Oggetti",
+   "family": "NOME_NUDO",
+   "hum": "fi"
+  },
+  {
+   "id": "w516",
+   "text": "Una lasagna al microonde.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ic"
+  },
+  {
+   "id": "w517",
+   "text": "Un panettone a luglio.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ia"
+  },
+  {
+   "id": "w518",
+   "text": "Il filtro cagnolino.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ai"
+  },
+  {
+   "id": "w519",
+   "text": "Una spunta blu a rate.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "nt"
+  },
+  {
+   "id": "w520",
+   "text": "Otto abbonamenti allo streaming.",
+   "cat": "Oggetti",
+   "family": "NUMERO_NOME",
+   "hum": "nt"
+  },
+  {
+   "id": "w521",
+   "text": "Un monopattino elettrico sul marciapiede.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w522",
+   "text": "Il sito dell'INPS.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "tc"
+  },
+  {
+   "id": "w523",
+   "text": "Un caricatore da quaranta euro.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "nt"
+  },
+  {
+   "id": "w524",
+   "text": "Un bonus per comprare un altro bonus.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tf"
+  },
+  {
+   "id": "w525",
+   "text": "Un click day andato in tilt.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tn"
+  },
+  {
+   "id": "w526",
+   "text": "La carta fedeltà di sette supermercati.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w527",
+   "text": "Una password dimenticata.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ni"
+  },
+  {
+   "id": "w528",
+   "text": "Un cantiere aperto dal 1987.",
+   "cat": "Situazioni",
+   "family": "NOME_DETERMINATO",
+   "hum": "tc"
+  },
+  {
+   "id": "w529",
+   "text": "Una rotonda inaugurata tre volte.",
+   "cat": "Situazioni",
+   "family": "NOME_DETERMINATO",
+   "hum": "ta"
+  },
+  {
+   "id": "w530",
+   "text": "Una lite sul ragù.",
+   "cat": "Situazioni",
+   "family": "NOME_DETERMINATO",
+   "hum": "i"
+  },
+  {
+   "id": "w531",
+   "text": "Una stagione intera di Uomini e Donne.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ic"
+  },
+  {
+   "id": "w532",
+   "text": "Un funerale con la diretta su Instagram.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ct"
+  },
+  {
+   "id": "w533",
+   "text": "Una proposta di matrimonio finita su un reel.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w534",
+   "text": "Un reality con dodici ex e un solo bagno.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "is"
+  },
+  {
+   "id": "w535",
+   "text": "Delle scuse scritte nelle note del telefono.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "tn"
+  },
+  {
+   "id": "w536",
+   "text": "Una cena con sei influencer e nessun piatto caldo.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w537",
+   "text": "Un ristorante con la stella e le patatine surgelate.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "tf"
+  },
+  {
+   "id": "w538",
+   "text": "Il Grande Fratello alle tre di notte.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ic"
+  },
+  {
+   "id": "w539",
+   "text": "Un treno in ritardo di quaranta minuti.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w540",
+   "text": "Quattro minuti di pubblicità per un video di tre secondi.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "nt"
+  },
+  {
+   "id": "w541",
+   "text": "Un video di un gatto che spiega la finanza.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "an"
+  },
+  {
+   "id": "w542",
+   "text": "Un uomo che litiga con un autovelox.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ia"
+  },
+  {
+   "id": "w543",
+   "text": "Una nonna che manda vocali di tre minuti.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "if"
+  },
+  {
+   "id": "w544",
+   "text": "Un litigio per l'ultimo rotolo di carta igienica.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ic"
+  },
+  {
+   "id": "w545",
+   "text": "Un mutuo di trent'anni per un bilocale.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "tc"
+  },
+  {
+   "id": "w546",
+   "text": "Uno stage non retribuito.",
+   "cat": "Situazioni",
+   "family": "NUMERO_NOME",
+   "hum": "tc"
+  },
+  {
+   "id": "w547",
+   "text": "Una laurea in filosofia e un posto al call center.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ft"
+  },
+  {
+   "id": "w548",
+   "text": "Un aperitivo da dodici euro con tre patatine.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w549",
+   "text": "Un tutorial di quaranta minuti per una cosa da dieci secondi.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "nt"
+  },
+  {
+   "id": "w550",
+   "text": "Mandare vocali di dieci minuti.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ti"
+  },
+  {
+   "id": "w551",
+   "text": "Taggare tutti nei commenti.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ni"
+  },
+  {
+   "id": "w552",
+   "text": "Chiedere info in privato.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ti"
+  },
+  {
+   "id": "w553",
+   "text": "Commentare senza leggere l'articolo.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ft"
+  },
+  {
+   "id": "w554",
+   "text": "Condividere una bufala.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "tx"
+  },
+  {
+   "id": "w555",
+   "text": "Spezzare gli spaghetti.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "xi"
+  },
+  {
+   "id": "w556",
+   "text": "Mettere la panna nella carbonara.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "xi"
+  },
+  {
+   "id": "w557",
+   "text": "Chiedere un cappuccino dopo cena.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "i"
+  },
+  {
+   "id": "w558",
+   "text": "Postare una story dal funerale.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ct"
+  },
+  {
+   "id": "w559",
+   "text": "Cercare lavoro su LinkedIn.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "tn"
+  },
+  {
+   "id": "w560",
+   "text": "Scrivere ambizioso sul curriculum.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "tf"
+  },
+  {
+   "id": "w561",
+   "text": "Ballare in ospedale.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ac"
+  },
+  {
+   "id": "w562",
+   "text": "Fare ghosting a tua nonna.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "ia"
+  },
+  {
+   "id": "w563",
+   "text": "Comprare un corso per arricchirsi.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "tn"
+  },
+  {
+   "id": "w564",
+   "text": "Il parcheggio dell'Ikea di sabato.",
+   "cat": "Luoghi",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w565",
+   "text": "Un autogrill a Ferragosto.",
+   "cat": "Luoghi",
+   "family": "NOME_DETERMINATO",
+   "hum": "i"
+  },
+  {
+   "id": "w566",
+   "text": "La sala d'attesa del pronto soccorso.",
+   "cat": "Luoghi",
+   "family": "FRASE",
+   "hum": "ct"
+  },
+  {
+   "id": "w567",
+   "text": "Il gruppo Facebook del tuo paese.",
+   "cat": "Luoghi",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w568",
+   "text": "Una spiaggia libera a Ferragosto.",
+   "cat": "Luoghi",
+   "family": "NOME_DETERMINATO",
+   "hum": "i"
+  },
+  {
+   "id": "w569",
+   "text": "Ma la carbonara non si fa con la panna!",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "xi"
+  },
+  {
+   "id": "w570",
+   "text": "Questa non è pizza, è una focaccia triste.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "fi"
+  },
+  {
+   "id": "w571",
+   "text": "Spaghetti spezzati? Chiamo i carabinieri.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ai"
+  },
+  {
+   "id": "w572",
+   "text": "Link in bio.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "nt"
+  },
+  {
+   "id": "w573",
+   "text": "Scrivimi in privato per i dettagli.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ti"
+  },
+  {
+   "id": "w574",
+   "text": "Fidati, io lavoro nel settore.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "tf"
+  },
+  {
+   "id": "w575",
+   "text": "Era meglio quando c'era lui.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ft"
+  },
+  {
+   "id": "w576",
+   "text": "Ma questi dove vivono?",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ft"
+  },
+  {
+   "id": "w577",
+   "text": "Non è una critica, è un'osservazione.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ft"
+  },
+  {
+   "id": "w578",
+   "text": "Buongiornissimo, caffè a tutti!",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ti"
+  },
+  {
+   "id": "w579",
+   "text": "Non c'è più la mezza stagione.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "if"
+  },
+  {
+   "id": "w580",
+   "text": "Dillo all'avvocato.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ia"
+  },
+  {
+   "id": "w581",
+   "text": "Povero gabbiano.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ai"
+  },
+  {
+   "id": "w582",
+   "text": "Se fosse vero ne parlerebbero in televisione.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ft"
+  },
+  {
+   "id": "w583",
+   "text": "Io ho un amico che ha un amico.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ti"
+  },
+  {
+   "id": "w584",
+   "text": "Qui nessuno ha chiesto niente.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ti"
+  },
+  {
+   "id": "w585",
+   "text": "Ho letto solo il titolo, ma ho un'opinione.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ft"
   }
  ],
  "black": [
@@ -4508,6 +5166,186 @@
    "text": "«____» disse il medico. «____» rispose il paziente.",
    "blanks": 2,
    "cat": "2 risposte"
+  },
+  {
+   "id": "b230",
+   "text": "Il commento più votato sotto il post: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b231",
+   "text": "Mio zio su Facebook ha scritto: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b232",
+   "text": "Nel gruppo del condominio qualcuno ha risposto: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b233",
+   "text": "Il titolo del mio nuovo reel: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b234",
+   "text": "Il mio ex dopo due anni di silenzio mi ha scritto: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b235",
+   "text": "Mi hanno bannato dal gruppo per aver scritto: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b236",
+   "text": "Il cartello nella pizzeria dice: «____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b237",
+   "text": "Il mio coach mi ha detto che il segreto del successo è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b238",
+   "text": "Il nuovo tormentone dell'estate parla di ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b239",
+   "text": "Sul mio profilo LinkedIn scrivo che sono esperto di ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b240",
+   "text": "Il vero motivo per cui ho smesso di seguirti: ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b241",
+   "text": "Ieri il telegiornale ha dedicato dieci minuti a ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b242",
+   "text": "Hanno chiuso il gruppo del paese per colpa di ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b243",
+   "text": "Il nuovo bonus dello Stato serve a pagare ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b244",
+   "text": "Chiedo scusa per il ritardo: ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b245",
+   "text": "Cosa c'è nel mio carrello del Black Friday? ____",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b246",
+   "text": "Cosa ti ha rovinato la cena di Natale? ____",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b247",
+   "text": "Il segreto di una vita lunga? ____",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b248",
+   "text": "L'unica cosa che l'algoritmo mi mostra ormai è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b249",
+   "text": "Il mio oroscopo di oggi dice di stare lontano da ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b250",
+   "text": "La nuova moda tra i ragazzi è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b251",
+   "text": "Quando mi chiedono cosa faccio nella vita rispondo: ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b252",
+   "text": "Gli italiani all'estero non sopportano ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b253",
+   "text": "Ho litigato su Facebook per tre ore a causa di ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b254",
+   "text": "Per un video virale bastano ____ e ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b255",
+   "text": "La mia startup è come ____, ma per ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b256",
+   "text": "Il menù del turista: antipasto con ____, secondo con ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b257",
+   "text": "Nel gruppo di famiglia, oggi: ____ e ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b258",
+   "text": "Il mio piano per diventare ricco: prima ____, poi ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b259",
+   "text": "Tre cose che non devono mai stare insieme: ____, ____ e ____.",
+   "cat": "3 risposte",
+   "blanks": 3
   }
  ]
 }

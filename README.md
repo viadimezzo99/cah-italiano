@@ -44,6 +44,22 @@ Il controllo gira anche su GitHub prima di compilare l'APK.
   rimasti (**∞** se è "a ogni turno"). Grigio quando i cambi sono finiti o l'hai già usato in questo turno; il numerino scende con un piccolo balzo.
   Non ha scritte: il significato sta nell'`aria-label` ("Cambia mano, 3 cambi rimasti", "Mano cambiata in questo turno", "Cambi finiti").
 
+## Carte "Satira dei social"
+
+Una serie di carte nuove ispirata alla satira italiana sui social (cibo e "italiani arrabbiati", influencer e LinkedIn, gruppi WhatsApp e
+Facebook, brainrot, bonus e burocrazia, reality): 94 bianche (ids `w492`–`w585`, di cui 17 "Frasi") e 30 nere (`b230`–`b259`). Sono
+originali, scritte dal genere e non copiate da pagine o post.
+
+- La fonte vera è `data/cards.json`. **Non lanciare `tools/import_cards.py`**: `data/carte.txt` è una fonte parziale e il comando
+  ricostruirebbe il mazzo perdendo 95 nere. Le righe nuove di `carte.txt` e `tools/humor/tags_raw.txt` servono solo da registro.
+- Le serie stanno in `tools/social_cards/` (`social1.py`: elenco di bianche con categoria e umorismo, e di nere). Si aggiungono con
+  `python3 tools/social_cards/build_social.py social1 "<titolo>"`: parte da `git checkout` dei tre file di dati, quindi si può rilanciare
+  finché la serie non è committata (dopo, lo script si ferma perché le carte esistono già). Le carte esistenti non cambiano mai.
+- Ogni carta nuova ha famiglia grammaticale e umorismo (`hum`) già assegnati; `test/grammar_lint.test.js` controlla tutte le combinazioni
+  nera × bianca (a 1 spazio) e un campione di quelle a 2–3 spazi.
+- `test/humor.test.js` misura la precisione dei bot giudici su 150 partite (soglia 0,65): con più carte "scorrette" e satiriche il campione
+  piccolo oscillava, e a parità di motore la precisione media è la stessa (0,72) col mazzo vecchio e col nuovo.
+
 ## Avatar del profilo
 
 I primi quattro sono personaggi del Memory (`tools/memory`); gli altri sono illustrazioni in `tools/avatars/src`, ritagliate dallo sfondo
