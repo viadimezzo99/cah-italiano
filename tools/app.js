@@ -290,13 +290,17 @@ function whenAudible(fn) {
 // pronunciato mentre compare. Infine il titolo scende in alto a sinistra.
 function playIntro(target) {
   introDone = true;
-  const ov = el("div", { class: "intro", "aria-hidden": "true" },
-    el("div", { class: "iw" }, el("span", {}, "Cards"), el("span", { class: "gap" }), el("span", {}, "Humanity")));
+  // Due copie del marchio: una bianca sul nero, una nei colori della pagina (quelli del marchio in alto). Il nero si ritira verso l'alto,
+  // come una tenda che si alza, e la copia nei colori della pagina compare esattamente dove il nero non c'è più. Il marchio non cambia mai
+  // di trasparenza: prima, sfumando insieme al nero, il bianco si perdeva sul fondo chiaro e poi il marchio vero ricompariva di colpo.
+  const mark = () => el("div", { class: "iw" }, el("span", {}, "Cards"), el("span", { class: "gap" }), el("span", {}, "Humanity"));
+  const black = el("div", { class: "intro-black" }, mark());
+  const ink = el("div", { class: "intro-ink" }, mark());
+  const ov = el("div", { class: "intro", "aria-hidden": "true" }, black, ink);
   document.body.append(ov);
-  const iw = ov.querySelector(".iw");
+  const marks = /** @type {HTMLElement[]} */ ([...ov.querySelectorAll(".iw")]);
   setTimeout(() => {
-    const gap = ov.querySelector(".gap");
-    if (gap) {
+    for (const gap of ov.querySelectorAll(".gap")) {
       const acc = el("span", { class: "acc" }, "Against");
       gap.replaceWith(acc);
       acc.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "ease-out" });
@@ -304,14 +308,17 @@ function playIntro(target) {
   }, 900);
   setTimeout(() => {
     target.style.visibility = "hidden";
-    const from = iw.getBoundingClientRect();
+    const from = marks[0].getBoundingClientRect();
     const to = target.getBoundingClientRect();
     const k = to.width / from.width;
     const dx = to.left - from.left, dy = to.top - from.top;
-    iw.animate([{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }],
-      { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-    const fade = ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 200, fill: "forwards" });
-    fade.onfinish = () => { ov.remove(); target.style.visibility = ""; };
+    // Il volo: le due copie fanno lo stesso identico movimento.
+    for (const m of marks) m.animate([{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    // La tenda: i due bordi usano la stessa curva, quindi si incontrano sempre alla stessa altezza (nessun vuoto, nessuna sovrapposizione).
+    const wipe = { duration: 700, delay: 150, easing: "cubic-bezier(.4,0,.2,1)", fill: /** @type {FillMode} */ ("forwards") };
+    black.animate([{ clipPath: "inset(0 0 0% 0)" }, { clipPath: "inset(0 0 100% 0)" }], wipe);
+    const reveal = ink.animate([{ clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)" }], wipe);
+    reveal.onfinish = () => { ov.remove(); target.style.visibility = ""; };
   }, 2000);
 }
 
@@ -732,7 +739,7 @@ function catIcon(name, cls = "cat-ico") {
 // Una carta nera sta nella categoria del suo numero di spazi: non si sceglie a mano.
 const blackCatFor = (text) => BLACK_CATS[Math.min(3, Math.max(1, String(text).split("____").length - 1)) - 1];
 const ORIG_COLOR = "#9a9186";
-let cardsView = { tab: "white", cat: "Tutte", deck: null, q: "" };
+let cardsView = { tab: "white", cat: "Tutte", deck: null, q: "", hum: /** @type {string[]} */ ([]), humFor: /** @type {string|null} */ (null) };
 const BASE_ID = "base";
 
 const catsOf = (color) => (color === "b" ? BLACK_CATS : WHITE_CATS);
@@ -1472,16 +1479,89 @@ function renderDecks() {
 
 // Dentro un mazzo. Tocco su una carta: la modifica. Tenerla premuta: la elimina (o la nasconde, per le ufficiali).
 // Il pulsante + aggiunge una carta. "Opzioni" raccoglie tutto ciò che riguarda il mazzo.
+// ---- Filtro e equilibrio del mazzo -------------------------------------------------------------------------------------------------
+// I tipi di umorismo di una carta bianca della lista: quelli scelti, oppure dedotti dalle parole (come fa il gioco).
+const humorsOf = (c) => [...cardHumor({ hum: c.hum, text: c.text })].map((ch) => HUMOR_BY_CODE[ch]).filter(Boolean);
+const HUM_NONE = "nessuno";   // nel filtro: le carte senza nessun umorismo
+const HUM_COLOR = { ignorante: "#c4502a", forbito: "#2f6fa3", sessuale: "#c0397f", cupo: "#5f5a52", assurdo: "#7a4fb0", scorretto: "#b8862b", satirico: "#2f8f7f", nerd: "#3d5a80", [HUM_NONE]: ORIG_COLOR };
+/** Le carte che l'elenco mostra: tipo (bianche o nere), categoria, umorismo (solo bianche) e ricerca. */
+function deckList(pool, v) {
+  const color = v.tab === "black" ? "b" : "w";
+  let list = pool.filter((c) => c.color === color);
+  if (v.cat !== "Tutte") list = list.filter((c) => c.cat === v.cat);
+  if (color === "w" && v.hum?.length) list = list.filter((c) => { const t = humorsOf(c); return v.hum.some((h) => (h === HUM_NONE ? t.length === 0 : t.includes(h))); });
+  const q = (v.q ?? "").trim().toLowerCase();
+  if (q) list = list.filter((c) => c.text.toLowerCase().includes(q));
+  return list;
+}
+const FILTER_ICON = `<svg ${CAT_ICON_ATTRS}><path d="M3.5 5h17l-6.5 7.6V19l-4 1.6v-8z"/></svg>`;
+const catIconNode = (html) => { const n = svgNode(html); n.setAttribute("class", "cat-ico"); return n; };
+/** Il pulsante accanto alla ricerca: apre il foglio del filtro; con un filtro acceso si colora e mostra quanti sono. */
+function filterButton(pool, v, refresh) {
+  const active = (v.cat !== "Tutte" ? 1 : 0) + (v.tab === "black" ? 0 : v.hum.length);
+  const btn = el("button", { type: "button", class: "filter-btn", "aria-label": active ? `Filtro e equilibrio, ${active} attiv${active === 1 ? "o" : "i"}` : "Filtro e equilibrio del mazzo",
+    "aria-pressed": String(active > 0), onclick: () => openFilterSheet(pool, v, refresh) }, catIconNode(FILTER_ICON));
+  if (active) btn.append(el("span", { class: "filter-n", "aria-hidden": "true" }, String(active)));
+  return btn;
+}
+/**
+ * Foglio del filtro: per ogni tipo di carta e per ogni umorismo, quante carte ci sono e che parte del mazzo sono, così si vede che cosa
+ * manca (più Soggetti? più Azioni? più Frasi?). Toccando una riga si filtra l'elenco (la categoria una alla volta, gli umorismi anche più insieme).
+ */
+function openFilterSheet(pool, v, refresh) {
+  const color = v.tab === "black" ? "b" : "w";
+  const all = pool.filter((c) => c.color === color);
+  let bg;
+  const box = el("div", { class: "fsheet" });
+  const more = primaryBtn("", () => closeSheet(bg));
+  const row = (label, n, color, pressed, onclick, icon) => {
+    const share = all.length ? n / all.length : 0;
+    return el("button", { type: "button", class: "frow", "aria-pressed": String(pressed), onclick },
+      icon ?? el("span", { class: "frow-dot", style: `background:${color}` }),
+      el("span", { class: "frow-name" }, label),
+      el("span", { class: "frow-n" }, `${n} · ${Math.round(share * 100)}%`),
+      el("span", { class: "frow-bar", "aria-hidden": "true" }, el("i", { style: `width:${Math.max(n ? 2 : 0, Math.round(share * 100))}%;background:${color}` })));
+  };
+  // "Più carte / meno carte": non c'è un numero giusto, ma si vede subito dove il mazzo pende.
+  const hint = (items) => {
+    const sorted = [...items].sort((x, y) => y[1] - x[1]);
+    if (sorted.length < 2 || sorted[0][1] === sorted[sorted.length - 1][1]) return null;
+    const low = sorted.filter((x) => x[1] === sorted[sorted.length - 1][1]).map((x) => x[0]).join(", ");
+    return el("p", { class: "hidden-msg" }, `Più carte: ${sorted[0][0]} (${sorted[0][1]}). Meno carte: ${low} (${sorted[sorted.length - 1][1]}).`);
+  };
+  const paint = () => {
+    const cats = catsOf(color).map((name) => [name, all.filter((c) => c.cat === name).length]);
+    const kids = [
+      el("span", { class: "label" }, color === "w" ? "Tipo di carta" : "Carte nere, per numero di risposte"),
+      ...cats.map(([name, n]) => row(name, n, catColor(name), v.cat === name, () => { v.cat = v.cat === name ? "Tutte" : name; paint(); refresh(); }, catIcon(name, "cat-ico frow-ico"))),
+      hint(cats),
+    ];
+    if (color === "w") {
+      const types = Object.keys(HUMORS).map((t) => [t, all.filter((c) => humorsOf(c).includes(t)).length]);
+      const none = all.filter((c) => humorsOf(c).length === 0).length;
+      const toggle = (key) => { v.hum = v.hum.includes(key) ? v.hum.filter((x) => x !== key) : [...v.hum, key]; paint(); refresh(); };
+      kids.push(
+        el("span", { class: "label" }, "Umorismo · una carta può averne più di uno"),
+        ...types.map(([t, n]) => row(HUMORS[t].nome, n, HUM_COLOR[t], v.hum.includes(t), () => toggle(t))),
+        row("Nessuno", none, HUM_COLOR[HUM_NONE], v.hum.includes(HUM_NONE), () => toggle(HUM_NONE)),
+        hint(types.map(([t, n]) => [HUMORS[t].nome, n])));
+    }
+    box.replaceChildren(...kids.filter(Boolean));
+    more.textContent = `Mostra ${nCarte(deckList(pool, v).length)}`;
+  };
+  const clear = () => { v.cat = "Tutte"; v.hum = []; paint(); refresh(); };
+  bg = openSheet({ title: `Filtro e equilibrio · ${nCarte(all.length)}`, body: [box], actions: [el("button", { type: "button", class: "ghost", onclick: clear }, "Azzera"), more] });
+  paint();
+}
+
 function renderDeck(deckId, partial = false) {
   const v = cardsView;
   const dk = decksList().find((x) => x.id === deckId);
   const { orig, mine } = allCards();
   const pool = deckPool(dk, orig, mine);
   const color = v.tab === "black" ? "b" : "w";
-  let list = pool.filter((c) => c.color === color);
-  if (v.cat !== "Tutte") list = list.filter((c) => c.cat === v.cat);
-  const q = (v.q ?? "").trim().toLowerCase();
-  if (q) list = list.filter((c) => c.text.toLowerCase().includes(q));
+  if (v.humFor !== deckId) { v.hum = []; v.humFor = deckId; }   // il filtro per umorismo vale per un mazzo alla volta
+  const list = deckList(pool, v);
   const count = (c) => pool.filter((x) => x.color === c).length;
   // Ridisegna solo l'elenco: la barra di ricerca e l'intestazione restano dove sono.
   const refresh = () => cardsScreen({ keep: true, partial: true });
@@ -1512,7 +1592,7 @@ function renderDeck(deckId, partial = false) {
     el("div", { class: "deck-title" },
       el("h2", { class: "display" }, dk.name),
       el("span", { class: "label" }, dk.official ? `Carte ufficiali · ${nBianche(count("w"))} · ${nNere(count("b"))}` : `${nBianche(count("w"))} · ${nNere(count("b"))}`)),
-    search);
+    el("div", { class: "searchrow" }, search, filterButton(pool, v, refresh)));
 
   const body = el("div", { class: "deck-body" },
     el("div", { class: "tabs", role: "group", "aria-label": "Tipo di carta" }, tabBtn("white", `Bianche`), tabBtn("black", `Nere`)),
@@ -1529,6 +1609,7 @@ function renderDeck(deckId, partial = false) {
   const current = /** @type {HTMLElement|null} */ (app.querySelector(".deck-shell"));
   if (partial && current && current.dataset.deck === deckId) {
     app.querySelector(".deck-body").replaceWith(body);
+    current.querySelector(".filter-btn")?.replaceWith(filterButton(pool, v, refresh));   // il numero dei filtri accesi segue le scelte
     if (fastScroll && fastScroll.node.isConnected) fastScroll.setCount(list.length);
   } else {
     app.replaceChildren(el("section", { class: "cards-screen" }, shell, body, fab, fastScrollNode()));

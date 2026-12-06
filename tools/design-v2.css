@@ -404,7 +404,7 @@ button.ghost.reshuffle { min-height: 32px; padding: 0 12px; font-size: 13px; fon
 button.ghost.reshuffle:disabled { opacity: .55; }
 
 /* --- Scorrimento rapido negli elenchi lunghi: il cursore sul bordo destro e il cartellino con la posizione ------------- */
-.fs { position: fixed; right: max(4px, env(safe-area-inset-right, 0px)); top: 150px; bottom: 100px; width: 34px; z-index: 19; pointer-events: none; opacity: 0; transition: opacity .25s var(--ease-out, ease-out); }
+.fs { position: fixed; right: max(4px, env(safe-area-inset-right, 0px)); top: 300px; bottom: 90px; width: 34px; z-index: 19; pointer-events: none; opacity: 0; transition: opacity .25s var(--ease-out, ease-out); }
 .fs.on { opacity: 1; }
 .fs .fs-thumb { position: absolute; top: 0; right: 0; width: 34px; height: 64px; padding: 0; border: 0; border-radius: 17px; display: grid; place-items: center; font-size: 17px; font-weight: 800; line-height: 1;
   background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .55); pointer-events: auto; touch-action: none; cursor: grab; min-height: 0; }
@@ -513,3 +513,24 @@ button.chip { min-height: 42px; }
 .spell-hints .chip { min-height: 36px; }
 button.ghost.reshuffle { min-height: 40px; }
 .tabs button { min-height: 44px; }
+
+/* --- Filtro e equilibrio del mazzo: pulsante accanto alla ricerca e foglio con i conteggi ---------------------------------------- */
+.searchrow { display: flex; align-items: center; gap: 10px; }
+.searchrow .card-search { flex: 1 1 auto; min-width: 0; width: auto; }
+button.filter-btn { position: relative; flex: 0 0 auto; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 999px;
+  background: var(--paper); color: var(--fg); border: 1px solid var(--line); }
+button.filter-btn .cat-ico { width: 22px; height: 22px; }
+button.filter-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.filter-n { position: absolute; top: -5px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center;
+  border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 12px; font-weight: 800; line-height: 1; }
+.fsheet { display: flex; flex-direction: column; gap: 8px; }
+.fsheet .hidden-msg { margin: 2px 0 6px; }
+button.frow, button.frow[aria-pressed] { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 3px 10px; width: 100%; padding: 8px 12px; text-align: left;
+  background: var(--paper); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+button.frow[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.frow-ico { width: 20px; height: 20px; }
+.frow-dot { width: 12px; height: 12px; border-radius: 50%; margin: 0 4px; }
+.frow-name { font-weight: 700; font-size: 15px; }
+.frow-n { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.frow-bar { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.frow-bar i { display: block; height: 100%; border-radius: 3px; }

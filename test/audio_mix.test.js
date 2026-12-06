@@ -10,13 +10,13 @@ const meta = Object.fromEntries(Object.entries(tracks).map(([n, m]) => [n, { src
 const source = readFileSync(new URL("../tools/audio.js", import.meta.url), "utf8").replace("/*TRACKS*/{}", JSON.stringify(meta));
 
 /** Una pagina finta con il solo necessario: Audio, AudioContext, document, localStorage. */
-function makePage() {
+function makePage({ android = false, blocked = false } = {}) {
   const listeners = {};
   const players = [];
   class FakeAudio {
     constructor(src) { this.src = src; this.volume = 1; this.paused = true; this.currentTime = 0; this.duration = 150; this.loop = false; players.push(this); }
     addEventListener() {}
-    play() { this.paused = false; return Promise.resolve(); }
+    play() { if (blocked && !sandbox.__gesture) return Promise.reject(new Error("NotAllowedError")); this.paused = false; return Promise.resolve(); }
     pause() { this.paused = true; }
   }
   const param = new Proxy({ value: 0 }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
@@ -37,9 +37,10 @@ function makePage() {
     localStorage: { getItem: () => null, setItem() {} },
   };
   sandbox.window = sandbox;
+  if (android) sandbox.AndroidBridge = {};
   const ctx = vm.createContext(sandbox);
   vm.runInContext(source + "\nglobalThis.Sound = Sound;", ctx);
-  const press = () => (listeners.pointerdown ?? []).forEach((f) => f({}));
+  const press = () => { sandbox.__gesture = true; (listeners.pointerdown ?? []).forEach((f) => f({})); };
   return { Sound: sandbox.Sound, players, press, sandbox };
 }
 const db = (x) => 20 * Math.log10(x);
@@ -101,4 +102,40 @@ test("effetti: ogni nome ha un trim e un riferimento, e tutti passano da un limi
   for (const n of ["shuffle", "slam", "win", "tap", "key", "tick", "trumpet"]) assert.ok(names.includes(n), n);
   assert.ok(/createWaveShaper\(\)/.test(source), "limitatore dolce sul master");
   assert.ok(/master\.gain\.value = 1;/.test(source), "nessuna attenuazione nascosta sul master");
+});
+
+const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test("app Android: la musica parte da sola all'apertura, senza nessun tocco", async () => {
+  const { Sound, players } = makePage({ android: true, blocked: false });
+  Sound.setVolume(0.6); Sound.setMusic(true);
+  await tick(20);
+  assert.ok(players.some((p) => !p.paused), "il brano suona senza che nessuno abbia toccato");
+  Sound.setMusic(false);
+});
+
+test("browser che lo permette: parte da solo; poi cambiando schermata (tema) la musica non si ferma", async () => {
+  const { Sound, players } = makePage({ blocked: false });
+  Sound.setVolume(0.6); Sound.setMusic(true);
+  await tick(20);
+  const first = players.find((p) => !p.paused);
+  assert.ok(first, "parte senza tocco");
+  Sound.setTheme("game");
+  await tick(20);
+  assert.ok(players.some((p) => !p.paused && p.src === "game"), "in partita suona il brano della partita");
+  Sound.setMusic(false);
+});
+
+test("browser che lo vieta: niente errori, e al primo tocco la musica parte con il crescendo", async () => {
+  const { Sound, players, press } = makePage({ blocked: true });
+  Sound.setVolume(0.6); Sound.setMusic(true);
+  await tick(20);
+  assert.ok(players.every((p) => p.paused), "il browser ha rifiutato: ancora ferma");
+  const v0 = Math.max(...players.map((p) => p.volume));
+  press();
+  await tick(20);
+  const playing = players.find((p) => !p.paused);
+  assert.ok(playing, "al primo tocco parte");
+  assert.ok(playing.volume <= v0 + 0.2 && playing.volume < 0.25, `riparte piano (crescendo), non a tutto volume: ${playing.volume.toFixed(2)}`);
+  Sound.setMusic(false);
 });

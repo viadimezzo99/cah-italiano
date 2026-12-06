@@ -5,7 +5,9 @@
 const Sound = (() => {
   let ctx = null, master = null, sfxBus = null, limiter = null;
   let musicOn = false, sfxOn = true;
-  let gestureSeen = false, gestureArmed = false;
+  // Nell'app Android la WebView lascia partire l'audio da sola (MainActivity): la musica parte subito all'apertura. Nei browser si prova lo stesso;
+  // se il browser lo vieta (serve un tocco prima), il primo tocco la fa partire.
+  let gestureSeen = typeof window !== "undefined" && !!window.AndroidBridge, gestureArmed = false;
   let theme = "menu";                 // "menu" o "game": decide quale brano suona
   let musicLevel = 1;                 // volume musica scelto nelle impostazioni (0..1)
   let sfxLevel = 1;                   // volume effetti scelto nelle impostazioni (0..1)
@@ -118,7 +120,8 @@ const Sound = (() => {
     level[name] = from;
     applyVolume(name);
     fade(name, 1, sec);
-    a.play().catch(() => { /* il browser chiede prima un tocco */ });
+    // Se il browser rifiuta di partire da solo, il brano resta fermo al suo inizio e al primo tocco sale piano come all'apertura.
+    a.play().then(() => { gestureSeen = true; }).catch(() => { fades.delete(name); level[name] = from; applyVolume(name); });
     if (isMenu(name)) track(peekNext());   // il prossimo si prepara in anticipo, così la dissolvenza è senza attese
   }
   // Il brano in corso sfuma mentre il successivo sale.
@@ -297,13 +300,13 @@ const Sound = (() => {
   // Menu o partita. Partita: il brano in loop. Home: i quattro brani in ordine mescolato, uno dopo l'altro.
   function startMusic() {
     if (pausedByApp || !musicOn) return;
-    if (!gestureSeen) { armGesture(); return; }
+    if (!gestureSeen) armGesture();   // se il browser rifiuta di partire da solo, parte al primo tocco; intanto si prova lo stesso
     if (!musicTimer) musicTimer = setInterval(tickMusic, 120);
     const cur = current ? audioEls[current] : null;
     if (cur && !cur.paused) return;                                       // già in corso, con la sua dissolvenza
     if (current && cur && (theme === "game") === !isMenu(current)) {      // era in pausa (app in secondo piano): riprende da dov'era
       fade(current, 1, 2);
-      cur.play().catch(() => { /* il browser chiede prima un tocco */ });
+      cur.play().then(() => { gestureSeen = true; }).catch(() => { /* il browser chiede prima un tocco */ });
       return;
     }
     startTrack(theme === "game" ? "game" : takeNext(), START_FADE_SEC, 0.2);

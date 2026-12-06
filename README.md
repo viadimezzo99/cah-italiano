@@ -78,6 +78,18 @@ in partita 2 dB sotto la home, e si abbassa di 6 dB sotto vittoria, tromba e col
 supera -0,6 dBFS. `node tools/music/measure_sfx.cjs` li renderizza offline, li misura e dice se qualcuno è fuori livello (serve Playwright);
 `test/audio_mix.test.js` controlla la sonorità dei brani, il livello della partita e l'abbassamento sotto gli eventi.
 
+## Apertura, musica all'avvio e filtro dei mazzi
+
+- **Apertura**: il marchio vola in alto senza mai cambiare trasparenza. Il nero si ritira verso l'alto come una tenda (`clip-path`) e una seconda copia
+  del marchio, nei colori della pagina, compare esattamente dove il nero non c'è più; i due bordi usano la stessa curva, quindi non si lasciano vuoti.
+  (Prima il marchio bianco sfumava insieme al nero, si perdeva sul fondo chiaro e poi ricompariva quello scuro.)
+- **Musica**: parte da sola all'apertura. Nell'app Android la WebView lo permette (`setMediaPlaybackRequiresUserGesture(false)`, e `AndroidBridge`
+  segna che non serve nessun tocco); nei browser si prova lo stesso e, se il browser lo vieta, il primo tocco la fa partire con il solito crescendo.
+- **Filtro dei mazzi**: il pulsante a imbuto accanto alla ricerca apre "Filtro e equilibrio": per ogni tipo di carta (Soggetti, Luoghi, Oggetti,
+  Azioni, Situazioni, Frasi; per le nere 1, 2 o 3 risposte) e per ogni umorismo, quante carte ci sono e che parte del mazzo sono, con barre e
+  una riga "più carte / meno carte" per vedere dove il mazzo pende. Toccando una riga si filtra l'elenco (una categoria alla volta, gli umorismi
+  anche più insieme); il pulsante mostra quanti filtri sono accesi.
+
 ## Zoom
 
 L'app non si zooma: viewport con `maximum-scale=1, user-scalable=no`, `touch-action: pan-x pan-y` sulla pagina, gesti di zoom di iOS e Ctrl + rotella

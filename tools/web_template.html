@@ -350,12 +350,18 @@ html, body, .card, .pcard, .black, .black .text, .rail .card .txt { hyphens: aut
 .stage .mini { flex: 0 0 auto; height: auto; aspect-ratio: auto; text-align: left; padding: 14px 16px 12px; font-size: 15px; line-height: 1.32; border-radius: 14px; }
 .stage .mini .foot { position: static; margin-top: 6px; font-size: 11px; }
 /* Apertura e marchio in alto a sinistra. */
-.intro { position: fixed; inset: 0; background: #000; z-index: 900; overflow: hidden; }
+.intro { position: fixed; inset: 0; z-index: 900; overflow: hidden; }
+.intro-black, .intro-ink { position: absolute; inset: 0; }
+.intro-black { background: #000; }
+.intro-ink { clip-path: inset(100% 0 0 0); }
 .intro .iw { position: absolute; left: 26px; top: 36%; transform-origin: 0 0; color: #fff; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: clamp(44px, 15vw, 76px); line-height: .95; letter-spacing: -.02em; text-align: left; white-space: nowrap; }
 .intro .iw > span { display: block; }
 .intro .iw .acc { color: #ff7a3d; }
 .intro .iw .gap { height: .9em; width: 4.2em; margin: .04em 0; border-radius: .08em; background: rgba(255,122,61,.22); border-bottom: .07em solid #ff7a3d; }
-.home .home-top { display: flex; align-items: center; justify-content: flex-start; padding-top: 6px; }
+/* La copia nei colori della pagina: gli stessi del marchio in alto, così alla fine il cambio con quello vero non si vede. */
+.intro-ink .iw { color: var(--fg); }
+.intro-ink .iw .acc { color: var(--accent); }
+.intro-ink .iw .gap { background: transparent; border-bottom-color: transparent; }
 .hdr-logo { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: 40px; line-height: .95; letter-spacing: -.01em; color: var(--fg); transform-origin: 0 0; }
 .hdr-logo > span { display: block; }
 .hdr-logo .acc { color: var(--accent); }
