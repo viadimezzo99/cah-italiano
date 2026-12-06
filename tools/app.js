@@ -252,6 +252,7 @@ function setup() {
   dropStrayFocus();   // nome o codice appena scritti: la tastiera si chiude prima che i campi spariscano
   game = null;
   practice = false;
+  wins = [];
   localGameSeq++;
   still("setup:" + homeTab);
   Sound.setTheme("menu");
@@ -704,6 +705,7 @@ function start(over = null) {
   }
   localGameSeq++;
   botsScheduled = null;
+  wins = [];
   practice = !!over;
   game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
   selected = [];
@@ -2362,8 +2364,11 @@ function renderWinner() {
       el("span", { class: "cr-slot" }, el("span", { class: "cr-gap" }), el("span", { class: "cr-name", style: nameFit(w.name) }, w.name)),
       el("span", { class: "cr-line" }, "grazie"),
       el("span", { class: "cr-pslot" }, el("span", { class: "cr-pgap" }), el("span", { class: "cr-phrase" }, rest))),
-    el("button", { class: "primary cr-btn", type: "button", onclick: online ? () => netSend({ type: "back" }) : () => { homeTab = "local"; exitGame(); } },
-      online ? "Torna alla stanza" : "Torna al locale")));
+    el("div", { class: "cr-actions" },
+      el("button", { class: "primary cr-btn", type: "button", onclick: online ? () => netSend({ type: "back" }) : () => { homeTab = "local"; exitGame(); } },
+        online ? "Torna alla stanza" : "Torna al locale"),
+      // La combinazione che ha chiuso la partita (online, con un server che non la manda ancora, resta l'ultima ricordata).
+      wins.length ? shareButton(wins[wins.length - 1], "cr-share") : null)));
   Sound.setTheme("menu");
 }
 
@@ -2398,6 +2403,7 @@ function render() {
       bumpStat("games");
       if (!game.player(game.winner).isBot) bumpStat("wins");
     }
+    recordWin(s, game.player(game.winner).name);   // l'ultimo turno passa direttamente a "finita": la combinazione che ha chiuso la partita
     return renderWinner();
   }
   const isJudge = s.judgeId === viewer;
@@ -2486,6 +2492,7 @@ function render() {
     if (wonRound !== s.round && last) {
       wonRound = s.round;
       if (!online && !practice && !last.isBot) bumpStat("rounds");
+      recordWin(s, last.name);
       Sound.play("win");
     }
     note = null;
@@ -3043,6 +3050,7 @@ function openGameMenu() {
   const close = () => closeSheet(bg);
   bg = openSheet({ title: "Partita in corso",
     body: [actionList([
+      wins.length ? { label: "Combinazioni vincenti", run: openWinners } : null,
       { label: "Impostazioni", run: openSettings },
       { label: "Esci dalla partita", danger: true, run: () => { homeTab = "home"; exitGame(); } },
     ], close)],

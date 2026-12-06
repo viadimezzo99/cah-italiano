@@ -574,3 +574,21 @@ body.no-motion .tut-hole.pulse::after { animation: none; }
 .tut-actions button { min-height: 44px; }
 .tut-actions .tut-skip { margin-right: auto; }
 .tut-actions .tut-next { margin-left: auto; }
+
+/* --- Condividere la combinazione: pulsante, elenco delle combinazioni vincenti, schermata finale ------------------ */
+button.share-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; background: transparent; font-size: 14px; }
+button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--accent-ink); }
+.wins { display: flex; flex-direction: column; gap: 10px; max-height: min(54vh, 480px); overflow-y: auto; overscroll-behavior: contain; }
+.win-item { background: #111; color: #fff; border-radius: var(--r-l); padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.wi-text { font-family: var(--card-font); font-size: 18px; line-height: 1.32; font-weight: 500; text-wrap: pretty; overflow-wrap: anywhere; }
+.wi-hl { color: #f08a5d; }
+.wi-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wi-meta { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #a0978a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-item .share-btn { color: #fff; border-color: rgba(255, 255, 255, .28); min-height: 40px; flex: 0 0 auto; }
+.win-item .share-btn svg { color: #f08a5d; }
+/* Schermata finale (sempre nera): "Torna al locale" e "Condividi" affiancati, che compaiono insieme. */
+.cr-actions { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; opacity: 0; animation: fade .4s ease 2.6s forwards; }
+.crown-screen.done .cr-actions { opacity: 1; }
+.cr-actions .cr-btn { margin-top: 0; opacity: 1; animation: none; }
+.cr-actions .share-btn { color: #fff; border-color: rgba(255, 255, 255, .35); }
+.cr-actions .share-btn svg { color: #f08a5d; }

@@ -596,7 +596,8 @@ export class Game {
       pickedIndex: this.phase === "roundEnd" ? this.pickedIndex : null,
       compare: this.phase === "judging" ? this.compare : false,
       selected: this.phase === "judging" ? this.selected : null,
-      winnerCards: this.phase === "roundEnd" ? this.lastWinCards ?? [] : [],
+      // Anche a partita finita: l'ultimo turno passa direttamente da "roundEnd" a "over", e la combinazione che ha chiuso la partita si può condividere.
+      winnerCards: this.phase === "roundEnd" || this.phase === "over" ? this.lastWinCards ?? [] : [],
       // La mia risposta, compilata: la vedo sulla carta nera anche mentre il Re sfoglia.
       mine: forPlayerId ? this.submissions.get(forPlayerId)?.map((id) => this.cardTextFor(forPlayerId, id)) ?? null : null,
       jollyHolder: this.jollyHolder,

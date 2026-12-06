@@ -3,6 +3,7 @@ package it.cah.italiano;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -11,7 +12,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.View;
+import android.util.Base64;
 import java.io.File;
+import java.io.FileOutputStream;
 import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -35,6 +38,13 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> scaricaAggiornamento(url));
         }
 
+        // Condivide l'immagine di una combinazione (PNG in base64) con il menu di condivisione del telefono.
+        @JavascriptInterface
+        public void shareImage(String base64, String nome) {
+            if (base64 == null || base64.isEmpty() || base64.length() > 14_000_000) return;
+            condividiImmagine(base64);
+        }
+
         // Vecchio percorso: apre un link con il telefono.
         @JavascriptInterface
         public void openUrl(String url) {
@@ -53,6 +63,34 @@ public class MainActivity extends Activity {
         if (web == null) return;
         web.post(() -> web.evaluateJavascript(
             "window.onNativeError && window.onNativeError(" + JSONObject.quote(msg) + ")", null));
+    }
+
+    // Scrive l'immagine nella cache dell'app (una sola alla volta) e apre il menu di condivisione. Nome sempre nuovo: l'anteprima non resta quella di prima.
+    private void condividiImmagine(String base64) {
+        try {
+            byte[] png = Base64.decode(base64, Base64.DEFAULT);
+            File dir = ImmaginiProvider.cartella(this);
+            if (!dir.exists() && !dir.mkdirs()) { avvisa("Non riesco a preparare l'immagine."); return; }
+            File[] vecchi = dir.listFiles();
+            if (vecchi != null) for (File v : vecchi) v.delete();
+            File out = new File(dir, "combinazione-" + System.currentTimeMillis() + ".png");
+            try (FileOutputStream fos = new FileOutputStream(out)) { fos.write(png); }
+            Uri uri = new Uri.Builder().scheme("content").authority(ImmaginiProvider.autorita(this)).appendPath(out.getName()).build();
+            runOnUiThread(() -> {
+                try {
+                    Intent invio = new Intent(Intent.ACTION_SEND);
+                    invio.setType("image/png");
+                    invio.putExtra(Intent.EXTRA_STREAM, uri);
+                    invio.setClipData(ClipData.newRawUri("combinazione", uri));
+                    invio.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(invio, "Condividi la combinazione"));
+                } catch (Exception e) {
+                    avvisa("Non riesco ad aprire la condivisione: " + dettaglio(e));
+                }
+            });
+        } catch (Exception e) {
+            avvisa("Non riesco a preparare l'immagine: " + dettaglio(e));
+        }
     }
 
     private void scaricaAggiornamento(String url) {

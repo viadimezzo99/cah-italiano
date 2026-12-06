@@ -26,7 +26,7 @@ Il codice resta JavaScript: nessuna compilazione, l'app non cambia. TypeScript l
 e segnala gli errori prima che arrivino nell'app (nomi sbagliati, argomenti mancanti, valori che possono essere null).
 
 - `tsconfig.json` — motore (`src/`) e server: controllo anche dei valori null.
-- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `audio.js`, `spell.js`), che nel file finale
+- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `share.js`, `audio.js`, `spell.js`), che nel file finale
   condividono lo stesso spazio di nomi.
 - `types/` — forme condivise (carte, partita, lessico) e nomi globali della pagina.
 
@@ -125,6 +125,21 @@ Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial
   che fissa il primo Re; di norma lo sceglie il caso). È marcata `practice`: non tocca statistiche né il nome del profilo, e alla fine si torna alla home.
 - **Contenuto**: benvenuto, le quattro schede della home, Impostazioni, partita (punti, cambia mano, mazzi), poi in gioco le schede dei giocatori, il Re e il
   martelletto, "TURNO N", Cambia mano, rispondere con le carte, la V di conferma, leggere le combinazioni, scegliere la migliore, come si esce e il saluto.
+
+## Condividere la combinazione
+
+`tools/share.js`: una combinazione vincente diventa un'immagine 4:5 (1080x1350) da mandare dove si vuole.
+
+- **L'immagine**: sempre scura, in qualsiasi tema. Una carta nera 5:7 con la frase e le risposte in arancione (`#f08a5d`), sotto la sola icona dell'app (160 px).
+  Niente turno, vincitore o altre scritte. Il carattere è quello scelto per le carte; il corpo va da 100 a 34 px e si sceglie il più grande con cui il testo sta
+  nella carta (corta = grande, lunga = più piccola, mai tagliata); una frase corta scende un po' invece di restare appesa in alto. Si disegna con un canvas
+  (`shareRender`), senza librerie.
+- **Dove si trova**: la partita ricorda una combinazione per turno (`wins`, `recordWin`; online arrivano da `winnerCards`, che il motore ora manda anche a partita
+  finita, perché l'ultimo turno passa subito da `roundEnd` a `over`). Si sfogliano da **Partita in corso → Combinazioni vincenti** (ognuna ha il suo
+  "Condividi") e nella schermata finale c'è "Condividi" per quella che ha chiuso la partita. Si azzerano tornando alla home o, online, quando comincia un'altra partita.
+- **Come parte**: Android: `AndroidBridge.shareImage(base64Png, nome)` scrive il file nella cache e apre il menu di condivisione del telefono; il file lo serve
+  `ImmaginiProvider` (un `ContentProvider` minimo, in sola lettura, solo la cartella `condividi` della cache, senza librerie aggiuntive). Browser: condivisione
+  dei file del browser se c'è, altrimenti si scarica il PNG.
 
 ## Zoom
 

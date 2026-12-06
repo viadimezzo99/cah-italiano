@@ -11,5 +11,5 @@
     "moduleResolution": "Bundler",
     "moduleDetection": "legacy"
   },
-  "include": ["tools/spell.js", "tools/room.js", "tools/audio.js", "tools/tutorial.js", "tools/app.js", "types/**/*.d.ts", "src/**/*.js"]
+  "include": ["tools/spell.js", "tools/room.js", "tools/audio.js", "tools/tutorial.js", "tools/share.js", "tools/app.js", "types/**/*.d.ts", "src/**/*.js"]
 }

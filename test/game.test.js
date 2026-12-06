@@ -282,3 +282,20 @@ test("firstJudge fissa il primo Re (e poi il turno passa al giocatore dopo)", ()
     assert.ok(game.judge && ps.some((p) => p.id === game.judge.id), `firstJudge ${String(bad)} ignorato`);
   }
 });
+
+test("winnerCards: la combinazione vincente resta visibile a fine turno e a partita finita (si può condividere)", () => {
+  const ps = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }];
+  const white = Array.from({ length: 120 }, (_, i) => ({ id: `w${i}`, text: `Carta ${i}` }));
+  const black = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
+  const game = new Game(ps, { white, black }, { winScore: 1, firstJudge: 0 });
+  game.start();
+  assert.deepEqual(game.publicState("a").winnerCards, [], "durante il turno non c'è nessun vincitore");
+  for (const p of game.players) if (p.id !== game.judge.id) game.play(p.id, [p.hand[0]]);
+  game.pick(game.judge.id, 0);
+  // Il primo punto chiude la partita (winScore 1): da "roundEnd" si passa subito a "over".
+  assert.equal(game.phase, "over");
+  const s = game.publicState("b");
+  assert.equal(s.winnerCards.length, 1, "la combinazione che ha chiuso la partita è ancora lì");
+  assert.match(s.winnerCards[0], /^Carta \d+$/);
+  assert.ok(s.black && /^Nera \d+ ____\.$/.test(s.black.text), "e la carta nera con cui si è giocato");
+});
