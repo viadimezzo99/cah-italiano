@@ -42,6 +42,11 @@ for (const [sg, g, pl] of rd("data/lexicon_it/gaps.json").nomi) {
   LEX[pl] = [...(LEX[pl] || []), ...((LEX[pl] || []).includes("N" + g + "p") ? [] : ["N" + g + "p"])];
   INFLECT[sg] = { N: { [g + "s"]: [sg], [g + "p"]: [pl] } };
 }
+for (const [sg, g, pl] of rd("data/lexicon_it/gaps.json").generi_aggiunti || []) {
+  if (!(LEX[sg] || []).includes("N" + g + "s")) LEX[sg] = [...(LEX[sg] || []), "N" + g + "s"];
+  if (!(LEX[pl] || []).includes("N" + g + "p")) LEX[pl] = [...(LEX[pl] || []), "N" + g + "p"];
+  INFLECT[sg] = { ...(INFLECT[sg] || {}), N: { ...((INFLECT[sg] || {}).N || {}), [g + "s"]: [sg], [g + "p"]: [pl] } };
+}
 const { sentencePlain } = await import(join(root, "src/agreement.js"));
 
 const cards = rd("data/cards.json");

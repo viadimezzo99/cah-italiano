@@ -4018,6 +4018,566 @@
    "cat": "Frasi",
    "family": "CITAZIONE",
    "hum": "ft"
+  },
+  {
+   "id": "w586",
+   "text": "Un cappuccino dopo una diavola.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w587",
+   "text": "La panna nella carbonara.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w588",
+   "text": "Il ketchup sugli spaghetti, davanti a un napoletano.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "xt"
+  },
+  {
+   "id": "w589",
+   "text": "Spezzare gli spaghetti prima di buttarli.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w590",
+   "text": "L'ananas sulla pizza in una pizzeria di Napoli.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w591",
+   "text": "Fettuccine Alfredo con pollo e broccoli.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w592",
+   "text": "Ghiri al miele, l'aperitivo dell'antica Roma.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "fa"
+  },
+  {
+   "id": "w593",
+   "text": "Il pandoro più caro d'Italia.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "t"
+  },
+  {
+   "id": "w594",
+   "text": "Uno studente fuorisede che vive di pasta al tonno.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w595",
+   "text": "Lo spritz da 14 euro sui Navigli.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w596",
+   "text": "Un ristorante all'estero che si chiama «Pasta la Vista».",
+   "cat": "Luoghi",
+   "family": "FRASE",
+   "hum": "ia"
+  },
+  {
+   "id": "w597",
+   "text": "Fare scorta di pasta come nel 2020.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w598",
+   "text": "L'affinità musicale del 99% su Spotify Wrapped.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tn"
+  },
+  {
+   "id": "w599",
+   "text": "Quattro ore di macchina per un appuntamento organizzato da un algoritmo.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "tn"
+  },
+  {
+   "id": "w600",
+   "text": "La cronologia di ChatGPT alle 3 di notte.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tc"
+  },
+  {
+   "id": "w601",
+   "text": "La playlist «palestra» piena di canzoni Disney.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ta"
+  },
+  {
+   "id": "w602",
+   "text": "Skibidiboppi.",
+   "cat": "Soggetti",
+   "family": "NOME_NUDO",
+   "hum": "ai"
+  },
+  {
+   "id": "w603",
+   "text": "«Buongiorno essere speciale» in un vocale di 7 minuti.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w604",
+   "text": "Lo squalo con le Nike dell'Italian Brainrot.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "an"
+  },
+  {
+   "id": "w605",
+   "text": "Il filtro cane di Snapchat, perché il 2026 è il nuovo 2016.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tn"
+  },
+  {
+   "id": "w606",
+   "text": "Sai già a chi mandarlo.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "ti"
+  },
+  {
+   "id": "w607",
+   "text": "Il commento «Chi è qui nel 2026?».",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w608",
+   "text": "Lo zio che condivide Lercio credendo che sia vero.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tf"
+  },
+  {
+   "id": "w609",
+   "text": "Le rose glitterate del buongiorno su WhatsApp.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w610",
+   "text": "Il suocero che commenta ogni post con «bella foto».",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w611",
+   "text": "La storia Instagram con la canzone triste dopo una rottura.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tc"
+  },
+  {
+   "id": "w612",
+   "text": "Il fuffaguru che vende il corso per diventare milionario a Dubai.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w613",
+   "text": "Una live NPC alle 2 di notte.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "an"
+  },
+  {
+   "id": "w614",
+   "text": "Una suocera in diretta TikTok.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w615",
+   "text": "Il vocale di nonna sulle scie chimiche.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ai"
+  },
+  {
+   "id": "w616",
+   "text": "Un influencer che piange in tuta grigia.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w617",
+   "text": "Un trapper che a Belve fa il moralista.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w618",
+   "text": "Pippare nei bagni dell'Ariston prima della canzone per bambini.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "xc"
+  },
+  {
+   "id": "w619",
+   "text": "Il sabato sera di un trapper: Moncler, Lambo a noleggio e la mamma che lo viene a prendere.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w620",
+   "text": "Il Grinch a Monza.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "af"
+  },
+  {
+   "id": "w621",
+   "text": "Le scarpe che «mi si asciugano».",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ia"
+  },
+  {
+   "id": "w622",
+   "text": "Il toto-nomi del figlio di due influencer.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w623",
+   "text": "I popcorn mentre due VIP litigano nelle storie.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w624",
+   "text": "Un concorrente del Grande Fratello che bestemmia in diretta.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "xi"
+  },
+  {
+   "id": "w625",
+   "text": "Il falò di confronto a Temptation Island.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w626",
+   "text": "La puntata di Uomini e Donne raccontata da tua nonna.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w627",
+   "text": "Un raccomandato in Rai.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "tx"
+  },
+  {
+   "id": "w628",
+   "text": "Un orso bruno con in bocca qualcosa di molto sospetto.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ac"
+  },
+  {
+   "id": "w629",
+   "text": "Una tartaruga di 194 anni che ha visto più governi italiani di chiunque.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ft"
+  },
+  {
+   "id": "w630",
+   "text": "141.078 anni di carcere.",
+   "cat": "Situazioni",
+   "family": "NUMERO_NOME",
+   "hum": "a"
+  },
+  {
+   "id": "w631",
+   "text": "Un panda così rotondo che sembra un pouf.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ai"
+  },
+  {
+   "id": "w632",
+   "text": "Gennaio, che dura come tre mesi.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ta"
+  },
+  {
+   "id": "w633",
+   "text": "Un miliardario annoiato che ti paga le bollette.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w634",
+   "text": "La targa personalizzata con scritto FATTURO.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w635",
+   "text": "Il balletto maschile scientificamente più attraente.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tn"
+  },
+  {
+   "id": "w636",
+   "text": "Una legge che multa i politici bugiardi.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "tf"
+  },
+  {
+   "id": "w637",
+   "text": "I distributori a secco in Puglia.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w638",
+   "text": "Gli scaffali della pasta vuoti.",
+   "cat": "Situazioni",
+   "family": "NOME_DETERMINATO",
+   "hum": "t"
+  },
+  {
+   "id": "w639",
+   "text": "Un francese arrabbiato per il caro vita.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "x"
+  },
+  {
+   "id": "w640",
+   "text": "Uno che va a protestare in piazza solo per fare le storie.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w641",
+   "text": "Il cartellino grigio.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "tn"
+  },
+  {
+   "id": "w642",
+   "text": "Il 49% degli italiani che ha tradito almeno una volta.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w643",
+   "text": "Chiedere al partner «Ma tu in quale metà stai?».",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "xi"
+  },
+  {
+   "id": "w644",
+   "text": "Tradire con la vicina di ombrellone.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "sx"
+  },
+  {
+   "id": "w645",
+   "text": "Quel tuo amico d'infanzia che forse è la tua futura ragazza.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w646",
+   "text": "Il solito ritardatario che dice «Sto arrivando» ancora sotto la doccia.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w647",
+   "text": "Un amico così tirchio che divide anche il pane al ristorante.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w648",
+   "text": "Cagarsi addosso in tangenziale.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "i"
+  },
+  {
+   "id": "w649",
+   "text": "Montare l'albero di Natale con 22 gradi.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w650",
+   "text": "Citare un film del trio in ogni discussione seria.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "n"
+  },
+  {
+   "id": "w651",
+   "text": "La teoria del piano inclinato.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "n"
+  },
+  {
+   "id": "w652",
+   "text": "Un Monopoly in edizione limitata, già sold out.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "n"
+  },
+  {
+   "id": "w653",
+   "text": "Il cugino che sa tutto di calcio e non ha mai corso in vita sua.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w654",
+   "text": "Il disegnino sulla porta del bagno del pub.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "i"
+  },
+  {
+   "id": "w655",
+   "text": "Il gruppo WhatsApp delle mamme.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "ti"
+  },
+  {
+   "id": "w656",
+   "text": "Il bidet, che gli stranieri non capiranno mai.",
+   "cat": "Oggetti",
+   "family": "FRASE",
+   "hum": "i"
+  },
+  {
+   "id": "w657",
+   "text": "Il regionale con 90 minuti di ritardo.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w658",
+   "text": "Si stava meglio quando si stava peggio.",
+   "cat": "Frasi",
+   "family": "CITAZIONE",
+   "hum": "tf"
+  },
+  {
+   "id": "w659",
+   "text": "Il parcheggio in doppia fila «solo per due minuti».",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "ti"
+  },
+  {
+   "id": "w660",
+   "text": "Il calendario dell'Avvento del supermercato.",
+   "cat": "Oggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "t"
+  },
+  {
+   "id": "w661",
+   "text": "Il milanese imbruttito in call alle 7.",
+   "cat": "Soggetti",
+   "family": "FRASE",
+   "hum": "tx"
+  },
+  {
+   "id": "w662",
+   "text": "Fatturare durante un funerale.",
+   "cat": "Azioni",
+   "family": "INFINITO",
+   "hum": "cx"
+  },
+  {
+   "id": "w663",
+   "text": "Un giargiana in Porta Nuova.",
+   "cat": "Soggetti",
+   "family": "NOME_DETERMINATO",
+   "hum": "x"
+  },
+  {
+   "id": "w664",
+   "text": "1.400 euro al mese per un monolocale di 18 metri quadri.",
+   "cat": "Situazioni",
+   "family": "FRASE",
+   "hum": "t"
+  },
+  {
+   "id": "w665",
+   "text": "Dire «figa» come se fosse una virgola.",
+   "cat": "Azioni",
+   "family": "FRASE",
+   "hum": "ti"
   }
  ],
  "black": [
@@ -5346,6 +5906,258 @@
    "text": "Tre cose che non devono mai stare insieme: ____, ____ e ____.",
    "cat": "3 risposte",
    "blanks": 3
+  },
+  {
+   "id": "b260",
+   "text": "Il mio Spotify Wrapped dice che il mio artista più ascoltato è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b261",
+   "text": "Ho guidato quattro ore per conoscere la mia anima gemella con il 99% di affinità musicale. Ad aspettarmi c'era ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b262",
+   "text": "Se uscisse il Wrapped di ChatGPT, si scoprirebbe che la mia domanda più frequente è «Come si fa ____?»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b263",
+   "text": "Uno studio scientifico conferma che la mossa di ballo maschile più attraente è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b264",
+   "text": "Mia nonna ha visto un video su TikTok e adesso crede a ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b265",
+   "text": "Sui gruppi WhatsApp delle mamme gira un vocale di 6 minuti su ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b266",
+   "text": "Il 2026 è il nuovo 2016: ciò che torna di moda è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b267",
+   "text": "Nuovo personaggio dell'Italian Brainrot: ecco ____ con le Nike.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b268",
+   "text": "«Buongiorno essere speciale, dagli occhi spaccanti e da ____.»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b269",
+   "text": "Fototrappola in Russia: avvistato un orso bruno con in bocca ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b270",
+   "text": "La tartaruga più vecchia del mondo ha compiuto 194 anni. Il suo segreto è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b271",
+   "text": "Condannato a 141.078 anni di carcere per ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b272",
+   "text": "Gennaio è durato così tanto che ho fatto in tempo a ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b273",
+   "text": "Col nuovo Codice della Strada arrivano le targhe personalizzate. Sulla mia ci sarà scritto ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b274",
+   "text": "Un miliardario annoiato ti paga le bollette se in cambio gli mandi ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b275",
+   "text": "Il Galles multa i politici bugiardi. In Italia invece abbiamo una legge che punisce ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b276",
+   "text": "Scaffali vuoti al supermercato: gli italiani hanno fatto scorta di ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b277",
+   "text": "Notizia del giorno: «Uomo rinuncia a ____ dopo aver letto i termini e condizioni».",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b278",
+   "text": "Il 49% degli italiani ha tradito almeno una volta. Il vero motivo è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b279",
+   "text": "«È una cosa PENALE!» urla un nonno davanti a ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b280",
+   "text": "La carbonara non è un'opinione, ma ____ sì.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b281",
+   "text": "Alle Olimpiadi il parmigiano è stato sostituito da un nuovo sponsor: ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b282",
+   "text": "Il cameriere porta il cappuccino dopo la pizza, e in sottofondo si sente: ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b283",
+   "text": "Ristorante italiano all'estero dal nome assurdo: «Da ____».",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b284",
+   "text": "Ho messo ____ nella carbonara e la nonna mi ha risposto con ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b285",
+   "text": "Domanda scomoda a Belve: «È vero che a Sanremo ti hanno beccato con ____?»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b286",
+   "text": "Il vincitore morale di Sanremo è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b287",
+   "text": "Commenta «mi si asciuga» e ti mando ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b288",
+   "text": "Quest'anno il Grinch non ruba il Natale, ruba ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b289",
+   "text": "Toto-nomi per il figlio della coppia più trash d'Italia: ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b290",
+   "text": "Il sabato sera tipo di un trapper: prima ____ e poi ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b291",
+   "text": "L'influencer in tuta grigia chiede scusa per ____, ma intanto sponsorizza ____.",
+   "cat": "2 risposte",
+   "blanks": 2
+  },
+  {
+   "id": "b292",
+   "text": "Sai già a chi mandarlo: un meme su ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b293",
+   "text": "Il solito ritardatario arriva con un'ora di ritardo, e la scusa è ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b294",
+   "text": "Sei talmente tirchio che per Natale mi hai regalato ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b295",
+   "text": "A dicembre ci sono 21 gradi e io monto l'albero con ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b296",
+   "text": "Ogni situazione della vita si spiega con la teoria del piano inclinato. Anche ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b297",
+   "text": "Cartello sulla porta del bagno di un locale: «Vietato ____»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b298",
+   "text": "Cartellino grigio ai Mondiali: si dà a chi è colpevole di ____.",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b299",
+   "text": "«Figa, in call alle 7 di mattina per parlare di ____.»",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b300",
+   "text": "Ok le Maldive, ma vuoi mettere ____?",
+   "cat": "1 risposta",
+   "blanks": 1
+  },
+  {
+   "id": "b301",
+   "text": "La differenza tra Nord e Sud: al Nord ____, al Sud ____.",
+   "cat": "2 risposte",
+   "blanks": 2
   }
  ]
 }

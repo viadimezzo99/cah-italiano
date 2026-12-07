@@ -18,6 +18,13 @@ def merge_gaps(lex_d, infl_d):
         if "N" + g + "p" not in lex_d[pl]:
             lex_d[pl].append("N" + g + "p")
         infl_d[sg] = {"N": {g + "s": [sg], g + "p": [pl]}}
+    # Nomi già nel lessico in un solo genere: si aggiunge l'altra lettura ("un vocale" = messaggio, "la vocale" = lettera).
+    for sg, g, pl in json.loads(read("data/lexicon_it/gaps.json")).get("generi_aggiunti", []):
+        if "N" + g + "s" not in lex_d.setdefault(sg, []):
+            lex_d[sg].append("N" + g + "s")
+        if "N" + g + "p" not in lex_d.setdefault(pl, []):
+            lex_d[pl].append("N" + g + "p")
+        infl_d.setdefault(sg, {}).setdefault("N", {}).update({g + "s": [sg], g + "p": [pl]})
     return lex_d, infl_d
 lex_d, infl_d = merge_gaps(json.loads(read("data/lexicon_it/lex.json")), json.loads(read("data/lexicon_it/inflect.json")))
 lex = json.dumps(lex_d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

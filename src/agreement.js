@@ -151,7 +151,7 @@ function readings(tok, cat) {
   if (cat === "A" && !set.size && !(LEX_DB[key] || []).length && /^\p{L}{3,}(at|it|ut)[aeio]$/u.test(key)) set.add(({ a: "fs", e: "fp", i: "mp", o: "ms" })[key.slice(-1)]);
   return set;
 }
-const NP_STOP = /^(di|a|da|in|su|con|per|tra|fra|che|e|ed|o|ma|come|se|quando|mentre|del|dello|della|dell'|dei|degli|delle|al|allo|alla|all'|ai|agli|alle|nel|nella|nello|nei|negli|nelle)$/;
+const NP_STOP = /^(di|a|da|in|su|con|per|tra|fra|che|e|ed|o|ma|come|se|quando|mentre|dopo|prima|senza|contro|sotto|sopra|davanti|dietro|durante|verso|del|dello|della|dell'|dei|degli|delle|al|allo|alla|all'|ai|agli|alle|nel|nella|nello|nei|negli|nelle)$/;
 /** Letture di una forma nel lessico (INFLECT e LEX), senza indovinare. @param {string} key @param {"N"|"A"} cat */
 function baseReadings(key, cat) {
   const set = new Set((formIndex().get(key) || []).filter((x) => x.cat === cat).map((x) => x.g + x.n));
@@ -405,14 +405,15 @@ const QUESTION_PREP = /^\s*(a|di|da|in|con|su|per)\s+(cosa|chi|quale|quali)\b/i;
 
 // "di" / "a" / "in"... prima dello spazio e "il/i/l'..." all'inizio della risposta: si uniscono.
 function contractFromWhite(before, white) {
-  const m = before.match(/(^|[\s(])(di|a|da|in|su)\s+$/i);
+  const m = before.match(/(^|[\s(«“"])(di|a|da|in|su)\s+$/i);
   if (!m) return null;
   // Articolo con spazio ("la Lady") o con apostrofo ("l'odore"): mai la sillaba iniziale di una parola ("Lady").
   const a = white.trim().match(/^((?:il|lo|la|i|gli|le)\s+|l')/iu);
   if (!a) return null;
   const art = a[1].trim().toLowerCase();
-  const joined = CONTRACT[m[2].toLowerCase()][art];
-  if (!joined) return null;
+  const j0 = CONTRACT[m[2].toLowerCase()][art];
+  if (!j0) return null;
+  const joined = /^\p{Lu}/u.test(m[2]) ? j0.charAt(0).toUpperCase() + j0.slice(1) : j0;   // «Da» → «Dal»
   const rest = white.trim().slice(a[0].length);
   const sep = joined.endsWith("'") ? "" : " ";
   return { before: before.slice(0, before.length - m[0].length) + m[1] + joined + sep, white: rest };
@@ -494,6 +495,7 @@ function inflectPhrase(text, nNeeded, gForced) {
   out.push(head);
   let i = hi + 1;
   for (; i < tokens.length; i++) {
+    if (NP_STOP.test(norm(tokens[i]))) break;   // "cappuccino dopo una diavola": «dopo» apre un complemento, non è un aggettivo
     const ac = (formIndex().get(norm(tokens[i])) || []).filter((c) => c.cat === "A");
     if (!ac.length) break;
     const adj = ac.find((c) => c.g === g) || ac[0];
@@ -637,7 +639,8 @@ function numberCue(blackText, before) {
   // "un/una" non dice il numero: lo decide la risposta, poi l'articolo si corregge da solo.
   if (/^(il|lo|la|l'|del|dello|della|dell'|nel|nello|nella|nell')$/.test(tail)) return "s";
   // Il verbo plurale conta solo se sta nella stessa frase dello spazio ("Noi siamo ____"), non se è nella domanda precedente ("Cosa mi stanno nascondendo…? ____").
-  const clause = before.split(/[.?!,;:]/).pop() || "";
+  // Una seconda proposizione con un altro soggetto ("… e io monto l'albero con ____") è un'altra frase: il "ci sono" di prima non conta.
+  const clause = before.split(/[.?!,;:]|\b(?:e|ma)\s+(?=(?:io|tu|lui|lei|noi|voi|loro)\b)/i).pop() || "";
   if (/\b(quali|siamo|tutti|tutte|quanti|quante|usano|mangiano|stanno|ci sono|quali sono)\b/i.test(clause)) return "p";
   return null;
 }
@@ -936,7 +939,8 @@ function phaseFusePreposition(st, sl) {
     }
   }
   if (sl.fusedPrep) return;
-  const tp = sl.before.match(/(^|\s)(a|di|da|in|su)\s*$/i);
+  // La preposizione può aprire una citazione: «Da ____». Se è maiuscola, anche la forma unita ("Dal") lo resta.
+  const tp = sl.before.match(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i);
   const wt = sl.white.trim();
   const ind = wt.match(/^(un|uno|una)\s+(\p{L}[\p{L}\s'-]*?)([.!?]*)$/iu);
   const preWord = ((sl.before.replace(/\s*(a|di|da|in|su)\s*$/i, "").match(/[\p{L}']+\s*$/u) || [""])[0] ?? "").trim();
@@ -948,13 +952,14 @@ function phaseFusePreposition(st, sl) {
     const artF = info ? defForm(info.g, info.n, firstWord(ind[2]), null) : null;
     const joined = artF ? CONTRACT[prep][artF] : null;
     if (joined) {
-      sl.before = sl.before.replace(/(^|\s)(a|di|da|in|su)\s*$/i, (m, sp) => sp + joined + (joined.endsWith("'") ? "" : " "));
+      const jf = /^\p{Lu}/u.test(tp[2]) ? joined.charAt(0).toUpperCase() + joined.slice(1) : joined;
+      sl.before = sl.before.replace(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i, (m, sp) => sp + jf + (jf.endsWith("'") ? "" : " "));
       parts[i] = sl.before;
       sl.white = ind[2] + ind[3];
       sl.fusedPrep = true;
     }
   } else if (tp && tp[2].toLowerCase() === "a" && /^[aeiouàèéìòù]/i.test(wt) && !/^(uno|una|un|l'|il|i)\b/i.test(wt)) {
-    sl.before = sl.before.replace(/(^|\s)a\s*$/i, (m, sp) => sp + "ad ");
+    sl.before = sl.before.replace(/(^|[\s«“"(])a\s*$/i, (m, sp) => sp + "ad ");
     parts[i] = sl.before;
     if (!isProperName(wt) && !/^\p{Lu}{2,}\b/u.test(wt)) sl.white = wt.charAt(0).toLowerCase() + wt.slice(1);
     sl.fusedPrep = true;
@@ -993,6 +998,16 @@ function phaseNounAgreement(st, sl) {
   const own = own0 && wa ? { ...own0, n: wa.n, g: wa.g } : groupWord ? { g: wa.g, n: wa.n } : own0;
   if (!own) return;
   const { cue, stripped, hasArt, artRe } = sl;
+  // Un nome con due generi ("il vocale" = messaggio, "la vocale" = lettera): se la carta ha già l'articolo, decide quello.
+  if (hasArt) {
+    const a0 = sl.white.trim().match(artRe)[1].trim().toLowerCase();
+    const ag = a0 === "un'" ? "f" : (ART[a0]?.g ?? null);
+    if (ag && ag !== own.g) {
+      const ws = stripped.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/);
+      const hw = ws[headIndex(ws)];
+      if (hw && readings(hw, "N").has(ag + own.n)) own.g = ag;
+    }
+  }
   const flexed = inflectPhrase(stripped, cue ?? own.n, own.g ?? undefined) ?? stripped;
   const artWord = hasArt ? sl.white.trim().match(artRe)[1].trim().toLowerCase() : "";
   const kind = hasArt ? (/^(il|lo|la|l'|i|gli|le)$/.test(artWord) ? "def" : "indef") : null;
@@ -1022,10 +1037,10 @@ function phaseNounAgreement(st, sl) {
   const versus = /^\s*(contro|vs\.?)\s/i.test(parts[i + 1] ?? "");
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
-  const massDef = preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
+  const massDef = preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
   const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? ((cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
-  const bareAfterPrep = !hasArt && (/(^|\s)(a|di|da|in|su)\s*$/i.test(sl.before) || (i === 0 && QUESTION_PREP.test(blackText)));
+  const bareAfterPrep = !hasArt && (/(^|[\s«“"(])(a|di|da|in|su)\s*$/i.test(sl.before) || (i === 0 && QUESTION_PREP.test(blackText)));
   // Con la domanda prima ("Di cosa ...? ") la risposta resta minuscola: la preposizione della domanda la introduce.
   const bare = nounPhrase(flexed, sl.atStart && !(i === 0 && QUESTION_PREP.test(blackText)), { n: cue ?? own.n, kind: kindNow, noArt: det || bareAfterPrep || QUANT_SG.test(firstWord(stripped)), g: artWord === "un'" ? "f" : (own.g ?? undefined), group: !!groupWord });
   if (bare) sl.white = bare;
@@ -1072,7 +1087,7 @@ function phaseGovernPreposition(st, sl) {
   sl.pre = null;
   // Preposizione (richiesta dal verbo, oppure già nel nero: "partecipino a ____") + nome senza articolo: si unisce all'articolo giusto ("ai Ditalini", "alle caccole").
   const govWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
-  const trailPrep = !gov ? before.match(/(^|\s)(a|di|da|in|su)\s*$/i) : null;
+  const trailPrep = !gov ? before.match(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i) : null;
   const prepKey = gov ?? (trailPrep ? trailPrep[2].toLowerCase() : null);
   const barePlain = !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !isProperName(white) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
   // Il sostantivo in -e (pane, latte) non ha desinenza che dica il genere: lo tratto come singolare maschile.
@@ -1094,9 +1109,10 @@ function phaseGovernPreposition(st, sl) {
     sl.white = art + (art.endsWith("'") ? "" : " ") + sl.white;
   } else if (govBare) {
     const info = barInfo;
-    const joined = CONTRACT[prepKey][defForm(info.g, info.n, govWord, null)];
+    const j0 = CONTRACT[prepKey][defForm(info.g, info.n, govWord, null)];
+    const joined = trailPrep && /^\p{Lu}/u.test(trailPrep[2]) ? j0.charAt(0).toUpperCase() + j0.slice(1) : j0;   // «Da» → «Dal»
     const sep = joined.endsWith("'") ? "" : " ";
-    if (trailPrep) before = before.replace(/(^|\s)(a|di|da|in|su)\s*$/i, (m, sp) => sp + joined + sep);
+    if (trailPrep) before = before.replace(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i, (m, sp) => sp + joined + sep);
     else before = before.replace(/\s*$/, " ") + joined + sep;
   } else if (gov) before = before.replace(/\s*$/, " ") + gov + " ";
   else if (i === 0 && QUESTION_PREP.test(blackText)) {
@@ -1178,6 +1194,8 @@ export const NOUN_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO"];
 const SLOT_PREP = new Set("a da di in con su per tra fra nel nella nei sul sulla dopo prima senza contro verso sotto sopra".split(" "));
 const SLOT_VERB = new Set("è sono ho ha hanno vorrei cerco regalo prevede consiglia chiede compaiono promesso votato bevuto usare sa parla dice".split(" "));
 const SLOT_LIST = new Set(["e", "o", "ma", "oppure"]);
+// Parole che reggono una preposizione + nome, mai un infinito: "davanti a un cane", "scorta di pasta", "pieno di guai", "crede a un complotto".
+const NOUN_ONLY_BEFORE = /(?:\b(?:davanti|dietro|accanto|vicino|lontano|insieme|oltre|intorno|attorno|rispetto|grazie)\s+(?:a|di|da)|\bdi fronte\s+a|\b(?:scorta|incetta|pieno|piena|pieni|piene|colmo|colma|ricco|ricca|privo|priva|carico|carica|vuoto|vuota)\s+di|\b(?:crede|credo|credi|credono|credere)\s+a)$/i;
 
 /** Famiglie di carta bianca accettate dallo spazio che segue il testo `before`. */
 export function acceptsAt(before) {
@@ -1185,6 +1203,7 @@ export function acceptsAt(before) {
   if (isQuoteSlot(before)) return QUOTE_FAMILIES;
   if (raw === "" || /[:.,;!?"]$/.test(raw)) return ALL_FAMILIES;
   if (/\bche$/i.test(raw)) return ["FRASE"];
+  if (NOUN_ONLY_BEFORE.test(raw)) return NOUN_FAMILIES;
   const last = (raw.toLowerCase().match(/[a-zàèéìòù']+$/) || [""])[0];
   if (SLOT_PREP.has(last) || SLOT_VERB.has(last) || SLOT_LIST.has(last)) return ALL_FAMILIES;
   return NOUN_FAMILIES;
@@ -1211,7 +1230,7 @@ const famLow = (w) => w.toLowerCase().replace(/[^\p{L}'\d]/gu, "");
 const famCodes = (w) => LEX_DB[famLow(w)] || [];
 const famIsN = (w) => famCodes(w).some((c) => c.startsWith("N"));
 const famIsA = (w) => famCodes(w).some((c) => c.startsWith("A"));
-const famIsInf = (w) => /(are|ere|ire)(rsi)?$/.test(famLow(w)) && famLow(w).length > 3;
+const famIsInf = (w) => /(are|ere|ire|arsi|ersi|irsi)$/.test(famLow(w)) && famLow(w).length > 3;
 
 /** Il lessico è caricato? Senza, la famiglia non si può calcolare. */
 export const hasLexicon = () => !!LEX_DB["casa"];

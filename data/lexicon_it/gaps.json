@@ -1057,5 +1057,9 @@
       "m",
       "post-it"
     ]
+  ],
+  "generi_aggiunti_fonte": "Nomi che il lessico ha già, ma solo in un genere: qui si aggiunge l'altra lettura. Forme: [singolare, genere m/f da aggiungere, plurale]. «un vocale» è il messaggio vocale (maschile), «la vocale» è la lettera.",
+  "generi_aggiunti": [
+    ["vocale", "m", "vocali"]
   ]
 }

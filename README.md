@@ -57,6 +57,14 @@ originali, scritte dal genere e non copiate da pagine o post.
   finché la serie non è committata (dopo, lo script si ferma perché le carte esistono già). Le carte esistenti non cambiano mai.
 - Ogni carta nuova ha famiglia grammaticale e umorismo (`hum`) già assegnati; `test/grammar_lint.test.js` controlla tutte le combinazioni
   nera × bianca (a 1 spazio) e un campione di quelle a 2–3 spazi.
+- **Serie 2** (`social2.py`): 80 bianche (`w586`–`w665`) e 42 nere (`b260`–`b301`) scritte a mano dal proprietario del gioco (Spotify e AI,
+  cronaca assurda, cibo, trash TV e VIP, vita quotidiana, Milano). Le bianche sono come scritte; le nere hanno solo ritocchi di una parola
+  dove il verbo non concordava con una risposta plurale ("Mi aspettava" → "Ad aspettarmi c'era").
+  Per metterle nel mazzo il motore (`src/agreement.js`) ha imparato: l'articolo della carta decide tra due generi ("il vocale"
+  messaggio / "la vocale" lettera; `generi_aggiunti` in `data/lexicon_it/gaps.json`, letto da `load_lexicon.mjs`, `grammar_gate.mjs`
+  e `build_web.py`); «Da ____» dentro una citazione diventa «Dal …»; «ci sono» di un'altra frase non rende plurale lo spazio; «dopo/senza/contro»
+  non si flettono come aggettivi; dopo «davanti a», «scorta di», «crede a» entrano solo nomi; «Come si fa il tetano?» ha l'articolo; gli infiniti
+  riflessivi ("cagarsi") sono infiniti. Test in `test/agreement_serie2.test.js`.
 - `test/humor.test.js` misura la precisione dei bot giudici su 150 partite (soglia 0,65): con più carte "scorrette" e satiriche il campione
   piccolo oscillava, e a parità di motore la precisione media è la stessa (0,72) col mazzo vecchio e col nuovo.
 

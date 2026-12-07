@@ -15,3 +15,9 @@ for (const [sg, g, pl] of rd("data/lexicon_it/gaps.json").nomi) {
   LEX[pl] = [...(LEX[pl] || []), ...((LEX[pl] || []).includes("N" + g + "p") ? [] : ["N" + g + "p"])];
   INFLECT[sg] = { N: { [g + "s"]: [sg], [g + "p"]: [pl] } };
 }
+// Nomi già nel lessico in un solo genere: si aggiunge l'altra lettura ("un vocale" = messaggio, "la vocale" = lettera).
+for (const [sg, g, pl] of rd("data/lexicon_it/gaps.json").generi_aggiunti || []) {
+  if (!(LEX[sg] || []).includes("N" + g + "s")) LEX[sg] = [...(LEX[sg] || []), "N" + g + "s"];
+  if (!(LEX[pl] || []).includes("N" + g + "p")) LEX[pl] = [...(LEX[pl] || []), "N" + g + "p"];
+  INFLECT[sg] = { ...(INFLECT[sg] || {}), N: { ...((INFLECT[sg] || {}).N || {}), [g + "s"]: [sg], [g + "p"]: [pl] } };
+}

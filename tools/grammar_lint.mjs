@@ -65,7 +65,7 @@ export function lint(sentence) {
   const out = [];
   const add = (rule, text) => out.push({ rule, text });
   // Testo fisso delle carte nere che non è grammatica da giudicare: "Serie A lo ha vietato", "che la uccida", "Kim Jong-il".
-  const s = sentence.replace(/Serie A\b/g, "Serie_A").replace(/\bche la uccida\b/g, "che_x").replace(/-il\b/g, "_il");
+  const s = sentence.replace(/Serie A\b/g, "Serie_A").replace(/\bche la uccida\b/g, "che_x").replace(/-il\b/g, "_il").replace(/\bChatGPT\b/g, "Chatgpt");
   if (/\s{2,}/.test(s)) add("spazio doppio", s);
   if (/\s[,;:.!?](?!\.)/.test(s)) add("spazio prima della punteggiatura", s);
   if (/[a-zà-ù]'\s+\p{L}/u.test(s) && !/\b(po|mo)'\s/.test(s)) add("spazio dopo l'apostrofo", (s.match(/\S*'\s+\p{L}+/u) || [""])[0]);
@@ -82,6 +82,9 @@ export function lint(sentence) {
     const art = (m[1] ?? m[3]).toLowerCase();
     const w = m[2] ?? m[4];
     if (/^\p{Lu}/u.test(w)) continue;   // nome proprio o titolo: niente giudizio
+    // "uno che va", "uno chi": il pronome, non l'articolo davanti a una parola. "gli mandi": il pronome davanti a un verbo.
+    if (/^(che|chi)$/i.test(w)) continue;
+    if (art === "gli" && (((globalThis.VERBS3 || {})[w.toLowerCase()]) || (LEXG[w.toLowerCase()] || []).some((c) => c.startsWith("V:")) || (/i$/i.test(w) && ["a", "e"].some((v) => (globalThis.VERBS3 || {})[w.slice(0, -1).toLowerCase() + v])))) continue;
     const lw = w.toLowerCase();
     // "la uccida", "lo ha": un pronome davanti a un verbo, non un articolo.
     if (((globalThis.VERBS3 || {})[lw] || (LEXG[lw] || []).some((c) => c.startsWith("V:"))) && !nounGN(lw)) continue;
