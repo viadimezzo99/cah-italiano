@@ -283,29 +283,37 @@ function whenAudible(fn) {
   };
   ["pointerdown", "keydown", "touchend"].forEach((ev) => document.addEventListener(ev, flush, true));
 }
-// Apertura: il marchio entra da solo, riga per riga (dai lati, una dopo l'altra), poi sale al suo posto in alto e le carte si distribuiscono.
-// Non c'è nessun fondo che cambia (né nero né tenda): tutto sta sullo sfondo della pagina, chiaro o scuro, con gli stessi colori del marchio in alto.
+// Apertura: sul fondo della pagina, chiaro o scuro (nessun nero che cambia, nessuna tenda), con gli stessi colori del marchio in alto.
+// "Cards" e "Humanity" entrano dai lati con lo spazio vuoto in mezzo, "Against" lo riempie; poi il marchio sale al suo posto e le carte si distribuiscono.
 // Così in entrambi i temi non ci sono contrasti e il cambio con il marchio vero, alla fine, non si vede.
 function playIntro(target) {
   introDone = true;
   if (!motionOn()) return;
-  const mark = el("div", { class: "iw" }, el("span", {}, "Cards"), el("span", { class: "acc" }, "Against"), el("span", {}, "Humanity"));
+  // Come nella carta nera del gioco: "Cards" e "Humanity" con lo spazio vuoto in mezzo (il rettangolo con la riga arancio sotto);
+  // poi "Against" riempie lo spazio, in arancio. Sul fondo del tema, chiaro o scuro, senza nero e senza tenda.
+  const box = el("span", { class: "gap-box" });
+  const acc = el("span", { class: "acc" }, "Against");
+  const cards = el("span", {}, "Cards"), hum = el("span", {}, "Humanity");
+  const mark = el("div", { class: "iw" }, cards, el("span", { class: "gap-slot" }, box, acc), hum);
   const ov = el("div", { class: "intro", "aria-hidden": "true" }, mark);
   document.body.append(ov);
   target.style.visibility = "hidden";
-  // Le righe arrivano alternate: Cards da sinistra, Against da destra, Humanity da sinistra.
-  [...mark.children].forEach((line, i) => line.animate(
-    [{ opacity: 0, transform: `translateX(${i === 1 ? 64 : -64}px)` }, { opacity: 1, transform: "none" }],
-    { duration: 600, delay: 150 + i * 200, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
+  const ease = "cubic-bezier(.2,.8,.2,1)";
+  // Uno dopo l'altro: Cards da sinistra, lo spazio che si apre, Humanity da destra; poi Against nello spazio.
+  cards.animate([{ opacity: 0, transform: "translateX(-64px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 100, easing: ease, fill: "backwards" });
+  box.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 400, delay: 350, easing: ease, fill: "backwards" });
+  hum.animate([{ opacity: 0, transform: "translateX(64px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 450, easing: ease, fill: "backwards" });
+  box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 1150, fill: "forwards" });
+  acc.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 1150, easing: "ease-out", fill: "both" });
   setTimeout(() => {
     const from = mark.getBoundingClientRect();
     const to = target.getBoundingClientRect();
     const k = to.width / from.width;
     const fly = mark.animate([{ transform: "none" }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${k})` }],
-      { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+      { duration: 800, easing: ease, fill: "forwards" });
     // All'arrivo il marchio vero prende il posto di quello in volo: stessa misura, stessi colori.
     fly.onfinish = () => { target.style.visibility = ""; ov.remove(); };
-  }, 1850);
+  }, 2000);
 }
 
 // Movimento delle carte della home. Stesso gesto per entrare e uscire: le carte "si distribuiscono" dal basso.

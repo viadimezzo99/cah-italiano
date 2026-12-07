@@ -108,10 +108,11 @@ supera -0,6 dBFS. `node tools/music/measure_sfx.cjs` li renderizza offline, li m
 ## Apertura, musica all'avvio e filtro dei mazzi
 
 - **Apertura**: nessun nero e nessuna tenda. Lo sfondo è subito quello della pagina (chiaro o scuro, come il telefono) e il marchio, già nei colori del
-  tema (testo del tema, "Against" arancio), entra dai lati una riga alla volta: Cards da sinistra, Against da destra, Humanity da sinistra. Poi vola
-  nell'angolo in alto (`playIntro` in `tools/app.js`: stessa misura e stessi colori del marchio vero, che prende il suo posto sul posto, senza scatti),
-  le carte della home si distribuiscono una dopo l'altra e per ultimo compare l'ingranaggio delle impostazioni. Tema chiaro e scuro seguono la stessa
-  strada, quindi non c'è più un colore che cambia a metà. Con le animazioni spente (Impostazioni) non c'è nessun overlay: tutto compare subito.
+  tema (testo del tema, "Against" arancio), si compone come nella carta nera del gioco: "Cards" entra da sinistra, si apre lo spazio vuoto (il rettangolo con la
+  riga arancio sotto) e "Humanity" entra da destra; poi "Against" riempie lo spazio, in arancio, senza spostare le altre righe (`playIntro` in `tools/app.js`).
+  Il marchio vola nell'angolo in alto con la stessa misura e gli stessi colori di quello vero, che prende il suo posto senza scatti; le carte della home si
+  distribuiscono una dopo l'altra e per ultimo compare l'ingranaggio. Tema chiaro e scuro seguono la stessa strada, quindi non c'è più un colore che cambia
+  a metà. Con le animazioni spente (Impostazioni) non c'è nessun overlay: tutto compare subito.
   Prima dell'apertura della pagina conta lo sfondo nativo Android: `windowBackground` è `@color/launch_bg` (crema in `values/colors.xml`, scuro in
   `values-night/colors.xml`), così all'avvio non c'è più il lampo nero; le barre di sistema restano nere.
 - **Musica**: parte da sola all'apertura. Nell'app Android la WebView lo permette (`setMediaPlaybackRequiresUserGesture(false)`, e `AndroidBridge`

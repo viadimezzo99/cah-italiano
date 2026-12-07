@@ -345,6 +345,11 @@ html, body, .card, .pcard, .black, .black .text, .rail .card .txt { hyphens: aut
 .intro .iw { position: absolute; left: 26px; top: 36%; transform-origin: 0 0; color: var(--fg); font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: clamp(44px, 15vw, 76px); line-height: .95; letter-spacing: -.01em; text-align: left; white-space: nowrap; }
 .intro .iw > span { display: block; }
 .intro .iw .acc { color: var(--accent); }
+/* Lo spazio vuoto tra Cards e Humanity: lo stesso rettangolo con la riga arancio della carta nera. "Against" lo riempie nello stesso punto, senza spostare le altre righe. */
+.intro .iw .gap-slot { position: relative; height: .95em; }
+.intro .iw .gap-box { position: absolute; left: 0; top: .03em; box-sizing: border-box; height: .88em; width: 4.2em; border-radius: .08em; transform-origin: 0 50%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent); border-bottom: .07em solid var(--accent); }
+.intro .iw .gap-slot > .acc { position: absolute; left: 0; top: 0; }
 .hdr-logo { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: 40px; line-height: .95; letter-spacing: -.01em; color: var(--fg); transform-origin: 0 0; }
 .hdr-logo > span { display: block; }
 .hdr-logo .acc { color: var(--accent); }
