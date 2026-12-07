@@ -48,16 +48,25 @@ test("errori: codice sbagliato e avvio con pochi giocatori", () => {
 
 test("riconnessione con il token e uscita dalla lobby", () => {
   const host = __createRoomHost({ cards, turnSeconds: 0 });
-  const a = phone(host, "a"), b = phone(host, "b");
+  const a = phone(host, "a"), b = phone(host, "b"), d = phone(host, "d");
   host.handle(a.conn, { type: "create", name: "Alice" });
   const { code } = a.last("joined");
   host.handle(b.conn, { type: "join", code, name: "Bruno" });
+  host.handle(d.conn, { type: "join", code, name: "Dario" });
   const token = b.last("joined").token;
+  // Una caduta di rete in sala d'attesa non fa perdere il posto: si rientra con il token.
   host.leave(b.conn);
-  assert.equal(host.rooms.get(code).players.length, 1, "in lobby chi esce lascia il posto");
-  const b2 = phone(host, "b2");
-  host.handle(b2.conn, { type: "resume", code, token });
-  assert.equal(b2.last("error")?.message, "Sessione non valida");
+  assert.equal(host.rooms.get(code).players.length, 3, "in lobby una caduta lascia il posto per un po'");
+  assert.equal(a.last("state").players.find((p) => p.name === "Bruno").connected, false, "ma risulta non collegato");
+  host.handle(b.conn, { type: "resume", code, token });
+  assert.equal(b.last("error"), undefined);
+  assert.equal(a.last("state").players.find((p) => p.name === "Bruno").connected, true);
+  // L'uscita voluta libera il posto subito, e il vecchio token non vale più.
+  host.handle(d.conn, { type: "leave" });
+  assert.equal(host.rooms.get(code).players.length, 2, "in lobby chi esce di sua volontà lascia il posto");
+  const d2 = phone(host, "d2");
+  host.handle(d2.conn, { type: "resume", code, token: d.last("joined").token });
+  assert.equal(d2.last("error")?.message, "Sessione non valida");
 });
 
 test("dopo la vittoria: torna alla stanza, tutti pronti, nuova partita con lo stesso punteggio", () => {

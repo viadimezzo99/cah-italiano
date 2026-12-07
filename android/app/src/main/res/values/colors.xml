@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colore dello sfondo prima che la pagina si disegni: lo stesso della pagina (carta chiara). Con il tema scuro di sistema vedi values-night. -->
+    <color name="launch_bg">#ECE5D6</color>
+</resources>

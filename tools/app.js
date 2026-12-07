@@ -230,17 +230,6 @@ function openSettings() {
 
 // Icona del gioco (la stessa dell'app): carta nera con "Cards / Against / Humanity".
 const APP_ICON = "data:image/png;base64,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ZPznvDSwoVDIL2vIkCHccccdzJkzJ0/uKyoq4rvf/S6nnXYas2fP5s4772T8+PF5iamj0SgzZszg7rvvpr6+Htd1fe76mc98hoceeojzzjuP8vJyQqEQ4XCYUCiErusUFhYyZswYfvKTn3DHHXdQWVnpL1+mafopaXOzwP/4xz/m8ssvJxaL+ZzHMAyGDh3Kr371K66//nps284zsXgpZb3s8d6SG4vF/Lr2leFisRiRSATDMFi7di0bN26koKDA77tp06b5GURz5fOZM2cye/Zsv62xWIyNGzfy2GOP+avIe74Eex01Z84c2tvb/eSFubJLPB7njDPOyFtyDwdETdP8NAdv9VxfOdRbArwlx7ZtvvKVr/idmZs80MtzfN111xGLxaiqqgIgFovlfSudTlNfX8/nP/95brzxRjKZDGeddRb/+Z//SXFxMfF43B/spqYm0uk0o0aN8nMm27bNBRdcQFNTE9/85jfzlJ1cZewLX/gCs2fPBiAUCuWle0in04TDYa699lqeffZZVq1aha7r/nLslef9ndsf/fWh9z9vrO677z6mTZvm5zgJh8OccMIJrFy5Mk8ZmjlzJpWVlZimSSgUwnEcHn/8cV95Otrl95gA0MtAfuWVV3LllVceFWiPJBMe6ZkjPZfroopEItTV1bF69WoeeeQRysrK+MxnPkNVVZWv+Z133nm+DPbAAw9QVFTE5ZdfTm1tbR7HO/300/nVr35FPB7n5JNPpqyszOekIsIPf/hDHn30UVKpFCeffDLf//73GTRokK84nH/++fz2t79l165dvuznceRoNMrs2bM5ePAgixYtorW1lRNOOIF58+b5gHQch2HDhnHGGWewatWqvPwoudpoaWkpDzzwALt37+acc85hwYIFPkdXVZV77rmHp556Ck3T2LhxIwDPPvssnZ2dfhYqXdc555xzuPPOOzFN03f3TZ8+PY8rtrS0sGjRoiOatd4zJcSb7YcTRDVN88H6XpA3Kzdv3syXvvQlVq9eDcCaNWu48847CYVCfsqtXbt28fWvf53nn38egBUrVnDfffcRCoX8wauoqPA10TvuuIPHH3+csrIy6uvraW9v55577vG/vXnzZk4++WQuu+wynyMZhsHAgQPZtWtXvzbDtrY2Pve5z/HEE08AUFlZyR//+EfOP/98f0KJCEOGDDnsRHZdl2g0SkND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dIjnc920aVO/bhnv7wEDBjBu3DhfjgqHw+zcuZOGhoa8gEuAESNGMHXqVAYOHEh3dzcrV66ksbER27YZNmwY9fX1vokmk8mwceNG2tvbqaysZMKECX5Z0WiU7du3s2XLFn82e/F2hYWFmKbpL6uNjY1+e8LhMJMmTaKkpMSf/T09PaxatcoXG1RVpb6+nrlz51JTU4OI0NDQwIsvvsiBAweora3luOOO832rlmWxZs0auru7qa6uZvz48XnBBG+88QabNm3K67Py8nImTJjgT/BYLMbu3bvZsGEDABMmTGDIkCGk02lfTNi4cSNtbW158mA0GuUTn/gEEydOJBKJICI0NzezbNky36PjjZnXT3/729+YP3++Lyrous6NN97ID3/4Q0Kh0GEZzj91UxLvwYYbL/av76Vpmh+P+H5fiqIcMfbtcG14P663G6MXCoWkqKhIABk6dKisXLlSRETS6bQ4jiO7d++WE088sd+NZ7zXm5L67p3wQp+OpBX1tw+i794DjwN55eduIPJcaf3t2/AE/FyZz6tX3zD73P0suc/03ffRd+9Dbl09paKvf9ezqXkyUt/2ekrD2+mL3D7zOGLf9hypL3L/zpUX+9vC4Loup5xyCv/6r//Ktm3bmDJlCtOmTcvzCr344ousXLnymG98l+D6+F5edLeu63LLLbfkRU67riumaYqIyL59+44598tNnhtcfHz3GAMyfPhwaWxsFBER0zTFcRwfiPv375eLL77YB9+x3E/8wYmdCuh9JW8jVUdHB+FwGNM0aW1t5YUXXuC2227jtdde8+1+xzKS6UOUUSKg9yLYoq88eyy3YAYADOhdBZkEAAzoo8d1gy4IKABgQAEAAwooAGBAAQADCigAYEABAAMKKABgQAEAAwooAGBAAQADCigAYEABAAMKKABgQAEAAwooAGBAAQADCigAYEABAAMKKABgQAEAAwooAGBAAQADCigAYEABAAMKKABgQAEAAwooAGBAAQADCigAYEABAAMKKABgQAEAAwoAGFBAAQADCgAYUEABAAP6eNH/D2sRb903BWs8AAAAAElFTkSuQmCC";
-function logoNode(big = false) {
-  const wrap = el("div", { class: "logo" + (big ? " big" : "") });
-  wrap.append(el("img", { class: "logo-icon", src: APP_ICON, alt: "", "aria-hidden": "true" }));
-  wrap.append(el("div", { class: "wordmark" },
-    el("span", {}, "Cards"),
-    el("span", { class: "acc" }, "Against"),
-    el("span", {}, "Humanity"),
-    el("i", {}, "EDIZIONE ITALIANA")));
-  return wrap;
-}
-
 // ------------------------------------------------------------------ setup
 
 // Le schermate che si ridisegnano da sole (aggiungi persona, cambio categoria) non rifanno le animazioni.
@@ -294,40 +283,29 @@ function whenAudible(fn) {
   };
   ["pointerdown", "keydown", "touchend"].forEach((ev) => document.addEventListener(ev, flush, true));
 }
-// Apertura: fondo nero, "Cards" e "Humanity" con lo spazio vuoto in mezzo; poi "Against" in arancio,
-// pronunciato mentre compare. Infine il titolo scende in alto a sinistra.
+// Apertura: il marchio entra da solo, riga per riga (dai lati, una dopo l'altra), poi sale al suo posto in alto e le carte si distribuiscono.
+// Non c'è nessun fondo che cambia (né nero né tenda): tutto sta sullo sfondo della pagina, chiaro o scuro, con gli stessi colori del marchio in alto.
+// Così in entrambi i temi non ci sono contrasti e il cambio con il marchio vero, alla fine, non si vede.
 function playIntro(target) {
   introDone = true;
-  // Due copie del marchio: una bianca sul nero, una nei colori della pagina (quelli del marchio in alto). Il nero si ritira verso l'alto,
-  // come una tenda che si alza, e la copia nei colori della pagina compare esattamente dove il nero non c'è più. Il marchio non cambia mai
-  // di trasparenza: prima, sfumando insieme al nero, il bianco si perdeva sul fondo chiaro e poi il marchio vero ricompariva di colpo.
-  const mark = () => el("div", { class: "iw" }, el("span", {}, "Cards"), el("span", { class: "gap" }), el("span", {}, "Humanity"));
-  const black = el("div", { class: "intro-black" }, mark());
-  const ink = el("div", { class: "intro-ink" }, mark());
-  const ov = el("div", { class: "intro", "aria-hidden": "true" }, black, ink);
+  if (!motionOn()) return;
+  const mark = el("div", { class: "iw" }, el("span", {}, "Cards"), el("span", { class: "acc" }, "Against"), el("span", {}, "Humanity"));
+  const ov = el("div", { class: "intro", "aria-hidden": "true" }, mark);
   document.body.append(ov);
-  const marks = /** @type {HTMLElement[]} */ ([...ov.querySelectorAll(".iw")]);
+  target.style.visibility = "hidden";
+  // Le righe arrivano alternate: Cards da sinistra, Against da destra, Humanity da sinistra.
+  [...mark.children].forEach((line, i) => line.animate(
+    [{ opacity: 0, transform: `translateX(${i === 1 ? 64 : -64}px)` }, { opacity: 1, transform: "none" }],
+    { duration: 600, delay: 150 + i * 200, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
   setTimeout(() => {
-    for (const gap of ov.querySelectorAll(".gap")) {
-      const acc = el("span", { class: "acc" }, "Against");
-      gap.replaceWith(acc);
-      acc.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "ease-out" });
-    }
-  }, 900);
-  setTimeout(() => {
-    target.style.visibility = "hidden";
-    const from = marks[0].getBoundingClientRect();
+    const from = mark.getBoundingClientRect();
     const to = target.getBoundingClientRect();
     const k = to.width / from.width;
-    const dx = to.left - from.left, dy = to.top - from.top;
-    // Il volo: le due copie fanno lo stesso identico movimento.
-    for (const m of marks) m.animate([{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-    // La tenda: i due bordi usano la stessa curva, quindi si incontrano sempre alla stessa altezza (nessun vuoto, nessuna sovrapposizione).
-    const wipe = { duration: 700, delay: 150, easing: "cubic-bezier(.4,0,.2,1)", fill: /** @type {FillMode} */ ("forwards") };
-    black.animate([{ clipPath: "inset(0 0 0% 0)" }, { clipPath: "inset(0 0 100% 0)" }], wipe);
-    const reveal = ink.animate([{ clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)" }], wipe);
-    reveal.onfinish = () => { ov.remove(); target.style.visibility = ""; };
-  }, 2000);
+    const fly = mark.animate([{ transform: "none" }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${k})` }],
+      { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    // All'arrivo il marchio vero prende il posto di quello in volo: stessa misura, stessi colori.
+    fly.onfinish = () => { target.style.visibility = ""; ov.remove(); };
+  }, 1850);
 }
 
 // Movimento delle carte della home. Stesso gesto per entrare e uscire: le carte "si distribuiscono" dal basso.
@@ -542,15 +520,18 @@ function showHome() {
     el("span", { class: "hc-sub" }, sub),
     el("span", { class: "hc-arr", "aria-hidden": "true" }, "→"));
   const top = wordmarkNode("hdr-logo");
+  // La prima volta il marchio in alto arriva volando dall'apertura: finché non arriva resta nascosto (niente doppio marchio).
+  if (first && motionOn()) top.style.visibility = "hidden";
   app.replaceChildren(el("section", { class: "home" },
     el("div", { class: "home-top" }, top,
       el("button", { type: "button", class: "home-settings", "aria-label": "Impostazioni", title: "Impostazioni", onclick: openSettings }, settingsIcon())),
     el("nav", { class: "hand", "aria-label": "Menu" },
       card("hc-black", "Locale", el("span", {}, "Con amici e bot, ", el("span", { class: "blank" }), " un telefono solo."), () => { homeTab = "local"; setup(); }),
       statCard(loadProfile()),
-      card("hc-white", "Online", "Stanza con codice, fino a 10.", () => { homeTab = "online"; setup(); }),
+      card("hc-white", "Online", pendingRejoin() ? "Hai una partita in corso: rientra." : "Stanza con codice, fino a 10.", () => { homeTab = "online"; setup(); }),
       card("hc-accent", "Le carte", "Carte, categorie e pacchetti.", () => cardsScreen()))));
-  dealHome([...app.querySelectorAll(".hcard")], first ? 1950 : 0);
+  dealHome([...app.querySelectorAll(".hcard")], first ? 2000 : 0);
+  if (first && motionOn()) app.querySelector(".home-settings")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 2000, easing: "ease-out", fill: "backwards" });
   if (first) {
     requestAnimationFrame(() => playIntro(top));
     setTimeout(maybeAutoTutorial, 3400);   // la prima volta il tutorial parte da solo, a logo finito
@@ -583,7 +564,7 @@ const twistList = (kinds) => {
   return n.length > 1 ? `${n.slice(0, -1).join(", ")} o ${n[n.length - 1]}` : (n[0] ?? "");
 };
 const twistHint = (v, kinds) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
-  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: ${twistList(kinds)}. Un banner lo dice a tutti.`);
+  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: ${twistList(kinds)}. Un'icona sulla carta nera lo dice a tutti: toccandola si legge la regola.`);
 const twistSeg = (current, set) => el("div", { class: "seg" }, TWIST_CHOICES.map(([label, v]) => el("button", {
   type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
 /** Le varianti si accendono e spengono una per una; ne resta sempre almeno una (per non averne c'è "Mai").
@@ -614,7 +595,14 @@ function showLocal() {
 }
 
 function showOnline() {
-  app.replaceChildren(el("section", { class: "subscreen" }, subHead("Online"), onlinePanel()));
+  const rj = pendingRejoin();
+  app.replaceChildren(el("section", { class: "subscreen" }, subHead("Online"),
+    rj ? el("div", { class: "panel rejoin" },
+      el("span", { class: "label" }, "Partita in corso"),
+      el("p", { class: "hidden-msg" }, `Sei uscito dalla stanza ${rj.code}: il tuo posto è ancora lì.`),
+      el("button", { type: "button", class: "primary", onclick: rejoinRoom }, "Rientra nella partita"),
+      el("button", { type: "button", class: "ghost", onclick: () => { saveSession(null); setup(); } }, "Lascia la stanza")) : null,
+    onlinePanel()));
 }
 
 function localPanel() {
@@ -2264,7 +2252,7 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
         el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")),
         turn ? turnTag(s, "turn-no") : null)));
 }
-// Round speciali: il banner sopra la carta nera dice a tutti quale regola vale in questo turno; a turno concluso racconta com'è andata.
+// Round speciali: l'icona nell'angolo della carta nera (si apre toccandola) dice a tutti quale regola vale in questo turno; a turno concluso racconta com'è andata.
 const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
 const DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>';
 /** @type {Record<string, {name: string, phrase: string, short: string, rule: string, glyph?: string, svg?: string}>} */
@@ -2274,10 +2262,31 @@ const TWIST_INFO = {
   steal: { name: "Ruba punto", phrase: "ruba punto", short: "Rubi un punto a chi è avanti", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
   blind: { name: "Al buio", phrase: "carta al buio", short: "Carta nera coperta", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
 };
+// Round speciale: un'icona piccola sopra la scena (non sposta nulla). Il fumetto con la regola si apre solo toccando l'icona
+// e si richiude da solo dopo qualche secondo, toccando fuori o cambiando turno.
+let twistOpen = false;
+/** @type {ReturnType<typeof setTimeout>|null} */
+let twistTimer = null;
+let twistPulseRound = -1;            // l'icona lampeggia una sola volta per turno, per farsi notare senza aprire nulla
+const TWIST_AUTO_CLOSE_MS = 4500;
+function closeTwist() {
+  twistOpen = false;
+  if (twistTimer) { clearTimeout(twistTimer); twistTimer = null; }
+  const box = app.querySelector(".twist");
+  if (box) { box.classList.remove("open"); box.querySelector(".tw-btn")?.setAttribute("aria-expanded", "false"); }
+}
+function toggleTwist() {
+  if (twistOpen) { closeTwist(); return; }
+  twistOpen = true;
+  const box = app.querySelector(".twist");
+  if (box) { box.classList.add("open"); box.querySelector(".tw-btn")?.setAttribute("aria-expanded", "true"); }
+  if (twistTimer) clearTimeout(twistTimer);
+  twistTimer = setTimeout(closeTwist, TWIST_AUTO_CLOSE_MS);
+}
 /** @param {any} s stato pubblico della partita */
 function twistBanner(s) {
   const t = s.twist ? TWIST_INFO[s.twist] : null;
-  if (!t) return null;
+  if (!t) { twistOpen = false; return null; }
   let rule = t.rule;
   if (s.phase === "roundEnd" || s.phase === "over") {
     const nameOf = (/** @type {string|null|undefined} */ id) => s.players.find((/** @type {any} */ p) => p.id === id)?.name ?? "";
@@ -2286,9 +2295,14 @@ function twistBanner(s) {
     else if (s.twist === "worst") rule = "Ha vinto la peggiore.";
     else if (s.twist === "steal") rule = s.steal ? `${nameOf(s.steal.toId)} prende un punto a ${nameOf(s.steal.fromId)}.` : "Nessuno aveva punti da prendere.";
   }
-  return el("div", { class: "twist", role: "status", "aria-label": `Round speciale: ${t.name}. ${rule}` },
-    el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph),
-    el("span", { class: "tw-t" }, el("span", { class: "tw-k" }, "Round speciale"), el("b", {}, t.name), el("small", {}, rule)));
+  const pulse = twistPulseRound !== s.round;
+  if (pulse) { twistOpen = false; if (twistTimer) { clearTimeout(twistTimer); twistTimer = null; } }   // nuovo turno: il fumetto riparte chiuso
+  twistPulseRound = s.round;
+  return el("div", { class: "twist" + (twistOpen ? " open" : "") + (pulse ? " pulse" : ""), onclick: (/** @type {Event} */ e) => e.stopPropagation() },
+    el("button", { type: "button", class: "tw-btn", "aria-expanded": twistOpen ? "true" : "false", "aria-label": `Round speciale: ${t.name}. ${rule}`, title: t.name, onclick: toggleTwist },
+      el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph)),
+    el("div", { class: "tw-pop", role: "status", onclick: closeTwist },
+      el("span", { class: "tw-k" }, "Round speciale"), el("b", {}, t.name), el("small", {}, rule)));
 }
 // "Turno 7": solo la scritta, discreta. Le partite finiscono quando qualcuno arriva al punteggio, quindi il totale dei turni non si conosce.
 function turnTag(s, cls) {
@@ -2507,11 +2521,11 @@ function render() {
       const open = tappable ? () => { Sound.play("tap"); openPlayerCard(p, s); } : null;
       return el("div", {
         class: ["seat", isRe ? "re" : "", online && isRe ? "judge" : "", isNow ? "now" : "", s.phase === "playing" && p.hasPlayed ? "played" : "", won ? "won" : "",
-          online && p.id === viewer && !isRe ? "turn" : "", tappable ? "tappable" : ""].join(" "),
+          online && p.id === viewer && !isRe ? "turn" : "", tappable ? "tappable" : "", online && p.connected === false ? "off" : ""].join(" "),
         role: tappable ? "button" : "group",
         ...(tappable ? { tabindex: "0", "aria-haspopup": "dialog", onclick: open,
           onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } } : {}),
-        "aria-label": `${p.name}${isRe ? ", Re" : ""}${s.phase === "playing" && p.hasPlayed ? ", ha risposto" : ""}, ${p.score} ${p.score === 1 ? "punto" : "punti"}`,
+        "aria-label": `${p.name}${isRe ? ", Re" : ""}${online && p.connected === false ? ", non collegato" : ""}${s.phase === "playing" && p.hasPlayed ? ", ha risposto" : ""}, ${p.score} ${p.score === 1 ? "punto" : "punti"}`,
       },
         faceNode(playerAvatar(p), "av"),
         el("div", { class: "who" },
@@ -2693,10 +2707,14 @@ function render() {
   const oldRow = app.querySelector(".combo-row");
   comboScroll = oldRow ? oldRow.scrollLeft : null;
   const oldLeft = app.querySelector(".reshuffle .rs-badge")?.textContent;
+  // L'icona del round speciale sta nell'angolo della carta nera; dove non c'è (carte affiancate) sta nell'angolo della scena.
+  const twistNode = twistBanner(s);
+  const twistCard = twistNode && mainCard && mainCard.classList.contains("black-wrap") ? mainCard.querySelector(".black") : null;
+  if (twistNode && twistCard) twistCard.append(twistNode);
   app.replaceChildren(
     el("div", { class: "game" },
       el("header", { class: "hud" }, boardWrap(board)),
-      el("main", { class: "stage" }, twistBanner(s), mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
+      el("main", { class: "stage", onclick: () => { if (twistOpen) closeTwist(); } }, twistCard ? null : twistNode, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
       el("footer", { class: "dock" }, actions, railBlock),
       who));
   // Il numerino dei cambi che scende fa un piccolo balzo.
@@ -2738,6 +2756,7 @@ function shrinkWinner(total, from = null) {
   const dx = t.left + t.width / 2 - (a.left + a.width / 2);
   const dy = t.top + t.height / 2 - (a.top + a.height / 2);
   const ghost = src.cloneNode(true);
+  /** @type {HTMLElement} */ (ghost).querySelector(".twist")?.remove();   // l'icona del round speciale non vola con la carta
   ghost.classList.add("shrink-ghost");
   ghost.removeAttribute("style");
   Object.assign(ghost.style, {
@@ -2796,6 +2815,9 @@ const FIREBASE_CONFIG = {
 const NET_TIMEOUT_MS = 15000;
 // Se l'ospite cade (rete, schermo spento) la stanza resta: i giocatori aspettano il suo ritorno per questo tempo.
 const HOST_GRACE_MS = 10 * 60 * 1000;
+// L'ora in cui l'ospite è caduto la mette il server nel momento della caduta (non quella di quando si è registrato l'avviso: se la stanza è
+// aperta da più di 10 minuti, un'ora vecchia farebbe sembrare l'ospite "non tornato" fin dal primo istante).
+const awayStamp = () => (window.firebase?.database?.ServerValue?.TIMESTAMP ?? Date.now());
 // Stato dell'ospite dalla stanza: "here" se collegato, "away" se assente da poco, "gone" se oltre il tempo.
 function hostState(v) {
   if (!v) return "here";
@@ -2822,15 +2844,46 @@ let onlineName = "";
 let onlineNameFor = "";   // il nome del profilo nel momento in cui si è scritto quello della stanza: se poi il profilo cambia, vale il profilo
 let onlineError = "";
 
+// La sessione (stanza + token) sta nella memoria del telefono, non solo della scheda: se l'app viene chiusa per sbaglio, riaprendola
+// si rientra in stanza da soli. { code, token, host: la stanza è ospitata da questo telefono, left: sono uscito io (si rientra dalla Home), t: ultimo uso }.
+const SESSION_TTL_MS = 3 * 60 * 60 * 1000;
+const HOST_SNAP_KEY = "cah-host-room";
 const loadSession = () => {
-  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
+  try {
+    const v = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (v && v.code && v.token && Date.now() - (v.t || 0) < SESSION_TTL_MS) return v;
+  } catch { /* sessione illeggibile: come se non ci fosse */ }
+  return null;
 };
 const saveSession = (v) => {
   try {
-    if (v) sessionStorage.setItem(SESSION_KEY, JSON.stringify(v));
-    else sessionStorage.removeItem(SESSION_KEY);
+    if (v) localStorage.setItem(SESSION_KEY, JSON.stringify({ ...v, t: Date.now() }));
+    else localStorage.removeItem(SESSION_KEY);
   } catch { /* nessuno storage: si perde solo la riconnessione */ }
 };
+// La stanza ospitata da questo telefono: se l'app si chiude, riaprendola la stanza riparte da qui (partita compresa).
+let hostSaveTimer = 0;
+const flushHostSnap = () => {
+  clearTimeout(hostSaveTimer);
+  hostSaveTimer = 0;
+  if (!hostRoom || !hostCode) return;
+  try {
+    const snap = hostRoom.snapshot(hostCode);
+    if (snap) localStorage.setItem(HOST_SNAP_KEY, JSON.stringify({ t: Date.now(), net: netId(), snap }));
+  } catch { /* memoria piena: la stanza non sarà riprendibile, il gioco continua */ }
+};
+const saveHostSoon = () => { if (!hostSaveTimer) hostSaveTimer = window.setTimeout(flushHostSnap, 400); };
+const loadHostSnap = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(HOST_SNAP_KEY) || "null");
+    if (v && v.snap && v.net === netId() && Date.now() - (v.t || 0) < HOST_GRACE_MS) return v.snap;
+  } catch { /* illeggibile */ }
+  return null;
+};
+const clearHostSnap = () => { clearTimeout(hostSaveTimer); hostSaveTimer = 0; try { localStorage.removeItem(HOST_SNAP_KEY); } catch { /* niente */ } };
+// L'app va in secondo piano (o viene chiusa): la stanza si salva subito, senza aspettare.
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushHostSnap(); });
+window.addEventListener("pagehide", flushHostSnap);
 
 // Il telefono avvisa così di un problema nativo (per esempio nell'aggiornamento), senza chiudere l'app.
 window.onNativeError = (msg) => toast(msg);
@@ -2872,13 +2925,12 @@ function nudge(btn, text) {
   nudgeTimers.set(btn, setTimeout(() => { btn.textContent = btn.dataset.label ?? ""; btn.classList.remove("shake"); }, 2600));
 }
 
+// L'identità di questo telefono nella rete resta la stessa anche dopo aver chiuso l'app: serve a rientrare nella stanza di prima.
 function netId() {
   if (myNetId) return myNetId;
-  try { myNetId = sessionStorage.getItem("cah-net-id"); } catch { /* nessuno storage */ }
-  if (!myNetId) {
-    myNetId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    try { sessionStorage.setItem("cah-net-id", myNetId); } catch { /* nessuno storage */ }
-  }
+  try { myNetId = localStorage.getItem("cah-net-id") || sessionStorage.getItem("cah-net-id"); } catch { /* nessuno storage */ }
+  if (!myNetId) myNetId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  try { localStorage.setItem("cah-net-id", myNetId); } catch { /* nessuno storage */ }
   return myNetId;
 }
 
@@ -2905,11 +2957,19 @@ function hostConn(id) {
   return c;
 }
 
-function startHosting(code) {
+// snap: la stanza salvata, se l'app è stata chiusa e riaperta (vedi resumeSaved).
+async function startHosting(code, snap = null) {
   hostCode = code;
-  hostRoom = createRoomHost({ cards: withOverrides(CARDS), turnSeconds: 60, onRoomGone: () => {} });
+  hostRoom = createRoomHost({ cards: withOverrides(CARDS), turnSeconds: 60, onRoomGone: () => {}, onChange: saveHostSoon });
   hostSelf = hostRoom.connection(netId(), (raw) => { try { onMessage(JSON.parse(raw)); } catch { /* ignorato */ } });
   const base = fbDb.ref(`rooms/${code}`);
+  if (snap) {
+    // Chi è ancora collegato (presenza) viene riagganciato subito; gli altri si riagganciano da soli con il loro token.
+    const here = (await base.child("presence").once("value")).val() || {};
+    hostRoom.restore(snap, (/** @type {string} */ net) => (net === netId() ? hostSelf : here[net] ? hostConn(net) : null));
+  }
+  // Un "ospite assente" che compare mentre sono qui è il resto della vecchia connessione: lo tolgo, così nessuno aspetta invano.
+  base.child("hostAway").on("value", (a) => { if (a.val() && hostRoom && netConnected) a.ref.remove(); });
   base.child("inbox").on("child_added", (snap) => {
     const d = snap.val();
     snap.ref.remove();
@@ -2932,9 +2992,9 @@ async function createRoom(name) {
     if (!snap.exists()) break;
   }
   const ref = fbDb.ref(`rooms/${code}`);
-  ref.onDisconnect().update({ hostAway: Date.now() }); // se l'ospite cade, la stanza resta e i giocatori aspettano
+  ref.onDisconnect().update({ hostAway: awayStamp() }); // se l'ospite cade, la stanza resta e i giocatori aspettano
   await ref.set({ host: netId(), created: Date.now() });
-  startHosting(code);
+  await startHosting(code);
   hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar, stats: profileStats() });
   joinedCode = null;
   if (online) online.code = code;
@@ -2954,13 +3014,31 @@ function connectTo(code) {
     snap.ref.remove();
     try { onMessage(JSON.parse(raw)); } catch { /* messaggio non valido: ignorato */ }
   });
+  lastHostState = "here";
+  // L'ospite chiude la stanza (Esci / Chiudi la stanza): la chiave "host" sparisce, e chi era dentro lo sa invece di restare ad aspettare.
+  base.child("host").on("value", (snap) => {
+    if (snap.exists() || !online || online.code !== code || !online.you || hostRoom) return;
+    saveSession(null);
+    leaveNet();
+    online = null; game = null;
+    homeTab = "home";
+    setup();
+    toast("L'ospite ha chiuso la stanza.");
+  });
   base.child("hostAway").on("value", (snap) => {
     if (!online || online.code !== code) return;
     const st = hostState(snap.val());
     netBanner(st === "away" ? "L'ospite si è disconnesso. La partita riprende quando torna."
       : st === "gone" ? "L'ospite non è tornato: la stanza non è più attiva." : "");
+    // L'ospite è tornato (magari dopo aver chiuso e riaperto l'app): mi riaggancio con il mio token, senza aspettare.
+    if (st === "here" && lastHostState !== "here" && online.you) {
+      const sess = loadSession();
+      if (sess && sess.code === code) netSend({ type: "resume", code, token: sess.token });
+    }
+    lastHostState = st;
   });
 }
+let lastHostState = "here";
 
 async function joinRoom(code, name) {
   initNet();
@@ -2999,10 +3077,15 @@ function leaveNet() {
     base.child(`out/${netId()}`).off();
     base.child(`presence/${netId()}`).remove();
     base.child("hostAway").off();
+    base.child("host").off();
   }
   netBanner("");
+  document.getElementById("notices")?.remove();   // gli avvisi della stanza non restano a schermo dopo l'uscita
+  if (hostRoom) clearHostSnap();
+  clearTimeout(resumeTimer); resumeTimer = 0; resumeTries = 0;
   hostRoom = null; hostSelf = null; hostCode = null; hostConns.clear();
   joinedCode = null;
+  noticeSeen = -1;
 }
 
 // Quando la rete torna, Firebase ha già tolto i "onDisconnect": va ripristinato tutto ciò che era legato alla connessione.
@@ -3013,7 +3096,7 @@ function restoreNet() {
     if (hostRoom && hostCode) {
       const ref = fbDb.ref(`rooms/${hostCode}`);
       ref.update({ host: netId(), hostAway: null });
-      ref.onDisconnect().update({ hostAway: Date.now() });
+      ref.onDisconnect().update({ hostAway: awayStamp() });
       hostRoom.refresh();
     }
     if (joinedCode && !hostRoom) {
@@ -3023,25 +3106,97 @@ function restoreNet() {
       const s = loadSession();
       if (online?.you && s && s.code === joinedCode) netSend({ type: "resume", code: s.code, token: s.token });
     }
+    // App riaperta senza rete: appena la rete torna si rientra in stanza.
+    if (!hostRoom && !joinedCode && online && !online.you) resumeSaved();
   } catch { /* la prossima connessione riprova */ }
 }
 
-function resumeSaved() {
+// Rientra nella stanza salvata: da guest ci si riaggancia con il token; da ospite la stanza riparte dalla fotografia salvata.
+// Se la stanza non c'è più (o l'ospite non risponde) si torna alla home e si dice perché.
+let resumeTimer = 0;
+let resumeTries = 0;
+let resuming = false;
+async function resumeSaved() {
   const s = loadSession();
-  if (!s) return;
-  connectTo(s.code);
-  netSend({ type: "resume", code: s.code, token: s.token });
+  if (!s || !fbDb || resuming || hostRoom || (joinedCode && online?.you)) return;
+  resuming = true;
+  const giveUp = (/** @type {string} */ msg, keep = false) => {
+    if (keep) saveSession({ code: s.code, token: s.token, host: false, left: true }); else saveSession(null);
+    clearHostSnap();
+    leaveNet();
+    online = null; game = null;
+    onlineError = "";
+    setup();
+    if (msg) toast(msg);
+  };
+  try {
+    const snap = await Promise.race([
+      fbDb.ref(`rooms/${s.code}`).once("value"),
+      new Promise((_, no) => setTimeout(() => no(new Error("timeout")), NET_TIMEOUT_MS)),
+    ]);
+    if (!snap.exists()) return giveUp("La stanza non esiste più.");
+    if (hostState(snap.val().hostAway) === "gone") return giveUp("La stanza non è più attiva.");
+    if (s.host) {
+      const saved = loadHostSnap();
+      if (!saved) return giveUp("La stanza non si può riprendere.");
+      try { await startHosting(s.code, saved); } catch (err) { console.warn("[stanza] ripresa non riuscita:", err); return giveUp("La stanza non si può riprendere."); }
+      restoreNet();
+      return;
+    }
+    if (!joinedCode) connectTo(s.code);
+    netSend({ type: "resume", code: s.code, token: s.token });
+    // Nessuna risposta: l'ospite potrebbe essere ancora in riavvio. Si riprova per un po', poi si rinuncia senza perdere il posto.
+    clearTimeout(resumeTimer);
+    resumeTimer = window.setTimeout(function again() {
+      if (!online || online.you || joinedCode !== s.code) return;
+      if (++resumeTries > 9) { giveUp("La stanza non risponde. Puoi riprovare dalla Home.", true); return; }
+      netSend({ type: "resume", code: s.code, token: s.token });
+      resumeTimer = window.setTimeout(again, 8000);
+    }, 8000);
+  } catch { /* nessuna rete: online resta "Riconnessione in corso…" e riprova quando la rete torna (restoreNet) */ } finally { resuming = false; }
 }
 
+// Avvisi della stanza: chi entra, esce, perde la connessione, rientra, o l'ospite che interrompe la partita.
+let noticeSeen = -1;
+const NOTICE_TEXT = {
+  joined: (/** @type {string} */ n) => `${n} è entrato nella stanza`,
+  left: (n) => `${n} ha lasciato la stanza`,
+  away: (n) => `${n} ha lasciato la stanza · può rientrare`,
+  back: (n) => `${n} è rientrato`,
+  stopped: (n) => `${n} ha interrotto la partita`,
+};
+function showNotices(/** @type {any} */ m, first) {
+  const list = Array.isArray(m.notices) ? m.notices : [];
+  if (first || noticeSeen < 0) { noticeSeen = list.reduce((x, n) => Math.max(x, n.id), 0); return; }
+  for (const n of list) {
+    if (n.id <= noticeSeen) continue;
+    noticeSeen = n.id;
+    const text = NOTICE_TEXT[n.kind]?.(n.name);
+    if (text && n.pid !== m.you) pushNotice(text);
+  }
+}
+function pushNotice(/** @type {string} */ text) {
+  let box = document.getElementById("notices");
+  if (!box) { box = el("div", { id: "notices", class: "notices", "aria-live": "polite" }); document.body.append(box); }
+  const n = el("div", { class: "notice", role: "status" }, text);
+  box.append(n);
+  while (box.children.length > 3) box.firstElementChild?.remove();
+  setTimeout(() => { n.classList.add("out"); setTimeout(() => n.remove(), 300); }, 4200);
+  Sound.play("tap");
+}
+
+let sessionTouched = 0;
 function onMessage(m) {
   if (m.type === "error") {
     Sound.play("error");
     if (m.message === "Sessione non valida") {
       saveSession(null);
+      leaveNet();
       online = null;
       game = null;
       onlineError = "";
       setup();
+      toast("Non sei più in quella stanza.");
       return;
     }
     if (online) toast(m.message);
@@ -3050,13 +3205,17 @@ function onMessage(m) {
   }
   if (m.type === "joined") {
     online = { ...(online || {}), code: m.code, you: m.playerId, state: online?.state ?? null, offline: false, winScore: onlineWin };
-    saveSession({ code: m.code, token: m.token });
+    saveSession({ code: m.code, token: m.token, host: !!hostRoom, left: false });
+    clearTimeout(resumeTimer); resumeTimer = 0; resumeTries = 0;
     onlineError = "";
     return;
   }
   if (m.type === "state") {
     const prev = online?.state?.game ?? null;
+    const firstState = !online?.state;
     online = { ...(online || {}), code: m.code, you: m.you, state: m, offline: false, winScore: onlineWin };
+    showNotices(m, firstState);
+    if (Date.now() - sessionTouched > 60000) { sessionTouched = Date.now(); const sess = loadSession(); if (sess) saveSession(sess); }
     if (m.game) {
       if (!prev || prev.round !== m.game.round) {
         dealPending = true;
@@ -3133,7 +3292,8 @@ function openGameMenu() {
     body: [actionList([
       wins.length ? { label: "Combinazioni vincenti", run: openWinners } : null,
       { label: "Impostazioni", run: openSettings },
-      { label: "Esci dalla partita", danger: true, run: () => { homeTab = "home"; exitGame(); } },
+      online && hostRoom && game && game.phase !== "over" ? { label: "Interrompi la partita", run: askStopGame } : null,
+      { label: online && hostRoom ? "Chiudi la stanza" : "Esci dalla partita", danger: true, run: () => { homeTab = "home"; leaveOnline(); } },
     ], close)],
     actions: [primaryBtn("Continua a giocare", close)] });
 }
@@ -3143,6 +3303,7 @@ window.onNativeBack = () => {
   if (open) { closeSheet(open); return true; }
   if (tut) { tutorialEnd("skipped"); return true; }   // il tutorial si salta anche con Indietro
   if (inGame()) { openGameMenu(); return true; }
+  if (online) { homeTab = "home"; leaveOnline(); return true; }   // in sala d'attesa Indietro porta fuori dalla stanza (con conferma se serve)
   return false;
 };
 document.addEventListener("keydown", (e) => {
@@ -3169,14 +3330,52 @@ document.addEventListener("keydown", (e) => {
 
 function exitGame() {
   if (online) {
+    // Chi non ospita e lascia una partita in corso conserva il posto (la stanza lo tiene): dalla Home si può rientrare.
+    const sess = loadSession();
+    const keep = !hostRoom && !!online.you && !!online.state?.game && online.state.game.phase !== "over" && !!sess;
     netSend({ type: "leave" });
     leaveNet();
-    saveSession(null);
+    if (keep && sess) saveSession({ code: sess.code, token: sess.token, host: false, left: true }); else saveSession(null);
     online = null;
   }
   clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null;
   game = null;
   setup();
+}
+
+// Uscire da una stanza online. Chi ospita la chiude per tutti; chi esce da una partita in corso conserva il posto e può rientrare.
+// Per questo si chiede conferma (un tocco di troppo non deve costare la partita agli altri); da guest in sala d'attesa si esce subito.
+function leaveOnline(go = () => exitGame()) {
+  if (!online) { go(); return; }
+  const isHost = !!hostRoom;
+  const playing = !!online.state?.game && online.state.game.phase !== "over";
+  if (!isHost && !playing) { go(); return; }
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: isHost ? "Chiudere la stanza?" : "Uscire dalla partita?",
+    body: [el("p", { class: "hidden-msg" }, isHost
+      ? `La stanza si chiude per tutti.${playing ? " Per fermare solo la partita e tornare alla stanza scegli «Interrompi la partita»." : ""}`
+      : "Gli altri continuano a giocare. Puoi rientrare dalla Home finché la partita è in corso.")],
+    actions: [el("button", { type: "button", class: "ghost", onclick: close }, "Resta"), primaryBtn(isHost ? "Chiudi la stanza" : "Esci", () => { close(); go(); })] });
+}
+// L'ospite interrompe la partita: tutti tornano alla stanza (stesse persone e bot), dove si cambiano le regole e si ricomincia.
+function askStopGame() {
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: "Interrompere la partita?",
+    body: [el("p", { class: "hidden-msg" }, "Tutti tornano alla stanza con gli stessi giocatori e bot. Lì puoi cambiare le regole, aggiungere bot e ricominciare. Il punteggio si azzera.")],
+    actions: [el("button", { type: "button", class: "ghost", onclick: close }, "Continua a giocare"), primaryBtn("Interrompi", () => { close(); netSend({ type: "stop" }); })] });
+}
+// Sono uscito da una partita in corso e il mio posto c'è ancora: dalla Home si rientra.
+const pendingRejoin = () => { const s = loadSession(); return s && s.left && !s.host ? s : null; };
+function rejoinRoom() {
+  const s = pendingRejoin();
+  if (!s) return;
+  saveSession({ code: s.code, token: s.token, host: false, left: false });
+  online = { code: s.code, you: null, state: null, offline: true, winScore: onlineWin };
+  resumeTries = 0;
+  render();
+  resumeSaved();
 }
 
 // Il nome da usare in stanza: quello scritto qui l'ultima volta, altrimenti quello del profilo (già inserito, modificabile).
@@ -3310,12 +3509,13 @@ document.addEventListener("scroll", (e) => {
 // Intestazione della stanza: "← Home" come nelle altre schermate (esce dalla stanza).
 function lobbyHead() {
   return el("div", { class: "subhead" },
-    el("button", { type: "button", class: "ghost back", onclick: () => { homeTab = "home"; exitGame(); } }, "← Home"),
+    el("button", { type: "button", class: "ghost back", onclick: () => { homeTab = "home"; leaveOnline(); } }, "← Home"),
     el("h2", { class: "display" }, "Stanza"));
 }
 
 function renderLobby() {
   dropStrayFocus();
+  document.body.classList.remove("in-game");   // dopo una partita interrotta o finita si è in sala d'attesa: niente finestra "Partita in corso"
   still("lobby");
   const st = online.state;
   if (!st) {
@@ -3381,23 +3581,14 @@ function renderLobby() {
         isHost ? el("div", { class: "pack-row" },
           el("button", { type: "button", disabled: total >= 10, onclick: () => askBotName(personaFor(nextRoomAvatar(st.players)).breve, (name) => netSend({ type: "addBot", name })) }, "Aggiungi bot"),
           el("button", { type: "button", disabled: !st.players.some((p) => p.isBot), onclick: () => netSend({ type: "removeBot" }) }, "Togli bot")) : null,
-        el("button", { type: "button", class: "ghost", onclick: exitGame }, "Esci dalla stanza"))));
-}
-
-// Apertura: il logo entra e lascia spazio alla home.
-function splash() {
-  if (!settings.motion) return;
-  const s = el("div", { class: "splash", "aria-hidden": "true" }, logoNode(true));
-  document.body.append(s);
-  setTimeout(() => s.classList.add("out"), 1250);
-  setTimeout(() => s.remove(), 1800);
+        el("button", { type: "button", class: "ghost", onclick: () => { homeTab = "home"; leaveOnline(); } }, isHost ? "Chiudi la stanza" : "Esci dalla stanza"))));
 }
 
 function boot() {
-  splash();
   const s = loadSession();
   initNet();
-  if (s && fbDb) {
+  // Se l'app era stata chiusa dentro una stanza si rientra da soli (a meno che non fossi uscito io: allora dalla Home).
+  if (s && !s.left && fbDb) {
     online = { code: s.code, you: null, state: null, offline: true, winScore: onlineWin };
     render();
     resumeSaved();
@@ -3566,13 +3757,9 @@ document.head.append(el("style", {}, `
    "fisso" (il pulsante + e il cursore di scorrimento) relativo alla pagina intera invece che allo schermo. */
 .enter { animation: screenIn var(--t-slow) var(--ease-out) backwards; }
 @keyframes screenIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-.no-motion .enter, .no-motion .splash .logo { animation: none; }
+.no-motion .enter { animation: none; }
 button { transition: transform var(--t-fast) ease, background-color var(--t-base) ease, opacity var(--t-base) ease, color var(--t-base) ease; }
 button:active:not(:disabled) { transform: scale(.96); }
-.splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; transition: opacity .55s ease, visibility .55s; }
-.splash.out { opacity: 0; visibility: hidden; }
-.splash .logo { animation: logoIn 1.05s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes logoIn { from { opacity: 0; transform: scale(.6) translateY(18px); } to { opacity: 1; transform: none; } }
 /* Mano: fila scorrevole di carte piccole, con spazio sopra (numero di scelta) e sotto. */
 @media (orientation: portrait) {
   .dock .rail { padding: 22px 6px 30px; align-items: flex-end; }

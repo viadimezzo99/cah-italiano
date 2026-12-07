@@ -107,9 +107,13 @@ supera -0,6 dBFS. `node tools/music/measure_sfx.cjs` li renderizza offline, li m
 
 ## Apertura, musica all'avvio e filtro dei mazzi
 
-- **Apertura**: il marchio vola in alto senza mai cambiare trasparenza. Il nero si ritira verso l'alto come una tenda (`clip-path`) e una seconda copia
-  del marchio, nei colori della pagina, compare esattamente dove il nero non c'è più; i due bordi usano la stessa curva, quindi non si lasciano vuoti.
-  (Prima il marchio bianco sfumava insieme al nero, si perdeva sul fondo chiaro e poi ricompariva quello scuro.)
+- **Apertura**: nessun nero e nessuna tenda. Lo sfondo è subito quello della pagina (chiaro o scuro, come il telefono) e il marchio, già nei colori del
+  tema (testo del tema, "Against" arancio), entra dai lati una riga alla volta: Cards da sinistra, Against da destra, Humanity da sinistra. Poi vola
+  nell'angolo in alto (`playIntro` in `tools/app.js`: stessa misura e stessi colori del marchio vero, che prende il suo posto sul posto, senza scatti),
+  le carte della home si distribuiscono una dopo l'altra e per ultimo compare l'ingranaggio delle impostazioni. Tema chiaro e scuro seguono la stessa
+  strada, quindi non c'è più un colore che cambia a metà. Con le animazioni spente (Impostazioni) non c'è nessun overlay: tutto compare subito.
+  Prima dell'apertura della pagina conta lo sfondo nativo Android: `windowBackground` è `@color/launch_bg` (crema in `values/colors.xml`, scuro in
+  `values-night/colors.xml`), così all'avvio non c'è più il lampo nero; le barre di sistema restano nere.
 - **Musica**: parte da sola all'apertura. Nell'app Android la WebView lo permette (`setMediaPlaybackRequiresUserGesture(false)`, e `AndroidBridge`
   segna che non serve nessun tocco); nei browser si prova lo stesso e, se il browser lo vieta, il primo tocco la fa partire con il solito crescendo.
 - **Filtro dei mazzi**: il pulsante a imbuto accanto alla ricerca apre "Filtro e equilibrio": per ogni tipo di carta (Soggetti, Luoghi, Oggetti,
@@ -167,7 +171,7 @@ Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial
 
 ## Round speciali
 
-Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `src/game.js`) all'inizio del turno; l'interfaccia le mostra con un banner.
+Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `src/game.js`) all'inizio del turno; l'interfaccia le mostra con un'icona sulla carta nera che si apre al tocco.
 
 - **Le quattro varianti** (`TWISTS`): `double` **Punto doppio** (chi vince prende 2 punti); `worst` **Vince la peggiore** (il Re sceglie la risposta più brutta: i bot
   Re invertono il gusto); `steal` **Ruba punto** (chi vince prende anche 1 punto al giocatore più avanti; a pari merito a caso; se nessuno ha punti, niente da rubare);
@@ -180,10 +184,33 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Dove si sceglie**: Locale, riga "Round speciali": Mai / Ogni tanto / Spesso e, sotto, quattro tessere (`twistKindsRow`) per accendere o spegnere ogni variante
   (compaiono se non è "Mai"; ne resta sempre almeno una accesa). Online lo sceglie chi ospita, nella sala d'attesa: `setTwists` (quanto spesso) e `setTwistKinds`
   (quali), solo prima che la partita cominci; gli altri leggono il valore dal testo sotto.
-- **Cosa si vede**: `twistBanner` (in `tools/app.js`) mette sopra la carta nera "ROUND SPECIALE", il nome e la regola; a fine turno racconta com'è andata ("Tu prende un
-  punto a Spina."). `publicState` espone `twist` e, solo a fine turno, `steal` (`{fromId, toId}`). Nel round Al buio la carta coperta (`.black.covered`) esce dal controllo
+- **Cosa si vede**: `twistBanner` (in `tools/app.js`) mette un'icona nell'angolo in alto a destra della carta nera (21 px, sulla carta, non occupa spazio).
+  La finestra con nome e regola resta chiusa: si apre toccando l'icona (`.tw-pop`, a sovrapposizione, non sposta nessun altro elemento), si richiude da sola
+  dopo 4,5 secondi (`TWIST_AUTO_CLOSE_MS`), toccando di nuovo l'icona o toccando altrove. All'inizio del turno l'icona fa un breve "ping" per farsi notare
+  (spento con `body.no-motion`). A fine turno la finestra racconta com'è andata ("Tu prende un punto a Spina."). `publicState` espone `twist` e, solo a fine turno, `steal` (`{fromId, toId}`). Nel round Al buio la carta coperta (`.black.covered`) esce dal controllo
   del testo che si rimpicciolisce; quando il turno passa al giudizio si scopre con un mezzo giro (`.unveil`, spento con `body.no-motion`). La domanda resta nei dati dello
   stato (online la vede chi guarda la rete): è un gioco tra amici, la copertura è solo dell'interfaccia.
+
+## Online: rientro, avvisi e interruzione
+
+- **Rientro automatico**: chi chiude l'app (o gli viene uccisa dal telefono) per sbaglio rientra da solo. `app.js` salva `cah-session` (codice, token, se è l'host) e, all'avvio,
+  `resumeSaved` manda `resume` con il token: la stanza lo riaggancia al suo posto, con mano e punti. Se la stanza non c'è più o il posto non è più suo, il messaggio è "Non sei
+  più in quella stanza." e si torna alla home. La sessione dura 3 ore (`SESSION_TTL_MS`) e si rinnova mentre si gioca. Chi esce di proposito dal menu della partita
+  tiene comunque il posto: dalla home compare "Rientra" (`pendingRejoin`) e non c'è rientro automatico finché non lo sceglie.
+- **Posto tenuto**: in partita il posto resta sempre (`connected: false`, il giocatore compare sbiadito `.seat.off`); in sala d'attesa chi cade lo tiene per 2 minuti
+  (`lobbyGraceMs`), chi esce di proposito lo libera subito. Una partita non parte se i giocatori collegati sono meno di 3.
+- **Avvisi**: lo stato della stanza porta `notices` (`{id, kind, name, pid}`; `kind` = `joined`, `left`, `away`, `back`, `stopped`). Il client mostra solo quelli più nuovi di
+  `noticeSeen`, mai i propri e non rigioca i vecchi al primo stato: "Anna ha lasciato la stanza · può rientrare", "Anna è rientrato", "Anna ha interrotto la partita".
+  Quando chiude la stanza l'ospite che la ospita, gli altri ricevono "L'ospite ha chiuso la stanza."
+- **Se cade l'host**: l'app di chi ospita salva ogni poco (e quando va in secondo piano) un'istantanea della stanza e della partita in `cah-host-room`
+  (`Game.snapshot()`/`Game.restore()`, `room.snapshot()`/`room.restore()` in `tools/room.js`). Alla riapertura, se è passato meno di 10 minuti, l'identità di rete è la stessa
+  e la stanza è ancora su Firebase (`hostAway` non è "gone"), l'host riparte dalla stessa partita e riaggancia chi è ancora collegato. Gli ospiti, intanto, rimettono
+  `resume` da soli quando `hostAway` si cancella.
+- **Interrompere la partita**: chi ospita con **Indietro** (tasto di Android, swipe dal bordo, Esc) apre il menu della partita e, tra le voci, "Interrompi la partita"
+  (`askStopGame`): torna alla sala d'attesa con gli stessi giocatori per cambiare regole, mazzi, round speciali, aggiungere o togliere bot e ricominciare. Il messaggio
+  è `stop` (solo host, solo a partita in corso). Gli altri leggono l'avviso "<nome> ha interrotto la partita" e tornano alla sala d'attesa; i loro posti restano. Il punteggio si azzera.
+- **Prove**: `test/room_presence.test.js` (perdita e ritorno, avvisi, interruzione, istantanea che passa per JSON); la prova a più telefoni (finto Firebase condiviso) simula
+  chiusura e riapertura dell'app di ospite e host.
 
 ## Zoom
 

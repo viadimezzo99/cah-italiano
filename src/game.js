@@ -613,6 +613,62 @@ export class Game {
     return this.pick(this.activeJudge().id, this.selected);
   }
 
+  /**
+   * Fotografia della partita: solo dati semplici (id, numeri, elenchi), così si può salvare e riprendere dopo che l'app di chi ospita
+   * è stata chiusa. I testi delle carte non ci sono: li ridà il mazzo (vedi restore).
+   */
+  snapshot() {
+    const { rng: _rng, pool: _pool, ...opts } = this.opts;
+    return {
+      v: 1,
+      opts,
+      players: this.players.map((p) => ({ ...p, hand: [...p.hand] })),
+      pool: { white: [...this.pool.white], black: [...this.pool.black] },
+      deck: [...this.deck], blackDeck: [...this.blackDeck], discard: [...this.discard], blackDiscard: [...this.blackDiscard],
+      phase: this.phase, round: this.round, judgeIndex: this.judgeIndex,
+      currentBlack: this.currentBlack?.id ?? null,
+      submissions: [...this.submissions].map(([id, cards]) => [id, [...cards]]),
+      revealOrder: [...this.revealOrder],
+      lastWinner: this.lastWinner, lastWinCards: this.lastWinCards ? [...this.lastWinCards] : null,
+      peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner,
+      twist: this.twist, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
+      jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
+    };
+  }
+
+  /**
+   * Rimette in piedi una partita da una fotografia. Il mazzo (cards) deve essere lo stesso di prima: se una carta non si trova,
+   * l'errore dice che la partita non si può riprendere (per esempio l'app è stata aggiornata nel frattempo).
+   * @param {any} snap @param {import("../types/cah.js").CardSet} cards @param {() => number} [rng]
+   */
+  static restore(snap, cards, rng) {
+    if (!snap || snap.v !== 1 || !Array.isArray(snap.players)) throw new Error("Partita non valida");
+    const g = new Game(snap.players.map((/** @type {any} */ p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, humor: p.humor ?? undefined })), cards,
+      { ...snap.opts, pool: { white: new Set(), black: new Set() }, ...(rng ? { rng } : {}) });
+    const whiteKnown = (/** @type {string} */ id) => id === JOLLY || g.whiteById.has(id);
+    const blackKnown = (/** @type {string} */ id) => g.blackById.has(id);
+    const all = (/** @type {string[]} */ ids, /** @type {(id: string) => boolean} */ ok) => ids.every((id) => typeof id === "string" && ok(id));
+    const hands = snap.players.flatMap((/** @type {any} */ p) => p.hand);
+    if (!all(hands, whiteKnown) || !all(snap.deck, whiteKnown) || !all(snap.discard, whiteKnown) || !all(snap.pool.white, whiteKnown)
+      || !all(snap.blackDeck, blackKnown) || !all(snap.blackDiscard, blackKnown) || !all(snap.pool.black, blackKnown)
+      || (snap.currentBlack !== null && !blackKnown(snap.currentBlack))) throw new Error("Il mazzo è cambiato: la partita non si può riprendere");
+    g.players = snap.players.map((/** @type {any} */ p) => ({
+      id: p.id, name: p.name, isBot: !!p.isBot, humor: p.humor ?? null, hand: [...p.hand], score: p.score | 0,
+      reshuffledRound: p.reshuffledRound ?? null, reshufflesLeft: p.reshufflesLeft | 0,
+    }));
+    g.pool = { white: new Set(snap.pool.white), black: new Set(snap.pool.black) };
+    g.deck = [...snap.deck]; g.blackDeck = [...snap.blackDeck]; g.discard = [...snap.discard]; g.blackDiscard = [...snap.blackDiscard];
+    g.phase = snap.phase; g.round = snap.round | 0; g.judgeIndex = snap.judgeIndex | 0;
+    g.currentBlack = snap.currentBlack === null ? null : g.blackById.get(snap.currentBlack) ?? null;
+    g.submissions = new Map(snap.submissions);
+    g.revealOrder = [...snap.revealOrder];
+    g.lastWinner = snap.lastWinner ?? null; g.lastWinCards = snap.lastWinCards ?? null;
+    g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null;
+    g.twist = snap.twist ?? null; g.lastSteal = snap.lastSteal ?? null;
+    g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
+    return g;
+  }
+
   /** Stato pubblico: nessuna carta coperta visibile a nessun altro giocatore. */
   publicState(forPlayerId) {
     return {

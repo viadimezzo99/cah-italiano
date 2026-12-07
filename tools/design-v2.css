@@ -593,17 +593,34 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 .cr-actions .share-btn { color: #fff; border-color: rgba(255, 255, 255, .35); }
 .cr-actions .share-btn svg { color: #f08a5d; }
 
-/* --- Round speciali: banner sopra la carta nera e carta coperta ("Al buio") ------------------------------------------ */
-.twist { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; flex: 0 0 auto; margin-bottom: 2px; padding: 8px 14px 8px 8px;
-  border-radius: 18px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--fg); animation: twist-in .35s cubic-bezier(.2, .8, .2, 1) both; }
-.tw-ic { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff;
-  font-family: var(--card-font); font-weight: 800; font-size: 17px; line-height: 1; }
-.tw-ic svg { width: 22px; height: 22px; }
+/* --- Round speciali: icona sopra la scena e fumetto che si apre solo se la tocchi ------------------------------------ */
+/* L'icona e il fumetto stanno fuori dal flusso (position: absolute): aprirli o chiuderli non sposta mai nulla. */
+.stage { position: relative; }
+.twist { --twi: 28px; position: absolute; z-index: 5; top: 3px; left: 3px; width: var(--twi); height: var(--twi); }
+/* Sulla carta nera l'icona sta nell'angolo, nel margine bianco del bordo: non copre mai il testo. */
+.black > .twist { --twi: 21px; top: 3px; left: 3px; z-index: 4; }
+/* Area di tocco di 44 px attorno all'icona, anche se il cerchio è più piccolo. */
+.tw-btn { appearance: none; border: 0; padding: 0; margin: calc((var(--twi) - 44px) / 2); background: none; border-radius: 50%; cursor: pointer; color: inherit;
+  min-height: 0; width: 44px; height: 44px; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.tw-ic { flex: 0 0 auto; width: var(--twi); height: var(--twi); border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent, #fff);
+  font-family: var(--card-font); font-weight: 800; font-size: calc(var(--twi) * .45); line-height: 1; box-shadow: 0 3px 10px -3px rgba(0, 0, 0, .5); transition: transform .2s ease; }
+.tw-ic svg { width: calc(var(--twi) * .56); height: calc(var(--twi) * .56); }
+.twist.open .tw-ic { transform: scale(1.1); }
+.tw-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tw-pop { position: absolute; top: calc(var(--twi) + 6px); left: 0; width: max-content; max-width: min(260px, 78vw); display: flex; flex-direction: column; gap: 2px; padding: 9px 14px 10px;
+  border-radius: 16px; border: 1.5px solid var(--accent); background: var(--paper); color: var(--fg); box-shadow: 0 14px 28px -12px rgba(0, 0, 0, .55); font-family: "IBM Plex Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.96); transform-origin: 14px 0; pointer-events: none;
+  transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .22s; }
+.black > .twist .tw-pop { max-width: calc(100cqw - 16px); }
+.twist.open .tw-pop { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
+.tw-pop .tw-k { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
+.tw-pop b { font-size: 16px; line-height: 1.15; font-weight: 700; }
+.tw-pop small { font-size: 13px; line-height: 1.25; color: var(--muted); }
 .tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.twist .tw-k { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
-.twist b { font-size: 17px; line-height: 1.15; }
-.twist small { font-size: 13px; line-height: 1.25; color: var(--muted); }
-@keyframes twist-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* Un solo battito per turno: l'icona si fa notare senza aprire niente. */
+.twist.pulse .tw-ic { animation: tw-ping 1.1s ease-out .5s 2; }
+@keyframes tw-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent), 0 3px 10px -3px rgba(0, 0, 0, .5); }
+  100% { box-shadow: 0 0 0 14px transparent, 0 3px 10px -3px rgba(0, 0, 0, .5); } }
+body.no-motion .twist.pulse .tw-ic, body.no-motion .tw-ic, body.no-motion .tw-pop { animation: none; transition: none; }
 .black.covered .text { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .35em; }
 .black.covered .cv-q { font-size: 5.2em; line-height: .9; font-weight: 800; color: #f08a5d; text-shadow: 0 0 .6em rgba(240, 138, 93, .35); }
 .black.covered .cv-t { font-size: 1.05em; font-weight: 700; letter-spacing: .02em; }
@@ -611,13 +628,13 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 /* La domanda si scopre con un mezzo giro, una sola volta, quando comincia il giudizio. */
 .unveil .black { animation: unveil .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; backface-visibility: hidden; }
 @keyframes unveil { from { transform: rotateY(-90deg); } to { transform: none; } }
-body.no-motion .twist, body.no-motion .unveil .black { animation: none; }
+body.no-motion .unveil .black { animation: none; }
 
 /* Scelta delle singole varianti (Locale e sala d'attesa): due colonne di tessere che si accendono e spengono. */
 .tw-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 button.tw-opt { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 58px; padding: 8px 10px; text-align: left;
   border-radius: 16px; border: 1.5px solid var(--line); background: transparent; color: var(--fg); font-weight: 400; }
-button.tw-opt .tw-ic { width: 34px; height: 34px; font-size: 14px; background: color-mix(in srgb, var(--muted) 30%, transparent); color: var(--muted); }
+button.tw-opt .tw-ic { width: 34px; height: 34px; font-size: 14px; box-shadow: none; transition: none; background: color-mix(in srgb, var(--muted) 30%, transparent); color: var(--muted); }
 button.tw-opt .tw-ic svg { width: 18px; height: 18px; }
 button.tw-opt .tw-t { text-align: left; }
 button.tw-opt b { font-size: 14px; line-height: 1.15; }
@@ -625,3 +642,14 @@ button.tw-opt small { font-size: 11.5px; line-height: 1.2; color: var(--muted); 
 button.tw-opt[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 button.tw-opt[aria-pressed="true"] .tw-ic { background: var(--accent); color: #fff; }
 button.tw-opt[aria-pressed="false"] b { color: var(--muted); }
+
+/* --- Stanza online: giocatore non collegato e avvisi (entra, esce, rientra) ------------------------------------------- */
+.seat.off { opacity: .55; }
+.seat.off .av { filter: grayscale(1); }
+.notices { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+.notice { padding: 8px 14px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 600; text-align: center; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .55);
+  animation: notice-in .28s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .3s ease, transform .3s ease; }
+.notice.out { opacity: 0; transform: translateY(-6px); }
+@keyframes notice-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
+body.no-motion .notice { animation: none; transition: none; }

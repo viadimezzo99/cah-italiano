@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema dell'app: schermo intero nero come prima, ma con i colori del gioco.
+    <!-- Tema dell'app: schermo intero; lo sfondo prima dell'apertura è quello della pagina (chiaro o scuro come il telefono: niente lampo nero), le barre di sistema restano nere (le loro icone sono bianche).
          Le maniglie e l'evidenziazione del testo selezionato nelle caselle sono arancio (prima erano verdi, il colore di sistema). -->
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/launch_bg</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:colorAccent">#DB5A2B</item>
