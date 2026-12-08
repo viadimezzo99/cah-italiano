@@ -138,7 +138,7 @@ body.no-motion button.blocked.shake { animation: none; }
 /* --- Tavolo: la mano è ciò che si legge e si tocca, la carta nera si adatta ----------- */
 @media (orientation: portrait) {
   .game { --ch: clamp(168px, 27dvh, 250px); }
-  /* La sfumatura ai bordi (.fade-x) dice che le carte scorrono: la barra nativa sotto la mano non serve. */
+  /* La carta che esce dal bordo e la barretta sotto la mano (.rail-ind) dicono che le carte scorrono: la barra nativa non serve. */
   .dock .rail { scrollbar-width: none; }
   .dock .rail::-webkit-scrollbar { display: none; }
   /* A riposo la mano si fermava ~10 px più avanti (lo scatto allinea la carta al bordo, senza contare il margine):
@@ -462,8 +462,6 @@ body.no-motion .fs { transition: none; }
 /* Niente "RE ·" né spunta davanti al nome, né segnalini dei punti. */
 .seat.judge .name::before, .seat.played .name::before { content: none; }
 .seat .marks { display: none; }
-.board.fade-x.more-l { --fl: 32px; }
-.board.fade-x.more-r { --fr: 32px; }
 @media (max-height: 640px) {
   .board > .seat { padding: 4px 3px 4px; gap: 2px; }
   .seat .av { width: 30px; height: 30px; }
@@ -707,3 +705,29 @@ button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in 
 .fr-search input { flex: 1 1 auto; min-width: 0; }
 .fr-search button { flex: 0 0 auto; white-space: nowrap; }
 .fr-search input::placeholder { text-transform: none; }
+
+/* ===== File che scorrono: mano, combinazioni del Re, giocatori =====
+   Prima il bordo sfumava con una maschera: la carta bianca si spegneva in una striscia nera (tema scuro) o in un velo (tema chiaro),
+   il testo si appannava e il taglio cadeva a 16 px dal bordo, in mezzo allo schermo. Ora le file arrivano fino ai bordi veri dello
+   schermo, come una galleria: le carte scorrono sotto il bordo, quella mezza fuori dice da sola che c'è altro, e sotto la mano una
+   barretta arancione mostra a che punto sei. Il contenuto resta dov'era (il riempimento rimette il margine di 16 px). */
+:root { --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px)); }
+.game { --bl: var(--gl); --br: var(--gr); }   /* quanto il tavolo esce a sinistra e a destra */
+@media (orientation: landscape) and (max-height: 640px) { .game { --br: 0px; } }   /* telefono girato: a destra c'è la mano */
+.game > .stage { max-width: none; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br)); padding-inline: var(--bl) var(--br); }
+.stage > .combo-row { width: auto; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br));
+  padding-inline: calc(var(--bl) + 16px) calc(var(--br) + 16px); }
+.game .board { margin-inline: calc(-1 * var(--gl)) calc(-1 * var(--gr)); padding-inline: calc(var(--gl) + 2px) calc(var(--gr) + 2px); }
+@media not ((orientation: landscape) and (max-height: 640px)) {
+  /* La mano: larga quanto lo schermo, anche se la colonna è più stretta (tablet, computer); la prima carta resta allineata alla colonna. */
+  .game .dock .rail { --rl: calc(max(var(--gl), (100vw - 640px) / 2) + 6px); --rr: calc(max(var(--gr), (100vw - 640px) / 2) + 6px);
+    width: 100vw; max-width: none; margin-inline: calc(50% - 50vw); padding-inline: var(--rl) var(--rr);
+    scroll-padding-inline: var(--rl) var(--rr); }   /* l'aggancio mette la carta dove sta già: la mano non salta */
+}
+.rail-block { position: relative; }
+/* Barretta di posizione: c'è solo se la mano scorre; la parte arancione è quella in vista. */
+.rail-ind { position: absolute; left: 50%; bottom: 1px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--fg) 16%, transparent); opacity: 0; transition: opacity var(--t-base) ease; }
+.rail-ind.on { opacity: 1; }
+.rail-ind > i { position: absolute; inset: 0 auto 0 0; width: var(--tw, 44px); border-radius: inherit; background: var(--accent); transform: translateX(var(--tx, 0px)); }
+body.no-motion .rail-ind { transition: none; }

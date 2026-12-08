@@ -222,17 +222,10 @@ input, textarea { caret-color: var(--accent); }
 .hud { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .hud .topbar .wordmark { font-size: 15px; }
 .board { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; }
-/* I giocatori si dividono la larghezza: fino a 4-5 stanno tutti in vista; con di più la fila scorre e sfuma. */
+/* I giocatori si dividono la larghezza: fino a 4-5 stanno tutti in vista; con di più la fila scorre. */
 .board > .seat { flex: 1 1 0; min-width: 78px; }
 .seat .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Sfumatura ai bordi delle file che scorrono, solo dal lato con altro contenuto. */
-@property --fl { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fr { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.fade-x { --fl: 0px; --fr: 0px; transition: --fl var(--t-base) ease, --fr var(--t-base) ease;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
-.fade-x.more-l { --fl: 36px; }
-.fade-x.more-r { --fr: 36px; }
+/* Le file che scorrono (.fade-x: lo fanno davvero) non sfumano più i bordi: escono fino al bordo dello schermo (vedi design-v2.css). */
 .board-wrap { position: relative; min-width: 0; }
 /* Chi ha già risposto: spunta verde accanto al nome e sottolineatura verde. */
 .seat.played { border-bottom-color: var(--ok); }

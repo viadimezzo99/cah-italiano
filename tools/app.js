@@ -4030,9 +4030,11 @@ function attachHold(node, fn, flag = null, release = null) {
   node.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-// File orizzontali che scorrono (giocatori, mano, combinazioni): invece di un taglio netto, il bordo sfuma
-// solo dal lato in cui c'è altro da vedere. Le classi si aggiornano allo scorrimento e al cambio di dimensione.
-const FADE_ROWS = ".board, .rail, .combo-row, .rv-strip";
+// File orizzontali che scorrono (giocatori, mano, combinazioni): arrivano fino ai bordi dello schermo (niente sfumature che
+// appannano le carte) e la classe .fade-x dice che scorrono davvero. Sotto la mano una barretta mostra a che punto sei.
+// Le classi si aggiornano allo scorrimento e al cambio di dimensione.
+const FADE_ROWS = ".board, .rail, .combo-row";
+const RAIL_IND_W = 44;   // larghezza della barretta (px), come in .rail-ind
 /** @param {Element} r */
 function updateFade(r) {
   const max = r.scrollWidth - r.clientWidth;
@@ -4040,6 +4042,24 @@ function updateFade(r) {
   r.classList.toggle("fade-x", scrollsX);
   r.classList.toggle("more-l", scrollsX && r.scrollLeft > 2);
   r.classList.toggle("more-r", scrollsX && r.scrollLeft < max - 2);
+  if (r.classList.contains("rail")) updateRailInd(r, scrollsX, max);
+}
+/**
+ * La barretta di posizione della mano: la parte arancione è la fetta di mano in vista, e si sposta mentre si scorre.
+ * @param {Element} r la mano  @param {boolean} scrollsX  @param {number} max quanto si può scorrere
+ */
+function updateRailInd(r, scrollsX, max) {
+  const host = r.parentElement;
+  if (!host) return;
+  /** @type {HTMLElement | null} */
+  let ind = host.querySelector(":scope > .rail-ind");
+  if (!scrollsX) { ind?.classList.remove("on"); return; }
+  if (!ind) { ind = el("div", { class: "rail-ind", "aria-hidden": "true" }, el("i")); host.append(ind); }
+  const tw = Math.max(14, Math.round(RAIL_IND_W * r.clientWidth / r.scrollWidth));
+  const x = max > 0 ? Math.min(1, Math.max(0, r.scrollLeft / max)) * (RAIL_IND_W - tw) : 0;
+  ind.style.setProperty("--tw", `${tw}px`);
+  ind.style.setProperty("--tx", `${x.toFixed(1)}px`);
+  ind.classList.add("on");
 }
 /** @param {ParentNode} [root] */
 function refreshFades(root = document) {
@@ -4065,7 +4085,7 @@ function playerAvatar(p) {
   return typeof p.avatar === "number" ? p.avatar : (localAvatars[p.id] ?? 0);
 }
 
-// Fila dei giocatori: se non stanno tutti in vista scorre, e il bordo sfuma dal lato in cui ce ne sono altri.
+// Fila dei giocatori: se non stanno tutti in vista scorre (fino al bordo dello schermo).
 function boardWrap(board) {
   return el("div", { class: "board-wrap" }, board);
 }

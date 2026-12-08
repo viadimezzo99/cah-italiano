@@ -222,17 +222,10 @@ input, textarea { caret-color: var(--accent); }
 .hud { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .hud .topbar .wordmark { font-size: 15px; }
 .board { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; }
-/* I giocatori si dividono la larghezza: fino a 4-5 stanno tutti in vista; con di più la fila scorre e sfuma. */
+/* I giocatori si dividono la larghezza: fino a 4-5 stanno tutti in vista; con di più la fila scorre. */
 .board > .seat { flex: 1 1 0; min-width: 78px; }
 .seat .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Sfumatura ai bordi delle file che scorrono, solo dal lato con altro contenuto. */
-@property --fl { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fr { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.fade-x { --fl: 0px; --fr: 0px; transition: --fl var(--t-base) ease, --fr var(--t-base) ease;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
-.fade-x.more-l { --fl: 36px; }
-.fade-x.more-r { --fr: 36px; }
+/* Le file che scorrono (.fade-x: lo fanno davvero) non sfumano più i bordi: escono fino al bordo dello schermo (vedi design-v2.css). */
 .board-wrap { position: relative; min-width: 0; }
 /* Chi ha già risposto: spunta verde accanto al nome e sottolineatura verde. */
 .seat.played { border-bottom-color: var(--ok); }
@@ -8843,9 +8836,11 @@ function attachHold(node, fn, flag = null, release = null) {
   node.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-// File orizzontali che scorrono (giocatori, mano, combinazioni): invece di un taglio netto, il bordo sfuma
-// solo dal lato in cui c'è altro da vedere. Le classi si aggiornano allo scorrimento e al cambio di dimensione.
-const FADE_ROWS = ".board, .rail, .combo-row, .rv-strip";
+// File orizzontali che scorrono (giocatori, mano, combinazioni): arrivano fino ai bordi dello schermo (niente sfumature che
+// appannano le carte) e la classe .fade-x dice che scorrono davvero. Sotto la mano una barretta mostra a che punto sei.
+// Le classi si aggiornano allo scorrimento e al cambio di dimensione.
+const FADE_ROWS = ".board, .rail, .combo-row";
+const RAIL_IND_W = 44;   // larghezza della barretta (px), come in .rail-ind
 /** @param {Element} r */
 function updateFade(r) {
   const max = r.scrollWidth - r.clientWidth;
@@ -8853,6 +8848,24 @@ function updateFade(r) {
   r.classList.toggle("fade-x", scrollsX);
   r.classList.toggle("more-l", scrollsX && r.scrollLeft > 2);
   r.classList.toggle("more-r", scrollsX && r.scrollLeft < max - 2);
+  if (r.classList.contains("rail")) updateRailInd(r, scrollsX, max);
+}
+/**
+ * La barretta di posizione della mano: la parte arancione è la fetta di mano in vista, e si sposta mentre si scorre.
+ * @param {Element} r la mano  @param {boolean} scrollsX  @param {number} max quanto si può scorrere
+ */
+function updateRailInd(r, scrollsX, max) {
+  const host = r.parentElement;
+  if (!host) return;
+  /** @type {HTMLElement | null} */
+  let ind = host.querySelector(":scope > .rail-ind");
+  if (!scrollsX) { ind?.classList.remove("on"); return; }
+  if (!ind) { ind = el("div", { class: "rail-ind", "aria-hidden": "true" }, el("i")); host.append(ind); }
+  const tw = Math.max(14, Math.round(RAIL_IND_W * r.clientWidth / r.scrollWidth));
+  const x = max > 0 ? Math.min(1, Math.max(0, r.scrollLeft / max)) * (RAIL_IND_W - tw) : 0;
+  ind.style.setProperty("--tw", `${tw}px`);
+  ind.style.setProperty("--tx", `${x.toFixed(1)}px`);
+  ind.classList.add("on");
 }
 /** @param {ParentNode} [root] */
 function refreshFades(root = document) {
@@ -8878,7 +8891,7 @@ function playerAvatar(p) {
   return typeof p.avatar === "number" ? p.avatar : (localAvatars[p.id] ?? 0);
 }
 
-// Fila dei giocatori: se non stanno tutti in vista scorre, e il bordo sfuma dal lato in cui ce ne sono altri.
+// Fila dei giocatori: se non stanno tutti in vista scorre (fino al bordo dello schermo).
 function boardWrap(board) {
   return el("div", { class: "board-wrap" }, board);
 }
@@ -9613,7 +9626,7 @@ body.no-motion button.blocked.shake { animation: none; }
 /* --- Tavolo: la mano è ciò che si legge e si tocca, la carta nera si adatta ----------- */
 @media (orientation: portrait) {
   .game { --ch: clamp(168px, 27dvh, 250px); }
-  /* La sfumatura ai bordi (.fade-x) dice che le carte scorrono: la barra nativa sotto la mano non serve. */
+  /* La carta che esce dal bordo e la barretta sotto la mano (.rail-ind) dicono che le carte scorrono: la barra nativa non serve. */
   .dock .rail { scrollbar-width: none; }
   .dock .rail::-webkit-scrollbar { display: none; }
   /* A riposo la mano si fermava ~10 px più avanti (lo scatto allinea la carta al bordo, senza contare il margine):
@@ -9937,8 +9950,6 @@ body.no-motion .fs { transition: none; }
 /* Niente "RE ·" né spunta davanti al nome, né segnalini dei punti. */
 .seat.judge .name::before, .seat.played .name::before { content: none; }
 .seat .marks { display: none; }
-.board.fade-x.more-l { --fl: 32px; }
-.board.fade-x.more-r { --fr: 32px; }
 @media (max-height: 640px) {
   .board > .seat { padding: 4px 3px 4px; gap: 2px; }
   .seat .av { width: 30px; height: 30px; }
@@ -10182,6 +10193,32 @@ button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in 
 .fr-search input { flex: 1 1 auto; min-width: 0; }
 .fr-search button { flex: 0 0 auto; white-space: nowrap; }
 .fr-search input::placeholder { text-transform: none; }
+
+/* ===== File che scorrono: mano, combinazioni del Re, giocatori =====
+   Prima il bordo sfumava con una maschera: la carta bianca si spegneva in una striscia nera (tema scuro) o in un velo (tema chiaro),
+   il testo si appannava e il taglio cadeva a 16 px dal bordo, in mezzo allo schermo. Ora le file arrivano fino ai bordi veri dello
+   schermo, come una galleria: le carte scorrono sotto il bordo, quella mezza fuori dice da sola che c'è altro, e sotto la mano una
+   barretta arancione mostra a che punto sei. Il contenuto resta dov'era (il riempimento rimette il margine di 16 px). */
+:root { --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px)); }
+.game { --bl: var(--gl); --br: var(--gr); }   /* quanto il tavolo esce a sinistra e a destra */
+@media (orientation: landscape) and (max-height: 640px) { .game { --br: 0px; } }   /* telefono girato: a destra c'è la mano */
+.game > .stage { max-width: none; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br)); padding-inline: var(--bl) var(--br); }
+.stage > .combo-row { width: auto; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br));
+  padding-inline: calc(var(--bl) + 16px) calc(var(--br) + 16px); }
+.game .board { margin-inline: calc(-1 * var(--gl)) calc(-1 * var(--gr)); padding-inline: calc(var(--gl) + 2px) calc(var(--gr) + 2px); }
+@media not ((orientation: landscape) and (max-height: 640px)) {
+  /* La mano: larga quanto lo schermo, anche se la colonna è più stretta (tablet, computer); la prima carta resta allineata alla colonna. */
+  .game .dock .rail { --rl: calc(max(var(--gl), (100vw - 640px) / 2) + 6px); --rr: calc(max(var(--gr), (100vw - 640px) / 2) + 6px);
+    width: 100vw; max-width: none; margin-inline: calc(50% - 50vw); padding-inline: var(--rl) var(--rr);
+    scroll-padding-inline: var(--rl) var(--rr); }   /* l'aggancio mette la carta dove sta già: la mano non salta */
+}
+.rail-block { position: relative; }
+/* Barretta di posizione: c'è solo se la mano scorre; la parte arancione è quella in vista. */
+.rail-ind { position: absolute; left: 50%; bottom: 1px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--fg) 16%, transparent); opacity: 0; transition: opacity var(--t-base) ease; }
+.rail-ind.on { opacity: 1; }
+.rail-ind > i { position: absolute; inset: 0 auto 0 0; width: var(--tw, 44px); border-radius: inherit; background: var(--accent); transform: translateX(var(--tx, 0px)); }
+body.no-motion .rail-ind { transition: none; }
 `));
 
 </script>
