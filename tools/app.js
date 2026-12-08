@@ -691,7 +691,7 @@ function openFriends() {
   let bg;
   const close = () => { friendsUI = null; unwatchLive(); closeSheet(bg); refreshFriendsBadge(); };
   const result = el("div", { class: "fr-result", "aria-live": "polite" });
-  const idIn = el("input", { type: "text", maxlength: "8", placeholder: "ID dell'amico, per esempio ABC·22K", "aria-label": "ID dell'amico", autocomplete: "off", autocapitalize: "characters", spellcheck: "false",
+  const idIn = el("input", { type: "text", maxlength: "8", placeholder: "ID dell'amico, es. ABC·22K", "aria-label": "ID dell'amico", autocomplete: "off", autocapitalize: "characters", spellcheck: "false",
     style: "text-transform:uppercase", onkeydown: (e) => { if (e.key === "Enter") search(); } });
   const note = (/** @type {string} */ t, err = false) => result.replaceChildren(el("p", { class: "hidden-msg" + (err ? " err" : "") }, t));
   const search = async () => {
