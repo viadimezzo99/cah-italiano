@@ -10200,11 +10200,13 @@ button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in 
    schermo, come una galleria: le carte scorrono sotto il bordo, quella mezza fuori dice da sola che c'è altro, e sotto la mano una
    barretta arancione mostra a che punto sei. Il contenuto resta dov'era (il riempimento rimette il margine di 16 px). */
 :root { --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px)); }
-.game { --bl: var(--gl); --br: var(--gr); }   /* quanto il tavolo esce a sinistra e a destra */
-@media (orientation: landscape) and (max-height: 640px) { .game { --br: 0px; } }   /* telefono girato: a destra c'è la mano */
-.game > .stage { max-width: none; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br)); padding-inline: var(--bl) var(--br); }
-.stage > .combo-row { width: auto; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br));
-  padding-inline: calc(var(--bl) + 16px) calc(var(--br) + 16px); }
+/* Il tavolo e le combinazioni sbordano solo in verticale (l'app Android è sempre in verticale); girato, il tavolo resta com'era. */
+@media (orientation: portrait) {
+  .game { --bl: var(--gl); --br: var(--gr); }   /* quanto il tavolo esce a sinistra e a destra */
+  .game > .stage { max-width: none; margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br)); padding-inline: var(--bl) var(--br); }
+  .stage > .combo-row { width: calc(100% + var(--bl) + var(--br)); margin-inline: calc(-1 * var(--bl)) calc(-1 * var(--br));
+    padding-inline: calc(var(--bl) + 16px) calc(var(--br) + 16px); }
+}
 .game .board { margin-inline: calc(-1 * var(--gl)) calc(-1 * var(--gr)); padding-inline: calc(var(--gl) + 2px) calc(var(--gr) + 2px); }
 @media not ((orientation: landscape) and (max-height: 640px)) {
   /* La mano: larga quanto lo schermo, anche se la colonna è più stretta (tablet, computer); la prima carta resta allineata alla colonna. */
