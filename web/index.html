@@ -3419,6 +3419,49 @@ function randomHex(bytes) {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// SHA-256 sincrono e senza dipendenze (funziona anche dove `crypto.subtle` non c'è). Serve a non mandare in rete la password di una stanza
+// privata: viaggia solo la sua impronta, legata al codice della stanza (la stessa password in due stanze dà impronte diverse).
+function sha256Hex(text) {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  const bytes = Array.from(new TextEncoder().encode(String(text)));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < bytes.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+  }
+  return h.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+/** L'impronta della password di una stanza privata (è ciò che viaggia in rete e che l'ospite confronta). */
+function roomPwHash(code, password) {
+  return sha256Hex(`cah:${String(code).toUpperCase()}:${String(password)}`);
+}
+const ROOM_PW_MIN = 3;
+const ROOM_PW_MAX = 20;
+const ROOM_TITLE_MAX = 24;
+
 function randomCode() {
   let code = "";
   const b = new Uint32Array(4);
@@ -3463,6 +3506,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
       twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
       twistKinds: room.twistKinds ?? [...TWISTS],   // e quali: l'elenco delle varianti accese
+      visibility: room.visibility === "private" ? "private" : "public",   // pubblica (entra chiunque) o privata (serve la password: qui non c'è, solo se serve)
+      title: room.title ?? null,                // il nome della stanza nell'elenco (null = "Stanza di <ospite>")
       players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null })),
       notices: room.notices ?? [],
       game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
@@ -3695,6 +3740,24 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     }, lobbyGraceMs);
   }
 
+  // Visibilità, password e nome della stanza (alla creazione e dopo, dall'ospite). La password non arriva mai in chiaro: solo la sua impronta.
+  function applyVisibility(room, msg) {
+    if (msg.visibility !== undefined) {
+      if (msg.visibility === "private") {
+        const pw = typeof msg.pw === "string" && /^[0-9a-f]{64}$/.test(msg.pw) ? msg.pw : room.pw;
+        if (!pw) throw new Error(`Scegli una password (da ${ROOM_PW_MIN} a ${ROOM_PW_MAX} caratteri)`);
+        room.visibility = "private";
+        room.pw = pw;
+      } else {
+        room.visibility = "public";
+        room.pw = null;
+      }
+    } else if (room.visibility === "private" && typeof msg.pw === "string" && /^[0-9a-f]{64}$/.test(msg.pw)) {
+      room.pw = msg.pw;   // solo la password cambia
+    }
+    if (msg.title !== undefined) room.title = String(msg.title ?? "").replace(/\s+/g, " ").trim().slice(0, ROOM_TITLE_MAX) || null;
+  }
+
   function requireRoom(conn) {
     if (!conn.room) throw new Error("Non sei in nessuna stanza");
     const player = conn.room.players.find((p) => p.id === conn.playerId);
@@ -3720,7 +3783,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const proposed = String(msg.code ?? "").toUpperCase();
         let code = /^[A-Z2-9]{4}$/.test(proposed) ? proposed : randomCode();
         if (rooms.has(code)) throw new Error("Codice già usato, riprova");
-        const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true, notices: [], noticeSeq: 0 };
+        const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true, notices: [], noticeSeq: 0, visibility: "public", pw: null, title: null, banned: new Set() };
+        applyVisibility(room, msg);   // prima di registrarla: se la password manca la stanza non nasce
         rooms.set(code, room);
         addPlayer(room, conn, name, msg.avatar, msg.stats);
         broadcast(room);
@@ -3731,7 +3795,9 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const code = String(msg.code ?? "").toUpperCase().replace(/\s+/g, "");
         const room = rooms.get(code);
         if (!room) throw new Error("Stanza non trovata");
+        if (room.banned?.has(conn.id)) throw new Error("L'ospite ti ha escluso da questa stanza");
         if (room.game) throw new Error("La partita è già iniziata");
+        if (room.visibility === "private" && room.pw && msg.pw !== room.pw) throw new Error("Password sbagliata");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
         const joined = addPlayer(room, conn, cleanName(msg.name), msg.avatar, msg.stats);
         notice(room, "joined", joined);
@@ -3897,14 +3963,39 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         broadcast(room);
         return;
       }
+      case "setVisibility": {
+        // Pubblica o privata (con password) e nome della stanza: li cambia l'ospite, anche a stanza aperta (conta per chi entra dopo).
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiarla");
+        applyVisibility(room, msg);
+        broadcast(room);
+        return;
+      }
+      case "kick": {
+        // L'ospite espelle una persona dalla sala d'attesa: il suo posto si libera e da quel telefono non si rientra più in questa stanza.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può espellere");
+        if (room.game) throw new Error("Si può espellere solo nella sala d'attesa");
+        const target = room.players.find((p) => p.id === msg.id && !p.isBot);
+        if (!target) throw new Error("Giocatore non trovato");
+        if (target.id === player.id) throw new Error("Non puoi espellere te stesso");
+        if (target.net) (room.banned ??= new Set()).add(target.net);
+        const tc = target.conn;
+        target.conn = null;
+        if (tc) { send(tc, { type: "kicked" }); tc.room = null; tc.playerId = null; }
+        notice(room, "kicked", target);
+        removeFromRoom(room, target);
+        return;
+      }
       case "addBot": {
         const { room, player } = requireRoom(conn);
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può aggiungere bot");
         if (room.game) throw new Error("La partita è già in corso");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
-        // Il nome lo sceglie l'ospite; se manca (o è il nome di un personaggio), il bot si chiama come il personaggio del suo avatar.
+        // L'ospite sceglie il personaggio (l'avatar): il bot ha il suo nome e il suo umorismo. Se l'avatar manca o è già in stanza, ne tocca il primo libero.
+        // (Una versione vecchia dell'app può ancora mandare un nome: vale se non è quello di un personaggio.)
         const chosen = String(msg.name ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
-        const avatar = pickAvatar(room, null);
+        const avatar = pickAvatar(room, Number.isInteger(msg.avatar) ? msg.avatar : null);
         const name = uniqueName(chosen && !isPersonaName(chosen) ? chosen : personaFor(avatar).breve, new Set(room.players.map((p) => p.name)));
         room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar });
         broadcast(room);
@@ -3914,7 +4005,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const { room, player } = requireRoom(conn);
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può togliere bot");
         if (room.game) throw new Error("La partita è già in corso");
-        const bot = [...room.players].reverse().find((p) => p.isBot);
+        // Con un `id` si toglie quel bot; senza, l'ultimo aggiunto (come prima).
+        const bot = msg.id != null ? room.players.find((p) => p.isBot && p.id === msg.id) : [...room.players].reverse().find((p) => p.isBot);
         if (!bot) throw new Error("Nessun bot da togliere");
         room.players = room.players.filter((p) => p !== bot);
         broadcast(room);
@@ -3944,6 +4036,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },
       game: room.game ? room.game.snapshot() : null,
       notices: room.notices ?? [], noticeSeq: room.noticeSeq ?? 0,
+      visibility: room.visibility === "private" ? "private" : "public", pw: room.pw ?? null, title: room.title ?? null, banned: [...(room.banned ?? [])],
     };
   }
 
@@ -3956,6 +4049,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       code: snap.code, hostId: snap.hostId ?? null, game: null, timer: null, botTimer: null, cleanup: null,
       players: snap.players.map((p) => ({ ...p, conn: null, graceTimer: null })),
       jollyChoice: snap.jollyChoice !== false, notices: snap.notices ?? [], noticeSeq: snap.noticeSeq ?? 0,
+      visibility: snap.visibility === "private" && snap.pw ? "private" : "public", pw: snap.visibility === "private" ? snap.pw ?? null : null,
+      title: snap.title ?? null, banned: new Set(Array.isArray(snap.banned) ? snap.banned : []),
     };
     if (snap.reshufflesChoice != null) room.reshufflesChoice = snap.reshufflesChoice;
     if (snap.twistsChoice != null) room.twistsChoice = snap.twistsChoice;
@@ -3988,6 +4083,18 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     leave,
     snapshot,
     restore,
+    // Riga dell'elenco delle stanze: poche cose, niente password né giocatori per nome (a parte l'ospite).
+    info(code) {
+      const room = rooms.get(code);
+      if (!room) return null;
+      const host = room.players.find((p) => p.id === room.hostId && !p.isBot);
+      return {
+        title: room.title || `Stanza di ${host?.name ?? "?"}`, host: host?.name ?? "", avatar: host?.avatar ?? 0,
+        players: room.players.length, max: ROOM_MAX_PLAYERS,
+        started: !!room.game,                     // partita in corso (o finita e non ancora chiusa): non si entra
+        locked: room.visibility === "private",    // serve la password
+      };
+    },
     // Rimanda lo stato a tutti i telefoni collegati (dopo che la rete dell'ospite è tornata).
     refresh() {
       for (const room of rooms.values()) broadcast(room);
@@ -3997,6 +4104,195 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       return { id, send: sendRaw, room: null, playerId: null, onClose: null };
     },
   };
+}
+
+// Amici: ID utente, richieste e lista amici. Qui c'è solo la logica, senza pagina né rete: l'app (tools/app.js) la usa e fa i collegamenti con Firebase.
+//
+// Come funziona, in breve:
+//  - Ogni telefono ha un ID pubblico di 6 caratteri (USER_ID_CHARS) e un segreto che resta sul telefono. L'ID si trova in rooms/_users/<ID>
+//    insieme a nome, avatar e statistiche (il profilo pubblico), e al `k` = impronta del segreto, che dice a chi appartiene quell'ID.
+//  - Le richieste viaggiano come "lettere" in rooms/_box/<ID destinatario>/<chiave>: restano lì finché il destinatario apre l'app, che le legge e le toglie.
+//  - La lista amici sta sul telefono. Ogni lettera cambia lo stato con `applyMail`, che non tocca né rete né memoria: restituisce il nuovo stato
+//    e le lettere da spedire in risposta (ad esempio "accettata").
+
+const USER_ID_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // niente I, L, O, 0, 1: non si confondono a voce o a occhio
+const USER_ID_LEN = 6;
+const FRIENDS_MAX = 60;           // amici al massimo
+const INCOMING_MAX = 40;          // richieste in attesa al massimo (le altre si scartano: chiunque può scrivere nella posta)
+const MAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // una lettera più vecchia di un mese non conta più
+const INVITE_TTL_MS = 10 * 60 * 1000;           // un invito in stanza vale pochi minuti
+
+/** Un ID nuovo, a caso. */
+function newUserId() {
+  const b = new Uint32Array(USER_ID_LEN);
+  crypto.getRandomValues(b);
+  let id = "";
+  for (let i = 0; i < USER_ID_LEN; i++) id += USER_ID_CHARS[b[i] % USER_ID_CHARS.length];
+  return id;
+}
+/** Il segreto che resta sul telefono (mai in rete: in rete va solo la sua impronta). */
+function newUserSecret() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+/** L'impronta del segreto: sta accanto all'ID nel database e dice di chi è. */
+function userKey(secret) { return sha256Hex(`cah-user:${String(secret)}`); }
+
+/** Quello che si scrive o si incolla ("abc-12k", "ABC 12K") diventa un ID valido, oppure "". */
+function cleanUserId(raw) {
+  const s = String(raw ?? "").toUpperCase().replace(/[\s\-·._]/g, "");
+  return s.length === USER_ID_LEN && [...s].every((c) => USER_ID_CHARS.includes(c)) ? s : "";
+}
+/** Per mostrarlo: ABC·12K (due gruppi da tre, più facile da dire e da leggere). */
+function formatUserId(id) {
+  const s = String(id ?? "");
+  return s.length === USER_ID_LEN ? `${s.slice(0, 3)}·${s.slice(3)}` : s;
+}
+
+const clampInt = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.floor(Number(v)))) : d);
+const cleanText = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Il profilo pubblico di un ID, ripulito (lo scrive chiunque nel database: si fida solo di numeri e testi corti). */
+function cleanPublicProfile(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = /** @type {any} */ (raw);
+  return {
+    name: cleanText(r.n, 16),
+    avatar: clampInt(r.a, 0, 99),
+    games: clampInt(r.g, 0, 99999), wins: clampInt(r.w, 0, 99999), rounds: clampInt(r.r, 0, 99999), jolly: clampInt(r.j, 0, 99999),
+    on: r.on === true,                                   // sta usando l'app adesso
+    seen: Number.isFinite(Number(r.t)) ? Number(r.t) : 0,   // l'ultima volta che si è visto (ora del server)
+  };
+}
+/** Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati). */
+function publicProfileRecord(p) {
+  return { n: cleanText(p.name, 16), a: clampInt(p.avatar, 0, 99), g: clampInt(p.games, 0, 99999), w: clampInt(p.wins, 0, 99999), r: clampInt(p.rounds, 0, 99999), j: clampInt(p.jolly, 0, 99999) };
+}
+
+const MAIL_TYPES = ["req", "acc", "dec", "rm", "inv"];
+/** Una lettera della posta, ripulita; null se non è valida o è troppo vecchia. `now` = ora del server. */
+function cleanMail(raw, now) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = /** @type {any} */ (raw);
+  const type = String(r.type ?? "");
+  const from = cleanUserId(r.from);
+  if (!MAIL_TYPES.includes(type) || !from) return null;
+  const t = Number(r.t);
+  if (Number.isFinite(t) && t > 0 && now - t > (type === "inv" ? INVITE_TTL_MS : MAIL_TTL_MS)) return null;
+  const mail = { type, from, name: cleanText(r.n, 16), avatar: clampInt(r.a, 0, 99), t: Number.isFinite(t) ? t : 0 };
+  if (type === "inv") {
+    const code = String(r.code ?? "").toUpperCase();
+    if (!/^[A-Z2-9]{4}$/.test(code)) return null;
+    return { ...mail, code, title: cleanText(r.title, 24), locked: !!Number(r.locked) };
+  }
+  return mail;
+}
+
+/** Lo stato vuoto: amici, richieste ricevute (incoming) e inviate (outgoing), ognuna per ID con nome e avatar visti l'ultima volta. */
+const emptyFriends = () => ({ friends: {}, incoming: {}, outgoing: {} });
+/** Il testo salvato sul telefono, ripulito; uno stato illeggibile diventa vuoto. */
+function loadFriendsState(raw) {
+  const st = emptyFriends();
+  let o = raw;
+  if (typeof raw === "string") { try { o = JSON.parse(raw); } catch { o = null; } }
+  if (!o || typeof o !== "object") return st;
+  for (const key of ["friends", "incoming", "outgoing"]) {
+    for (const [id, v] of Object.entries(o[key] && typeof o[key] === "object" ? o[key] : {})) {
+      const cid = cleanUserId(id);
+      if (!cid) continue;
+      const e = /** @type {any} */ (v || {});
+      st[key][cid] = { name: cleanText(e.name, 16), avatar: clampInt(e.avatar, 0, 99), t: Number.isFinite(Number(e.t)) ? Number(e.t) : 0 };
+    }
+  }
+  return st;
+}
+
+const withEntry = (map, id, who, t) => ({ ...map, [id]: { name: who.name ?? map[id]?.name ?? "", avatar: who.avatar ?? map[id]?.avatar ?? 0, t } });
+const without = (map, id) => { const m = { ...map }; delete m[id]; return m; };
+
+/**
+ * Cosa succede quando arriva una lettera. Restituisce { state, send: [{ to, type }], invite }:
+ * il nuovo stato, le lettere da spedire in risposta e, per un invito valido, i dati dell'invito da mostrare.
+ * @param {{friends: any, incoming: any, outgoing: any}} st
+ * @param {string} me il mio ID
+ * @param {{type: string, from: string, name: string, avatar: number, t: number}} mail
+ */
+function applyMail(st, me, mail, now = Date.now()) {
+  const id = mail.from;
+  const out = { state: st, send: /** @type {{to: string, type: string}[]} */ ([]), invite: /** @type {any} */ (null) };
+  if (id === me) return out;
+  const who = { name: mail.name, avatar: mail.avatar };
+  switch (mail.type) {
+    case "req": {
+      if (st.friends[id]) {                                   // siamo già amici (uno dei due aveva perso la lista): si conferma
+        out.send.push({ to: id, type: "acc" });
+        out.state = { ...st, friends: withEntry(st.friends, id, who, st.friends[id].t || now) };
+      } else if (st.outgoing[id]) {                           // ci siamo chiesti insieme: amici subito
+        out.state = { friends: withEntry(st.friends, id, who, now), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) };
+        out.send.push({ to: id, type: "acc" });
+      } else if (st.incoming[id] || Object.keys(st.incoming).length < INCOMING_MAX) {
+        out.state = { ...st, incoming: withEntry(st.incoming, id, who, now) };
+      }
+      return out;
+    }
+    case "acc": {
+      if (!st.outgoing[id]) return out;                       // nessuno l'ha chiesto: ignorata
+      if (Object.keys(st.friends).length >= FRIENDS_MAX && !st.friends[id]) return out;
+      out.state = { friends: withEntry(st.friends, id, who, now), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) };
+      return out;
+    }
+    case "dec":
+      out.state = { ...st, outgoing: without(st.outgoing, id) };
+      return out;
+    case "rm":
+      out.state = { friends: without(st.friends, id), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) };
+      return out;
+    case "inv":
+      if (st.friends[id] && mail.t && now - mail.t <= INVITE_TTL_MS) out.invite = { from: id, name: st.friends[id].name || mail.name, ...mail };
+      return out;
+    default:
+      return out;
+  }
+}
+
+/** Gesti di chi usa la lista. Ognuno dà { state, send } come applyMail (o { error } se non si può). */
+const friendActions = {
+  /** Chiedo l'amicizia a `id` (con nome e avatar come li ho visti cercandolo). */
+  request(st, me, id, who, now = Date.now()) {
+    if (!id || id === me) return { error: "Questo è il tuo ID." };
+    if (st.friends[id]) return { error: "È già tra i tuoi amici." };
+    if (Object.keys(st.friends).length >= FRIENDS_MAX) return { error: `Hai già ${FRIENDS_MAX} amici: toglierne uno per aggiungerne altri.` };
+    if (st.incoming[id]) return friendActions.accept(st, me, id, now);   // mi aveva già scritto lui: conta come accettare
+    return { state: { ...st, outgoing: withEntry(st.outgoing, id, who, now) }, send: [{ to: id, type: "req" }] };
+  },
+  /** Accetto la richiesta di `id`. */
+  accept(st, me, id, now = Date.now()) {
+    const e = st.incoming[id];
+    if (!e) return { error: "Richiesta non trovata." };
+    return { state: { friends: withEntry(st.friends, id, e, now), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) }, send: [{ to: id, type: "acc" }] };
+  },
+  /** Rifiuto la richiesta di `id`. */
+  decline(st, me, id) {
+    if (!st.incoming[id]) return { error: "Richiesta non trovata." };
+    return { state: { ...st, incoming: without(st.incoming, id) }, send: [{ to: id, type: "dec" }] };
+  },
+  /** Ritiro la richiesta che avevo mandato a `id`. */
+  cancel(st, me, id) {
+    if (!st.outgoing[id]) return { error: "Richiesta non trovata." };
+    return { state: { ...st, outgoing: without(st.outgoing, id) }, send: [{ to: id, type: "rm" }] };
+  },
+  /** Tolgo `id` dagli amici (lui lo viene a sapere e mi toglie a sua volta). */
+  remove(st, me, id) {
+    if (!st.friends[id]) return { error: "Non è tra i tuoi amici." };
+    return { state: { ...st, friends: without(st.friends, id) }, send: [{ to: id, type: "rm" }] };
+  },
+};
+
+/** Amici ordinati: prima chi è in linea, poi per nome. `live`: profili pubblici letti dal database, per ID. */
+function sortedFriends(st, live) {
+  return Object.entries(st.friends).map(([id, e]) => ({ id, ...e, live: live?.[id] ?? null }))
+    .sort((a, b) => Number(!!b.live?.on) - Number(!!a.live?.on) || (a.live?.name || a.name).localeCompare(b.live?.name || b.name, "it", { sensitivity: "base" }));
 }
 
 // Tutorial guidato: un giro dell'app e una partita di prova, fatti sulla schermata vera (non su un video).
@@ -4545,27 +4841,28 @@ function saveSettings() {
 let settings = loadSettings();
 let unlocked = false;   // l'audio parte solo dopo un gesto dell'utente
 let game = null;
-let cfg = { names: ["Tu"], nameFor: null, bots: [], winScore: 5, reshuffles: 3, twists: 1, twistKinds: [...TWISTS] }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
+let cfg = { names: ["Tu"], nameFor: null, bots: [], botAv: [], winScore: 5, reshuffles: 3, twists: 1, twistKinds: [...TWISTS] }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
 
-// Il nome di un bot, se non lo scegli, è quello del suo personaggio: la scheda in partita lo descrive. Qui si propone quello che avrà.
-function askBotName(suggest, onOk) {
-  const input = el("input", { type: "text", maxlength: "16", value: suggest, "aria-label": "Nome del bot" });
+/**
+ * Foglio "Aggiungi un bot": una griglia di tondi, uno per personaggio. Il bot ha il nome e l'umorismo del suo personaggio, quindi non si scrive nulla:
+ * si tocca il volto. Chi è già in partita (`taken`: indici degli avatar) resta spento.
+ * @param {Set<number>} taken @param {(avatar: number) => void} onPick
+ */
+function pickBot(taken, onPick) {
+  /** @type {HTMLElement} */ let bg;
   const close = () => closeSheet(bg);
-  const ok = () => {
-    const name = input.value.replace(/\s+/g, " ").trim().slice(0, 16);
-    close();
-    onOk(name);
-  };
-  const bg = el("div", { class: "sheet-bg", onclick: (e) => { if (e.target === bg && downTarget === bg) close(); } },
-    el("div", { class: "sheet card-form" },
-      el("p", { class: "label" }, "Nome del bot"),
-      el("div", { class: "nrow" }, input),
-      el("p", { class: "hidden-msg" }, "È il nome del suo personaggio: puoi sceglierne un altro."),
-      el("div", { class: "actions" },
-        el("button", { type: "button", class: "ghost", onclick: close }, "Annulla"),
-        el("button", { type: "button", class: "primary", onclick: ok }, "Aggiungi bot"))));
-  document.body.append(bg);
-  input.focus();   // niente select(): la selezione farebbe comparire le maniglie verdi del sistema
+  const tiles = Array.from({ length: Math.max(AVATARS.length, 1) }, (_, i) => {
+    const persona = personaFor(i), humor = HUMORS[persona.humor];
+    const used = taken.has(i);
+    return el("button", { type: "button", class: "botpick" + (used ? " used" : ""), disabled: used,
+      "aria-label": `${persona.breve}, umorismo ${humor.nome.toLowerCase()}${used ? ", già in partita" : ""}`,
+      onclick: () => { close(); onPick(i); } },
+      el("span", { class: "bp-face" }, faceNode(i, "bp-img")),
+      el("b", {}, persona.breve), el("small", {}, humor.nome));
+  });
+  bg = openSheet({ title: "Aggiungi un bot",
+    body: [el("p", { class: "hidden-msg" }, "Tocca un personaggio: ha il suo nome e il suo tipo di umorismo."), el("div", { class: "bot-grid" }, tiles)],
+    actions: [cancelBtn(close)] });
 }
 /** @type {Record<string, number>} */
 let localAvatars = {};  // partita locale: l'avatar di ogni giocatore (id -> posizione in AVATARS)
@@ -4757,6 +5054,7 @@ function still(key) {
 }
 
 function setup() {
+  if (homeTab !== "rooms") stopRoomList();
   dropStrayFocus();   // nome o codice appena scritti: la tastiera si chiude prima che i campi spariscano
   game = null;
   practice = false;
@@ -4768,6 +5066,7 @@ function setup() {
   clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null;
   if (homeTab === "local") return showLocal();
   if (homeTab === "online") return showOnline();
+  if (homeTab === "rooms") return showRooms();
   return showHome();
 }
 
@@ -4872,6 +5171,7 @@ function loadProfile() {
 }
 function saveProfile(p) {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* memoria del browser non disponibile */ }
+  try { syncUserSoon(); } catch { /* la rete non è ancora pronta: si aggiorna alla prima connessione */ }
 }
 // Le quattro statistiche del profilo: viaggiano con l'ingresso in stanza, così gli altri le vedono sulla scheda del giocatore.
 function profileStats() { const p = loadProfile(); return { games: p.games, wins: p.wins, rounds: p.rounds, jolly: p.jolly }; }
@@ -4924,6 +5224,8 @@ function statCard(p) {
   const img = av ? el("img", { class: "hc-avatar", src: av.cut, alt: "", draggable: "false" }) : null;
   const card = el("button", { type: "button", class: "hcard hc-stats", "aria-label": "Profilo e statistiche", onclick: openProfile },
     img ? el("span", { class: "hc-art" }, img) : null,
+    el("span", { class: "hc-uid", "aria-hidden": "true" }, `ID ${formatUserId(myUser().id)}`),
+    el("span", { class: "hc-badge fr-badge" + (pendingRequests() ? " on" : ""), "aria-label": "Richieste di amicizia" }, String(pendingRequests())),
     el("span", { class: "hc-title display" }, p.name || "Il tuo nome"),
     el("span", { class: "hc-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l)))));
   applyTint(card, p.avatar);
@@ -4986,6 +5288,12 @@ function openProfile() {
     title: "Il tuo profilo",
     body: [
       el("span", { class: "label" }, "Nome"), name,
+      el("span", { class: "label" }, "Il tuo ID"),
+      el("div", { class: "uid-box" },
+        el("span", { class: "uid", "aria-label": `Il tuo ID è ${formatUserId(myUser().id).replace("·", " ")}` }, formatUserId(myUser().id)),
+        el("button", { type: "button", class: "ghost sm", onclick: () => { navigator.clipboard?.writeText(myUser().id).catch(() => {}); toast("ID copiato"); } }, "Copia")),
+      el("p", { class: "hidden-msg" }, "Dallo a chi vuoi come amico: lo cerca con questo ID. Resta sempre lo stesso su questo telefono."),
+      el("button", { type: "button", class: "friends-btn", onclick: () => { close(); openFriends(); } }, "Amici", el("span", { class: "fr-badge" + (pendingRequests() ? " on" : "") }, String(pendingRequests()))),
       el("span", { class: "label" }, "Avatar"), stepper, bio,
       el("span", { class: "label" }, "Statistiche"), el("div", { class: "slist" }, rows),
       el("p", { class: "hidden-msg" }, "Contano solo le partite locali giocate su questo telefono."),
@@ -5033,6 +5341,322 @@ function openPlayerCard(p, s) {
     body: [card, nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite locali giocate sul suo telefono.") : null],
     actions: [primaryBtn("Chiudi", close)],
   });
+}
+
+// --- Amici ---------------------------------------------------------------------------------------------------------------------
+// L'ID pubblico e il profilo stanno in rooms/_users/<ID>; le richieste viaggiano come lettere in rooms/_box/<ID> (vedi tools/friends.js).
+// La lista amici sta su questo telefono. Tutto ciò che serve la rete funziona solo con l'app aperta: niente notifiche.
+const USERS_PATH = "rooms/_users";
+const BOX_PATH = "rooms/_box";
+const USER_KEY = "cah-user";
+const FRIENDS_KEY = "cah-friends";
+/** @type {{id: string, secret: string, reg?: boolean}|null} */
+let userIdent = null;
+/** @type {any} */ let friendsState = null;
+/** @type {Record<string, any>} */ const friendsLive = {};   // i profili pubblici letti dal database, per ID
+/** @type {Map<string, any>} */ const liveRefs = new Map();
+/** @type {(() => void)|null} */ let friendsUI = null;      // ridisegna il foglio Amici, se è aperto
+let userSyncTimer = 0;
+/** @type {any} */ let boxRef = null;
+let boxId = "";
+
+/** L'ID e il segreto di questo telefono (si creano alla prima volta e restano). */
+function myUser() {
+  if (userIdent) return userIdent;
+  try {
+    const v = JSON.parse(localStorage.getItem(USER_KEY) || "null");
+    if (v && cleanUserId(v.id) && typeof v.secret === "string" && v.secret) userIdent = { id: cleanUserId(v.id), secret: v.secret, reg: !!v.reg };
+  } catch { /* illeggibile: se ne fa uno nuovo */ }
+  if (!userIdent) { userIdent = { id: newUserId(), secret: newUserSecret() }; saveUser(); }
+  return userIdent;
+}
+function saveUser() { try { localStorage.setItem(USER_KEY, JSON.stringify(userIdent)); } catch { /* resta in memoria */ } }
+function getFriends() {
+  if (!friendsState) { try { friendsState = loadFriendsState(localStorage.getItem(FRIENDS_KEY)); } catch { friendsState = emptyFriends(); } }
+  return friendsState;
+}
+function setFriends(/** @type {any} */ st) {
+  friendsState = st;
+  try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(st)); } catch { /* resta in memoria */ }
+  refreshFriendsBadge();
+  friendsUI?.();
+}
+const pendingRequests = () => Object.keys(getFriends().incoming).length;
+
+/** Il mio profilo pubblico si aggiorna poco dopo ogni cambio (nome, avatar, statistiche). */
+function syncUserSoon() {
+  clearTimeout(userSyncTimer);
+  userSyncTimer = window.setTimeout(syncUser, 1200);
+}
+/** Registra l'ID (la prima volta), scrive il profilo, segna che sono in linea e si mette in ascolto della posta. */
+async function syncUser() {
+  if (!fbDb || !netConnected) return;
+  const me = myUser();
+  const key = userKey(me.secret);
+  try {
+    let ref = fbDb.ref(`${USERS_PATH}/${me.id}`);
+    if (!me.reg) {
+      // Un ID già preso da un altro telefono (rarissimo): se ne sceglie un altro, finché nessuno ha mai visto il nostro.
+      for (let i = 0; i < 6; i++) {
+        const v = (await ref.once("value")).val();
+        if (!v || v.k === key) break;
+        me.id = newUserId(); saveUser();
+        ref = fbDb.ref(`${USERS_PATH}/${me.id}`);
+      }
+    }
+    await ref.update({ ...publicProfileRecord(loadProfile()), k: key, on: true, t: awayStamp() });
+    ref.onDisconnect().update({ on: false, t: awayStamp() });
+    if (!me.reg) { me.reg = true; saveUser(); }
+    watchBox(me.id);
+    refreshFriendsBadge();
+  } catch { /* senza rete o senza permessi: ci si riprova alla prossima connessione */ }
+}
+function watchBox(/** @type {string} */ id) {
+  if (!fbDb || (boxRef && boxId === id)) return;
+  try { boxRef?.off(); } catch { /* già staccato */ }
+  boxId = id;
+  boxRef = fbDb.ref(`${BOX_PATH}/${id}`);
+  boxRef.on("child_added", (/** @type {any} */ snap) => {
+    const raw = snap.val();
+    snap.ref.remove();
+    const m = cleanMail(raw, serverNow());
+    if (m) handleMail(m);
+  });
+}
+/** Una lettera nella posta: cambia la lista, risponde se serve e avvisa. */
+function handleMail(/** @type {any} */ m) {
+  const before = getFriends();
+  const r = applyMail(before, myUser().id, m, serverNow());
+  if (r.state !== before) setFriends(r.state);
+  for (const s of r.send) sendMail(s.to, s.type);
+  const nm = m.name || before.friends[m.from]?.name || "Un giocatore";
+  if (m.type === "req" && r.state.incoming[m.from] && !before.incoming[m.from]) toast(`${nm} ti chiede l'amicizia`);
+  else if ((m.type === "acc" || m.type === "req") && r.state.friends[m.from] && !before.friends[m.from]) toast(`${nm} e tu siete amici`);
+  else if (m.type === "rm" && before.friends[m.from] && !r.state.friends[m.from]) toast(`${nm} ti ha tolto dagli amici`);
+  if (r.invite) showInvite(r.invite);
+}
+/** Spedisce una lettera nella posta di `to`. false se la rete non c'è proprio. */
+function sendMail(/** @type {string} */ to, /** @type {string} */ type, extra = {}) {
+  if (!fbDb) return false;
+  const p = loadProfile();
+  try {
+    fbDb.ref(`${BOX_PATH}/${to}`).push({ type, from: myUser().id, n: String(p.name || "").slice(0, 16), a: p.avatar, t: awayStamp(), ...extra });
+    return true;
+  } catch { return false; }
+}
+/** Cerca un ID: il profilo pubblico o null se non esiste. Lancia se la rete non risponde. */
+async function lookupUser(/** @type {string} */ id) {
+  initNet();
+  if (!fbDb) throw new Error("offline");
+  const snap = await Promise.race([
+    fbDb.ref(`${USERS_PATH}/${id}`).once("value"),
+    new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000)),
+  ]);
+  const v = snap.val();
+  return v && typeof v.k === "string" ? cleanPublicProfile(v) : null;   // senza `k` non è un profilo registrato da un telefono
+}
+/** Un'azione sulla lista (chiedi, accetta, rifiuta, ritira, togli). true se è andata. */
+function friendDo(/** @type {"request"|"accept"|"decline"|"cancel"|"remove"} */ action, /** @type {string} */ id, who = { name: "", avatar: 0 }) {
+  const me = myUser().id, st = getFriends();
+  const r = action === "request" ? friendActions.request(st, me, id, who) : friendActions[action](st, me, id);
+  if (r.error) { toast(r.error); return false; }
+  if (r.send.length && !fbDb) { toast("Serve la connessione."); return false; }
+  setFriends(r.state);
+  for (const s of r.send) sendMail(s.to, s.type);
+  return true;
+}
+
+// I profili degli amici in diretta (in linea, statistiche): si ascoltano solo mentre il foglio Amici è aperto.
+function watchLive() {
+  if (!fbDb) return;
+  for (const id of Object.keys(getFriends().friends)) {
+    if (liveRefs.has(id)) continue;
+    const ref = fbDb.ref(`${USERS_PATH}/${id}`);
+    liveRefs.set(id, ref);
+    ref.on("value", (/** @type {any} */ snap) => {
+      const prof = snap.val() && typeof snap.val().k === "string" ? cleanPublicProfile(snap.val()) : null;
+      friendsLive[id] = prof;
+      const st = getFriends(), cur = st.friends[id];
+      // Se ha cambiato nome o avatar, la lista sul telefono lo segue.
+      if (prof && cur && (cur.name !== prof.name || cur.avatar !== prof.avatar) && prof.name) {
+        setFriends({ ...st, friends: { ...st.friends, [id]: { ...cur, name: prof.name, avatar: prof.avatar } } });
+      } else friendsUI?.();
+    });
+  }
+}
+function unwatchLive() {
+  for (const ref of liveRefs.values()) { try { ref.off(); } catch { /* già staccato */ } }
+  liveRefs.clear();
+}
+
+function refreshFriendsBadge() {
+  const n = pendingRequests();
+  document.querySelectorAll(".fr-badge").forEach((b) => { b.textContent = String(n); b.classList.toggle("on", n > 0); });
+  document.querySelectorAll(".hc-uid").forEach((u) => { u.textContent = `ID ${formatUserId(myUser().id)}`; });
+}
+
+const friendFace = (/** @type {number} */ avatar) => el("span", { class: "bp-face sm" }, faceNode(avatar, "bp-img"));
+const statsLine = (/** @type {any} */ p) => `${p.games} ${p.games === 1 ? "partita" : "partite"} · ${p.wins} ${p.wins === 1 ? "vittoria" : "vittorie"}`;
+
+/** Foglio "Amici": cerca per ID, richieste ricevute e inviate, lista. */
+function openFriends() {
+  initNet();
+  let bg;
+  const close = () => { friendsUI = null; unwatchLive(); closeSheet(bg); refreshFriendsBadge(); };
+  const result = el("div", { class: "fr-result", "aria-live": "polite" });
+  const idIn = el("input", { type: "text", maxlength: "8", placeholder: "ID dell'amico, per esempio ABC·22K", "aria-label": "ID dell'amico", autocomplete: "off", autocapitalize: "characters", spellcheck: "false",
+    style: "text-transform:uppercase", onkeydown: (e) => { if (e.key === "Enter") search(); } });
+  const note = (/** @type {string} */ t, err = false) => result.replaceChildren(el("p", { class: "hidden-msg" + (err ? " err" : "") }, t));
+  const search = async () => {
+    const id = cleanUserId(idIn.value);
+    if (!id) { note("Un ID ha 6 caratteri, lettere e cifre (niente I, L, O, 0, 1).", true); return; }
+    if (id === myUser().id) { note("Questo è il tuo ID: dallo a un amico.", true); return; }
+    note("Cerco…");
+    let prof;
+    try { prof = await lookupUser(id); } catch (err) {
+      note(/permission/i.test(String(err?.code ?? err?.message ?? "")) ? "Il servizio degli amici non è attivo: le regole del database non lo permettono (vedi il README)." : "Non riesco a collegarmi: serve la connessione.", true);
+      return;
+    }
+    if (!prof) { note("Nessun giocatore con questo ID.", true); return; }
+    const st = getFriends();
+    const act = st.friends[id] ? el("button", { type: "button", class: "ghost", disabled: true }, "Già amici")
+      : st.outgoing[id] ? el("button", { type: "button", class: "ghost", disabled: true }, "Richiesta inviata")
+        : st.incoming[id] ? el("button", { type: "button", class: "primary", onclick: () => { if (friendDo("accept", id)) { note(`${prof.name || "Il giocatore"} è tuo amico.`); } } }, "Accetta")
+          : el("button", { type: "button", class: "primary", onclick: () => { if (friendDo("request", id, { name: prof.name, avatar: prof.avatar })) { note("Richiesta inviata: aspetta che la accetti."); } } }, "Aggiungi");
+    result.replaceChildren(el("div", { class: "nrow botrow fr-found" }, friendFace(prof.avatar),
+      el("span", { class: "bot-n" }, el("b", {}, prof.name || "Senza nome"), el("small", {}, statsLine(prof))), act));
+  };
+  const list = el("div", { class: "fr-list" });
+  const row = (/** @type {string} */ id, /** @type {any} */ e, /** @type {Node[]} */ right, /** @type {string} */ sub, /** @type {(() => void)|null} */ open = null) =>
+    el(open ? "button" : "div", { class: "nrow botrow fr-row", type: open ? "button" : undefined, onclick: open ?? undefined, "aria-label": open ? `Scheda di ${e.name || id}` : undefined },
+      friendFace(e.avatar),
+      el("span", { class: "bot-n" }, el("b", {}, e.name || "Senza nome"), el("small", {}, sub)),
+      ...right);
+  const paint = () => {
+    if (bg && !bg.isConnected) { friendsUI = null; unwatchLive(); return; }   // il foglio si è chiuso (Indietro, tocco fuori): si smette di ascoltare
+    const st = getFriends(), kids = [];
+    const inc = Object.entries(st.incoming), out = Object.entries(st.outgoing);
+    if (inc.length) {
+      kids.push(el("span", { class: "label" }, `Richieste ricevute (${inc.length})`));
+      for (const [id, e] of inc) kids.push(row(id, e, [
+        el("button", { type: "button", class: "primary sm", onclick: () => friendDo("accept", id) }, "Accetta"),
+        el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("decline", id) }, "Rifiuta")], `ID ${formatUserId(id)}`));
+    }
+    if (out.length) {
+      kids.push(el("span", { class: "label" }, `Richieste inviate (${out.length})`));
+      for (const [id, e] of out) kids.push(row(id, e, [el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("cancel", id) }, "Annulla")], "In attesa di risposta"));
+    }
+    const fr = sortedFriends(st, friendsLive);
+    kids.push(el("span", { class: "label" }, `Amici (${fr.length})`));
+    if (!fr.length) kids.push(el("p", { class: "hidden-msg" }, "Ancora nessuno. Cerca un amico con il suo ID, oppure dagli il tuo: lo trovi nel profilo."));
+    for (const f of fr) {
+      const live = f.live;
+      const e = { name: live?.name || f.name, avatar: live ? live.avatar : f.avatar };
+      kids.push(row(f.id, e, [el("span", { class: "dot" + (live?.on ? " on" : ""), title: live?.on ? "In linea" : "Non in linea" })],
+        live?.on ? "In linea" : "Non in linea", () => openFriendCard(f.id)));
+    }
+    list.replaceChildren(...kids);
+    watchLive();
+  };
+  friendsUI = paint;
+  paint();
+  bg = openSheet({
+    title: "Amici",
+    body: [
+      el("span", { class: "label" }, "Aggiungi un amico"),
+      el("div", { class: "fr-search" }, idIn, el("button", { type: "button", onclick: search }, "Cerca")),
+      result, list,
+      el("p", { class: "hidden-msg" }, `Il tuo ID è ${formatUserId(myUser().id)}. Le richieste arrivano quando l'altro apre l'app.`),
+    ],
+    actions: [primaryBtn("Chiudi", close)],
+  });
+}
+
+/** La scheda di un amico: avatar, nome, se è in linea e i suoi record. Da qui lo si invita in stanza o lo si toglie. */
+function openFriendCard(/** @type {string} */ id) {
+  const f = getFriends().friends[id];
+  if (!f) return;
+  let bg;
+  const close = () => closeSheet(bg);
+  const box = el("div", { class: "fr-card" });
+  const paint = () => {
+    const cur = getFriends().friends[id] ?? f;
+    const live = friendsLive[id];
+    const idx = live ? live.avatar : cur.avatar;
+    const av = avatarAt(idx);
+    const nums = live ? [["Partite", live.games], ["Vittorie", live.wins], ["Round", live.rounds], ["Memory", live.jolly]] : null;
+    const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${live?.name || cur.name}` },
+      el("div", { class: "pcs-top" },
+        av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
+        el("div", { class: "pcs-tags" }, el("span", { class: "pcs-tag" }, live?.on ? "In linea" : "Non in linea"), el("span", { class: "pcs-tag" }, `ID ${formatUserId(id)}`)),
+        el("div", { class: "pcs-name display" }, live?.name || cur.name || "Senza nome")),
+      nums ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
+        : el("p", { class: "pcs-none" }, "Record non disponibili (serve la connessione)."));
+    applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+    box.replaceChildren(card);
+  };
+  paint();
+  // I record si leggono dal database (anche se il foglio Amici è chiuso).
+  lookupUser(id).then((p) => { if (p) { friendsLive[id] = p; if (document.body.contains(box)) paint(); } }).catch(() => {});
+  const canInvite = !!hostRoom && !!online && !online.state?.game;
+  bg = openSheet({
+    title: "Scheda dell'amico",
+    body: [box, el("div", { class: "fr-actions" },
+      canInvite ? el("button", { type: "button", class: "primary", onclick: () => { inviteFriend(id); } }, "Invita nella mia stanza") : null,
+      el("button", { type: "button", class: "ghost danger", onclick: () => {
+        let bg2;
+        const c2 = () => closeSheet(bg2);
+        bg2 = openSheet({ title: `Togliere ${f.name || "questo amico"}?`, body: [el("p", { class: "hidden-msg" }, "Sparisce dai tuoi amici e anche tu dai suoi.")],
+          actions: [cancelBtn(c2), el("button", { type: "button", class: "primary", onclick: () => { c2(); if (friendDo("remove", id)) close(); } }, "Togli")] });
+      } }, "Togli dagli amici"))],
+    actions: [primaryBtn("Chiudi", close)],
+  });
+}
+
+/** Invita un amico nella stanza che ospito (se è in sala d'attesa). L'invito dura pochi minuti e arriva se ha l'app aperta. */
+function inviteFriend(/** @type {string} */ id) {
+  const info = hostRoom && hostCode ? hostRoom.info(hostCode) : null;
+  if (!info || info.started) { toast("Puoi invitare finché la partita non è iniziata."); return false; }
+  if (!sendMail(id, "inv", { code: hostCode, title: info.title, locked: info.locked ? 1 : 0 })) { toast("Serve la connessione."); return false; }
+  toast("Invito mandato: lo vede se ha l'app aperta.");
+  return true;
+}
+/** Scelta di chi invitare, dalla sala d'attesa. */
+function openInvitePicker() {
+  let bg;
+  const close = () => { friendsUI = null; unwatchLive(); closeSheet(bg); };
+  const list = el("div", { class: "fr-list" });
+  const sent = new Set();
+  const paint = () => {
+    if (bg && !bg.isConnected) { friendsUI = null; unwatchLive(); return; }
+    const fr = sortedFriends(getFriends(), friendsLive);
+    if (!fr.length) { list.replaceChildren(el("p", { class: "hidden-msg" }, "Non hai ancora amici: aggiungili dal tuo profilo, con il loro ID.")); return; }
+    list.replaceChildren(...fr.map((f) => el("div", { class: "nrow botrow fr-row" },
+      friendFace(f.live ? f.live.avatar : f.avatar),
+      el("span", { class: "bot-n" }, el("b", {}, f.live?.name || f.name || "Senza nome"), el("small", {}, f.live?.on ? "In linea" : "Non in linea")),
+      el("button", { type: "button", class: "sm" + (sent.has(f.id) ? " ghost" : " primary"), disabled: sent.has(f.id), onclick: () => { if (inviteFriend(f.id)) { sent.add(f.id); paint(); } } }, sent.has(f.id) ? "Invitato" : "Invita"))));
+    watchLive();
+  };
+  friendsUI = paint;
+  paint();
+  bg = openSheet({ title: "Invita un amico", body: [el("p", { class: "hidden-msg" }, "L'invito dura pochi minuti e arriva a chi ha l'app aperta."), list], actions: [primaryBtn("Chiudi", close)] });
+}
+
+/** Mi hanno invitato in una stanza (solo da un amico, fresco): si può entrare o lasciar perdere. */
+function showInvite(/** @type {any} */ inv) {
+  if (online || inGame()) { toast(`${inv.name} ti invita nella stanza ${inv.code}`); return; }
+  Sound.play("tap");
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: `${inv.name} ti invita`,
+    body: [el("p", { class: "hidden-msg" }, `«${inv.title || "Stanza"}» · codice ${inv.code}${inv.locked ? " · privata: serve la password" : ""}`)],
+    actions: [cancelBtn(close), primaryBtn("Entra", () => {
+      close();
+      const name = currentOnlineName();
+      if (inv.locked) askRoomPassword(inv.code, name, "", "online");
+      else if (name) startJoin(inv.code, name, "", "online");
+      else askNameThenJoin(inv.code);
+    })] });
 }
 
 function showHome() {
@@ -5089,7 +5713,7 @@ const twistList = (kinds) => {
   return n.length > 1 ? `${n.slice(0, -1).join(", ")} o ${n[n.length - 1]}` : (n[0] ?? "");
 };
 const twistHint = (v, kinds) => (v === 0 ? "Tutti i turni seguono le regole di sempre."
-  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: ${twistList(kinds)}. Un'icona sulla carta nera lo dice a tutti: toccandola si legge la regola.`);
+  : `${v >= 2 ? "Spesso" : "Ogni tanto"} un turno cambia regola: ${twistList(kinds)}. Un'icona sopra la mano lo dice a tutti: toccandola si legge la regola.`);
 const twistSeg = (current, set) => el("div", { class: "seg" }, TWIST_CHOICES.map(([label, v]) => el("button", {
   type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
 /** Le varianti si accendono e spengono una per una; ne resta sempre almeno una (per non averne c'è "Mai").
@@ -5109,9 +5733,9 @@ const twistKindsRow = (current, set) => {
   }));
 };
 
-function subHead(title) {
+function subHead(title, back = "home") {
   return el("div", { class: "subhead" },
-    el("button", { type: "button", class: "ghost back", onclick: () => { homeTab = "home"; setup(); } }, "← Home"),
+    el("button", { type: "button", class: "ghost back", onclick: () => { homeTab = back; setup(); } }, back === "online" ? "← Online" : "← Home"),
     el("h2", { class: "display" }, title));
 }
 
@@ -5150,13 +5774,14 @@ function localPanel() {
       : "Servono almeno 3 giocatori: aggiungi dei bot se siete meno.";
   };
 
-  // Il nome che avrà ogni bot, se non ne scegli un altro: quello del suo personaggio (dipende dall'avatar che gli toccherà).
-  const plannedBots = localBotNames(cfg.names.length, cfg.bots.length + 1);
-  // I bot si gestiscono come i giocatori: il nome si modifica direttamente nella riga.
-  const botRows = () => cfg.bots.map((n, i) => el("div", { class: "nrow" },
-    el("input", { type: "text", value: n, maxlength: "16", placeholder: plannedBots[i] ?? "Nome del bot", "aria-label": `Nome bot ${i + 1}`,
-      oninput: (e) => { cfg.bots[i] = e.target.value; refresh(); } }),
-    el("button", { type: "button", class: "ghost", "aria-label": "Togli bot", onclick: () => { cfg.bots.splice(i, 1); setup(); } }, "✕")));
+  // I bot si scelgono per personaggio: una riga con il volto tondo, il nome del personaggio e il suo umorismo.
+  const botRows = () => cfg.bots.map((_, i) => {
+    const av = cfg.botAv[i], persona = personaFor(av), humor = HUMORS[persona.humor];
+    return el("div", { class: "nrow botrow" },
+      el("span", { class: "bp-face sm" }, faceNode(av, "bp-img")),
+      el("span", { class: "bot-n" }, el("b", {}, persona.breve), el("small", {}, `Umorismo ${humor.nome.toLowerCase()}`)),
+      el("button", { type: "button", class: "ghost", "aria-label": `Togli ${persona.breve}`, onclick: () => { cfg.bots.splice(i, 1); cfg.botAv.splice(i, 1); setup(); } }, "✕"));
+  });
 
   const nameRows = () => cfg.names.map((n, i) => el("div", { class: "nrow" },
     el("input", { type: "text", value: n, maxlength: "16", placeholder: i === 0 ? "Il tuo nome" : `Giocatore ${i + 1}`, "aria-label": `Nome giocatore ${i + 1}`,
@@ -5176,7 +5801,8 @@ function localPanel() {
     cfg.names.length < MAX_HUMANS ? el("button", { type: "button", class: "ghost", onclick: () => { cfg.names.push(""); setup(); } }, "+ Aggiungi persona") : null,
     cfg.bots.length ? el("span", { class: "label" }, "Bot") : null,
     cfg.bots.length ? el("div", { class: "names" }, botRows()) : null,
-    cfg.names.length + cfg.bots.length < 10 ? el("button", { type: "button", class: "ghost", onclick: () => askBotName(plannedBots[cfg.bots.length] ?? "", (name) => { cfg.bots.push(name); setup(); }) }, "+ Aggiungi bot") : null,
+    cfg.names.length + cfg.bots.length < 10 ? el("button", { type: "button", class: "ghost",
+      onclick: () => pickBot(new Set([loadProfile().avatar, ...cfg.botAv]), (av) => { cfg.bots.push(""); cfg.botAv.push(av); setup(); }) }, "+ Aggiungi bot") : null,
     el("span", { class: "label" }, "Vittoria · decidetela prima di iniziare"),
     el("div", { class: "seg" }, winBtns),
     el("span", { class: "label" }, "Cambia mano · carte nuove"),
@@ -5194,34 +5820,31 @@ function localPanel() {
 
 // Il primo giocatore ha l'avatar del suo profilo; gli altri (persone e bot) ne prendono uno diverso, finché ce ne sono.
 /** @param {string[]} ids @returns {Record<string, number>} */
-function assignLocalAvatars(ids) {
+function assignLocalAvatars(ids, want = {}) {
   /** @type {Record<string, number>} */
   const out = {};
-  const used = new Set(); let next = 0;
-  ids.forEach((id, i) => {
-    let a = i === 0 ? loadProfile().avatar : -1;
-    if (a < 0 || used.has(a)) { while (used.has(next % AVATARS.length) && used.size < AVATARS.length) next++; a = next % AVATARS.length; next++; }
-    used.add(a); out[id] = a;
-  });
-  return out;
-}
-/** I nomi (dei personaggi) che avranno i bot di una partita locale con questi numeri. */
-function localBotNames(humans, bots) {
-  const hs = Array.from({ length: humans }, (_, i) => `h${i}`), bs = Array.from({ length: bots }, (_, i) => `b${i}`);
-  const av = assignLocalAvatars([...hs, ...bs]);
-  return bs.map((id) => personaFor(av[id]).breve);
-}
-/** L'avatar che la stanza darà al prossimo bot: il primo libero (stessa regola di pickAvatar nella stanza). */
-function nextRoomAvatar(players) {
+  const used = new Set();
   const n = AVATARS.length;
-  for (let i = 0; i < n; i++) if (!players.some((p) => p.avatar === i)) return i;
-  return players.length % n;
+  // Il primo giocatore ha l'avatar del suo profilo; poi i bot hanno quello scelto (se è libero); gli altri prendono i primi liberi.
+  if (ids.length) { const a = loadProfile().avatar; out[ids[0]] = a; used.add(a); }
+  for (const id of ids) {
+    const a = want[id];
+    if (!(id in out) && Number.isInteger(a) && a >= 0 && a < n && !used.has(a)) { out[id] = a; used.add(a); }
+  }
+  let next = 0;
+  for (const id of ids) {
+    if (id in out) continue;
+    while (used.has(next % n) && used.size < n) next++;
+    const a = next % n; next++;
+    used.add(a); out[id] = a;
+  }
+  return out;
 }
 
 /**
  * Parte la partita locale. Senza argomenti usa le scelte fatte nella schermata Locale; con `over` (la partita di prova del tutorial)
  * usa quelle e basta: niente nome salvato nel profilo, niente statistiche.
- * @param {{names: string[], bots: string[], winScore: number, reshuffles: number, twists?: number, twistKinds?: string[], firstJudge?: number}|null} [over]
+ * @param {{names: string[], bots: string[], botAv?: number[], winScore: number, reshuffles: number, twists?: number, twistKinds?: string[], firstJudge?: number}|null} [over]
  */
 function start(over = null) {
   dropFocus();   // un nome appena scritto: la tastiera non deve restare aperta (né ricomparire) in partita
@@ -5232,7 +5855,10 @@ function start(over = null) {
   if (!over && names[0] !== "Tu" && !names[0].startsWith("Giocatore ")) rememberName(names[0]);   // il profilo non ha ancora un nome: questo diventa il suo
   /** @type {import("../types/cah.js").PlayerInput[]} */
   const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...c.bots.map((n, i) => ({ id: `b${i}`, name: n.trim(), isBot: true }))];
-  localAvatars = assignLocalAvatars(players.map((p) => p.id));
+  /** @type {Record<string, number>} */
+  const wantAv = {};
+  (c.botAv ?? []).forEach((a, i) => { if (Number.isInteger(a)) wantAv[`b${i}`] = a; });   // il personaggio scelto per ogni bot
+  localAvatars = assignLocalAvatars(players.map((p) => p.id), wantAv);
   // Un bot senza nome (o con il nome di un personaggio) si chiama come il suo personaggio; due uguali si distinguono con un numero.
   for (const p of players) {
     if (!p.isBot) continue;
@@ -6729,11 +7355,10 @@ function previewWhites(s) {
  */
 function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false, covered = false } = {}) {
   if (covered) {
-    // Al buio: si sa solo quante risposte servono (il numero sta in fondo), la domanda si scopre quando tutti hanno risposto.
+    // Al buio: solo un punto di domanda arancione e, in fondo, quante risposte servono (così si sa quante carte scegliere); la spiegazione sta nell'icona del round speciale.
     return el("div", { class: "black-wrap" },
       el("div", { class: "black covered", role: "region", "aria-label": "Carta nera coperta" },
-        el("div", { class: "text" }, el("span", { class: "cv-q", "aria-hidden": "true" }, "?"), el("span", { class: "cv-t" }, "Carta coperta"),
-          el("span", { class: "cv-s" }, "La domanda si scopre quando tutti hanno risposto.")),
+        el("div", { class: "text" }, el("span", { class: "cv-q", "aria-hidden": "true" }, "?")),
         el("div", { class: "foot" }, catIcon(BLACK_CATS[Math.min(3, Math.max(1, s.black.blanks)) - 1], "cat-ico"),
           el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")),
           turn ? turnTag(s, "turn-no") : null)));
@@ -6777,7 +7402,8 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
         el("span", {}, label ?? (s.black.blanks > 1 ? `${s.black.blanks} risposte` : "1 risposta")),
         turn ? turnTag(s, "turn-no") : null)));
 }
-// Round speciali: l'icona nell'angolo della carta nera (si apre toccandola) dice a tutti quale regola vale in questo turno; a turno concluso racconta com'è andata.
+// Round speciali: un'icona grande come il tondo del cambia mano, sulla stessa fascia sopra la mano (a sinistra); toccandola, a destra compare il testo con la regola
+// (a turno concluso racconta com'è andata).
 const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
 const DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>';
 /** @type {Record<string, {name: string, phrase: string, short: string, rule: string, glyph?: string, svg?: string}>} */
@@ -6787,8 +7413,7 @@ const TWIST_INFO = {
   steal: { name: "Ruba punto", phrase: "ruba punto", short: "Rubi un punto a chi è avanti", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
   blind: { name: "Al buio", phrase: "carta al buio", short: "Carta nera coperta", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
 };
-// Round speciale: un'icona piccola sopra la scena (non sposta nulla). Il fumetto con la regola si apre solo toccando l'icona
-// e si richiude da solo dopo qualche secondo, toccando fuori o cambiando turno.
+// Il testo con la regola si apre solo toccando l'icona e si richiude da solo dopo qualche secondo, toccando fuori o cambiando turno. Non sposta mai nulla.
 let twistOpen = false;
 /** @type {ReturnType<typeof setTimeout>|null} */
 let twistTimer = null;
@@ -6826,8 +7451,7 @@ function twistBanner(s) {
   return el("div", { class: "twist" + (twistOpen ? " open" : "") + (pulse ? " pulse" : ""), onclick: (/** @type {Event} */ e) => e.stopPropagation() },
     el("button", { type: "button", class: "tw-btn", "aria-expanded": twistOpen ? "true" : "false", "aria-label": `Round speciale: ${t.name}. ${rule}`, title: t.name, onclick: toggleTwist },
       el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph)),
-    el("div", { class: "tw-pop", role: "status", onclick: closeTwist },
-      el("span", { class: "tw-k" }, "Round speciale"), el("b", {}, t.name), el("small", {}, rule)));
+    el("div", { class: "tw-pop", role: "status", onclick: closeTwist }, el("b", {}, t.name), el("small", {}, rule)));
 }
 // "Turno 7": solo la scritta, discreta. Le partite finiscono quando qualcuno arriva al punteggio, quindi il totale dei turni non si conosce.
 function turnTag(s, cls) {
@@ -7193,16 +7817,21 @@ function render() {
 
   // Cambia mano: sopra la mano, finché hai da rispondere. Un tondo come il volto dei giocatori: il simbolo è arancione e il numerino in alto dice
   // quanti cambi restano (∞ se si può a ogni turno, una volta). Esaurito, o già usato in questo turno, il tondo diventa grigio. Alla conferma scarta tutto.
-  let reshuffleRow = null;
-  if (rail && s.phase === "playing" && !isJudge && !me.hasPlayed && s.reshuffleRule > 0) {
+  const twistNode = twistBanner(s);   // l'icona del round speciale (null se il turno è normale)
+  const toolsOn = !!rail && s.phase === "playing" && !isJudge && !me.hasPlayed;
+  let reshuffleBtn = null;
+  if (toolsOn && s.reshuffleRule > 0) {
     const left = s.reshufflesLeft, unlimited = s.reshuffleRule >= 99, can = !!s.canReshuffle;
     const said = can ? (unlimited ? "Cambia mano, una volta a turno" : `Cambia mano, ${left} ${left === 1 ? "cambio rimasto" : "cambi rimasti"}`)
       : s.reshuffledNow ? `Mano cambiata in questo turno${unlimited ? "" : `, ${left} ${left === 1 ? "cambio rimasto" : "cambi rimasti"}`}` : "Cambi finiti";
-    reshuffleRow = el("div", { class: "rail-tools" },
-      el("button", { type: "button", class: "reshuffle", disabled: !can, "aria-label": said, title: said, onclick: () => askReshuffle(me.id, left, unlimited) },
-        svgNode(CHANGE_SVG),
-        el("span", { class: "rs-badge" + (unlimited ? " inf" : ""), "aria-hidden": "true" }, unlimited ? "∞" : String(left))));
+    reshuffleBtn = el("button", { type: "button", class: "reshuffle", disabled: !can, "aria-label": said, title: said, onclick: () => askReshuffle(me.id, left, unlimited) },
+      svgNode(CHANGE_SVG),
+      el("span", { class: "rs-badge" + (unlimited ? " inf" : ""), "aria-hidden": "true" }, unlimited ? "∞" : String(left)));
   }
+  // Un'unica fascia: a sinistra l'icona del round speciale, a destra il cambia mano (stessa grandezza, stessa altezza). Sopra la mano quando c'è;
+  // nelle altre fasi del turno (il Re che aspetta o giudica, la pausa) la fascia sta in cima al fondo dello schermo, con la sola icona.
+  const reshuffleRow = toolsOn && (reshuffleBtn || twistNode) ? el("div", { class: "rail-tools" }, twistNode, reshuffleBtn) : null;
+  const twistStrip = !toolsOn && twistNode ? el("div", { class: "rail-tools" }, twistNode) : null;
   const railBlock = rail ? el("div", { class: "col rail-block", style: "gap:6px" },
     railLabel ? el("span", { class: "label" }, railLabel) : null,
     reshuffleRow,
@@ -7232,15 +7861,11 @@ function render() {
   const oldRow = app.querySelector(".combo-row");
   comboScroll = oldRow ? oldRow.scrollLeft : null;
   const oldLeft = app.querySelector(".reshuffle .rs-badge")?.textContent;
-  // L'icona del round speciale sta nell'angolo della carta nera; dove non c'è (carte affiancate) sta nell'angolo della scena.
-  const twistNode = twistBanner(s);
-  const twistCard = twistNode && mainCard && mainCard.classList.contains("black-wrap") ? mainCard.querySelector(".black") : null;
-  if (twistNode && twistCard) twistCard.append(twistNode);
   app.replaceChildren(
-    el("div", { class: "game" },
+    el("div", { class: "game", onclick: () => { if (twistOpen) closeTwist(); } },
       el("header", { class: "hud" }, boardWrap(board)),
-      el("main", { class: "stage", onclick: () => { if (twistOpen) closeTwist(); } }, twistCard ? null : twistNode, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
-      el("footer", { class: "dock" }, actions, railBlock),
+      el("main", { class: "stage" }, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
+      el("footer", { class: "dock" }, twistStrip, actions, railBlock),
       who));
   // Il numerino dei cambi che scende fa un piccolo balzo.
   const newLeft = app.querySelector(".reshuffle .rs-badge");
@@ -7369,6 +7994,26 @@ let onlineName = "";
 let onlineNameFor = "";   // il nome del profilo nel momento in cui si è scritto quello della stanza: se poi il profilo cambia, vale il profilo
 let onlineError = "";
 
+// L'elenco delle stanze: ogni stanza ospitata pubblica una riga leggera (nome, ospite, quanti sono, se è privata, se la partita è iniziata) in
+// rooms/_lobby/<codice>. La riga sparisce quando la stanza si chiude o l'ospite cade (onDisconnect) e si rinnova ogni pochi minuti, così un
+// telefono morto non lascia stanze fantasma. Sta sotto "rooms" per lo stesso motivo del codice dei mazzi: di norma le regole del database lo permettono già.
+const LOBBY_PATH = "rooms/_lobby";
+const LOBBY_BEAT_MS = 4 * 60 * 1000;     // ogni quanto l'ospite rinnova la riga
+const LOBBY_STALE_MS = 15 * 60 * 1000;   // una riga più vecchia di così non si mostra (l'ospite è sparito senza salutare)
+let lobbySig = "";        // l'ultima riga pubblicata: si riscrive solo se cambia
+let lobbyTimer = 0;
+let lobbyBeat = 0;
+let serverOffset = 0;     // differenza tra l'ora del server e quella del telefono
+const serverNow = () => Date.now() + serverOffset;
+const LOBBY_VIS_KEY = "cah-room-vis";
+/** @type {"public"|"private"} */
+let newRoomVis = (() => { try { return localStorage.getItem(LOBBY_VIS_KEY) === "private" ? "private" : "public"; } catch { return "public"; } })();
+let newRoomPw = "";       // la password che l'ospite ha scelto per la stanza (solo in memoria: in rete va solo l'impronta)
+let hostPwPlain = "";     // e quella della stanza aperta, per ricordargliela nella sala d'attesa
+let joinFrom = "online";  // da dove si è tentato di entrare ("online" o "rooms"): lì si torna se non si entra
+/** @type {{code: string, name: string, hadPw: boolean}|null} */
+let joinTry = null;
+
 // La sessione (stanza + token) sta nella memoria del telefono, non solo della scheda: se l'app viene chiusa per sbaglio, riaprendola
 // si rientra in stanza da soli. { code, token, host: la stanza è ospitata da questo telefono, left: sono uscito io (si rientra dalla Home), t: ultimo uso }.
 const SESSION_TTL_MS = 3 * 60 * 60 * 1000;
@@ -7464,9 +8109,10 @@ function initNet() {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     fbDb = firebase.database();
+    try { fbDb.ref(".info/serverTimeOffset").on("value", (o) => { serverOffset = Number(o.val()) || 0; }); } catch { /* senza scarto vale l'ora del telefono */ }
     fbDb.ref(".info/connected").on("value", (s) => {
       netConnected = !!s.val();
-      if (netConnected) restoreNet();
+      if (netConnected) { restoreNet(); syncUser(); }
       if (online) { online.offline = !netConnected; render(); }
     });
   } catch { fbDb = null; }
@@ -7482,10 +8128,44 @@ function hostConn(id) {
   return c;
 }
 
+// Pubblica (o rinnova) la riga della stanza nell'elenco. Senza force si riscrive solo se qualcosa è cambiato.
+function publishLobby(force = false) {
+  if (!fbDb || !hostRoom || !hostCode) return;
+  const info = hostRoom.info(hostCode);
+  if (!info) return;
+  const entry = { title: info.title, host: info.host, avatar: info.avatar, players: info.players, max: info.max, started: info.started ? 1 : 0, locked: info.locked ? 1 : 0 };
+  const sig = JSON.stringify(entry);
+  if (!force && sig === lobbySig) return;
+  lobbySig = sig;
+  try {
+    const ref = fbDb.ref(`${LOBBY_PATH}/${hostCode}`);
+    ref.onDisconnect().remove();
+    ref.set({ ...entry, t: awayStamp() }).catch(() => { lobbySig = ""; });
+  } catch { lobbySig = ""; }
+}
+function publishLobbySoon() {
+  if (lobbyTimer) return;
+  lobbyTimer = window.setTimeout(() => { lobbyTimer = 0; publishLobby(); }, 400);
+}
+function unpublishLobby(code) {
+  clearTimeout(lobbyTimer); lobbyTimer = 0;
+  clearInterval(lobbyBeat); lobbyBeat = 0;
+  lobbySig = "";
+  if (!fbDb || !code) return;
+  try {
+    const ref = fbDb.ref(`${LOBBY_PATH}/${code}`);
+    ref.onDisconnect().cancel();
+    ref.remove();
+  } catch { /* la riga scade da sola */ }
+}
+
 // snap: la stanza salvata, se l'app è stata chiusa e riaperta (vedi resumeSaved).
 async function startHosting(code, snap = null) {
   hostCode = code;
-  hostRoom = createRoomHost({ cards: withOverrides(CARDS), turnSeconds: 60, onRoomGone: () => {}, onChange: saveHostSoon });
+  lobbySig = "";
+  hostRoom = createRoomHost({ cards: withOverrides(CARDS), turnSeconds: 60, onRoomGone: () => {}, onChange: () => { saveHostSoon(); publishLobbySoon(); } });
+  clearInterval(lobbyBeat);
+  lobbyBeat = window.setInterval(() => publishLobby(true), LOBBY_BEAT_MS);
   hostSelf = hostRoom.connection(netId(), (raw) => { try { onMessage(JSON.parse(raw)); } catch { /* ignorato */ } });
   const base = fbDb.ref(`rooms/${code}`);
   if (snap) {
@@ -7506,7 +8186,7 @@ async function startHosting(code, snap = null) {
   });
 }
 
-async function createRoom(name) {
+async function createRoom(name, vis = {}) {
   initNet();
   if (!fbDb) throw new Error("Online non disponibile su questo telefono.");
   let code = "";
@@ -7520,7 +8200,9 @@ async function createRoom(name) {
   ref.onDisconnect().update({ hostAway: awayStamp() }); // se l'ospite cade, la stanza resta e i giocatori aspettano
   await ref.set({ host: netId(), created: Date.now() });
   await startHosting(code);
-  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar, stats: profileStats() });
+  const pwHash = vis.visibility === "private" ? roomPwHash(code, vis.pw ?? "") : undefined;
+  hostPwPlain = vis.visibility === "private" ? String(vis.pw ?? "") : "";
+  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar, stats: profileStats(), visibility: vis.visibility ?? "public", pw: pwHash });
   joinedCode = null;
   if (online) online.code = code;
 }
@@ -7565,7 +8247,7 @@ function connectTo(code) {
 }
 let lastHostState = "here";
 
-async function joinRoom(code, name) {
+async function joinRoom(code, name, password = "") {
   initNet();
   if (!fbDb) throw new Error("Online non disponibile su questo telefono.");
   const snap = await fbDb.ref(`rooms/${code}`).once("value");
@@ -7573,7 +8255,8 @@ async function joinRoom(code, name) {
   if (hostState(snap.val().hostAway) === "gone") throw new Error("La stanza non è più attiva");
   connectTo(code);
   online = { code, you: null, state: null, offline: false, winScore: onlineWin };
-  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats() });
+  joinTry = { code, name, hadPw: !!password };
+  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats(), pw: password ? roomPwHash(code, password) : undefined });
   setTimeout(() => {
     if (online && !online.you && joinedCode === code) {
       onlineError = "La stanza non risponde: l'ospite potrebbe avere chiuso l'app.";
@@ -7592,6 +8275,7 @@ function netSend(obj) {
 // Esce dalla stanza: chi ospita la chiude per tutti; gli altri lasciano il proprio posto.
 function leaveNet() {
   if (hostCode && fbDb) {
+    unpublishLobby(hostCode);
     const ref = fbDb.ref(`rooms/${hostCode}`);
     ref.onDisconnect().cancel();
     ref.off();
@@ -7609,6 +8293,7 @@ function leaveNet() {
   if (hostRoom) clearHostSnap();
   clearTimeout(resumeTimer); resumeTimer = 0; resumeTries = 0;
   hostRoom = null; hostSelf = null; hostCode = null; hostConns.clear();
+  hostPwPlain = ""; joinTry = null; lobbyPrivPending = false;
   joinedCode = null;
   noticeSeen = -1;
 }
@@ -7622,6 +8307,7 @@ function restoreNet() {
       const ref = fbDb.ref(`rooms/${hostCode}`);
       ref.update({ host: netId(), hostAway: null });
       ref.onDisconnect().update({ hostAway: awayStamp() });
+      publishLobby(true);   // la riga dell'elenco cade con la connessione: si rimette
       hostRoom.refresh();
     }
     if (joinedCode && !hostRoom) {
@@ -7689,6 +8375,7 @@ const NOTICE_TEXT = {
   away: (n) => `${n} ha lasciato la stanza · può rientrare`,
   back: (n) => `${n} è rientrato`,
   stopped: (n) => `${n} ha interrotto la partita`,
+  kicked: (n) => `${n} è stato espulso dalla stanza`,
 };
 function showNotices(/** @type {any} */ m, first) {
   const list = Array.isArray(m.notices) ? m.notices : [];
@@ -7724,8 +8411,27 @@ function onMessage(m) {
       toast("Non sei più in quella stanza.");
       return;
     }
+    // Un tentativo di entrare respinto dall'ospite (password, stanza piena, partita iniziata, esclusione): si torna da dove si era partiti.
+    if (online && !online.you && joinTry && joinedCode === joinTry.code) {
+      const t = joinTry;
+      leaveNet();
+      online = null; game = null;
+      if (m.message === "Password sbagliata") { askRoomPassword(t.code, t.name, t.hadPw ? "Password sbagliata, riprova." : ""); return; }
+      if (joinFrom === "rooms") { homeTab = "rooms"; setup(); toast(m.message); }
+      else { onlineError = m.message; onlineMenu(); }
+      return;
+    }
     if (online) toast(m.message);
     else { onlineError = m.message; onlineMenu(); }
+    return;
+  }
+  if (m.type === "kicked") {
+    saveSession(null);
+    leaveNet();
+    online = null; game = null;
+    homeTab = "home";
+    setup();
+    toast("L'ospite ti ha espulso dalla stanza.");
     return;
   }
   if (m.type === "joined") {
@@ -7733,6 +8439,7 @@ function onMessage(m) {
     saveSession({ code: m.code, token: m.token, host: !!hostRoom, left: false });
     clearTimeout(resumeTimer); resumeTimer = 0; resumeTries = 0;
     onlineError = "";
+    joinTry = null;
     return;
   }
   if (m.type === "state") {
@@ -7828,6 +8535,7 @@ window.onNativeBack = () => {
   if (open) { closeSheet(open); return true; }
   if (tut) { tutorialEnd("skipped"); return true; }   // il tutorial si salta anche con Indietro
   if (inGame()) { openGameMenu(); return true; }
+  if (homeTab === "rooms" && !online) { homeTab = "online"; setup(); return true; }   // dall'elenco delle stanze si torna a Online
   if (online) { homeTab = "home"; leaveOnline(); return true; }   // in sala d'attesa Indietro porta fuori dalla stanza (con conferma se serve)
   return false;
 };
@@ -7909,25 +8617,191 @@ function rememberOnlineName(name) {
   onlineNameFor = loadProfile().name;
   rememberName(name);
 }
+const currentOnlineName = () => ((onlineName && onlineNameFor === loadProfile().name ? onlineName : loadProfile().name || onlineName) || "").trim();
+const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const pwOk = (/** @type {string} */ pw) => pw.length >= ROOM_PW_MIN && pw.length <= ROOM_PW_MAX;
+const PW_RULE = `La password va da ${ROOM_PW_MIN} a ${ROOM_PW_MAX} caratteri.`;
+
+/** Foglio per entrare in una stanza privata: chiede la password (e, se manca, il nome). `err`: perché si chiede di nuovo. */
+function askRoomPassword(/** @type {string} */ code, /** @type {string} */ name, err = "", from = joinFrom) {
+  joinFrom = from;
+  let bg;
+  const close = () => closeSheet(bg);
+  const nameIn = name ? null : el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome" });
+  const pwIn = el("input", { type: "text", maxlength: String(ROOM_PW_MAX), placeholder: "Password", "aria-label": "Password della stanza", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+  const msg = el("p", { class: "hidden-msg err" }, err);
+  const go = () => {
+    const nm = (name || nameIn?.value || "").trim(), pw = pwIn.value.trim();
+    if (!nm) { msg.textContent = "Scrivi il tuo nome."; return; }
+    if (!pwOk(pw)) { msg.textContent = PW_RULE; return; }
+    close();
+    startJoin(code, nm, pw, from);
+  };
+  pwIn.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  bg = openSheet({ title: `Stanza ${code} · privata`,
+    body: [el("p", { class: "hidden-msg" }, "Chiedi la password a chi ha creato la stanza."), nameIn, pwIn, msg],
+    actions: [cancelBtn(close), primaryBtn("Entra", go)] });
+  setTimeout(() => (nameIn ?? pwIn).focus(), 60);
+}
+
+/** Entra in una stanza. Se è privata e la password non c'è, l'ospite risponde "Password sbagliata" e il foglio si apre da solo. */
+function startJoin(/** @type {string} */ code, /** @type {string} */ name, pw = "", from = "online") {
+  onlineError = "";
+  joinFrom = from;
+  rememberOnlineName(name);
+  toast("Mi collego al server…");
+  joinRoom(code, name, pw).catch((err) => {
+    if (from === "rooms") { homeTab = "rooms"; setup(); toast(err.message); }
+    else { onlineError = err.message; onlineMenu(); }
+  });
+}
+
+// --- Elenco delle stanze ---------------------------------------------------------------------------------------------------
+/** @type {any} */ let roomListRef = null;
+function stopRoomList() {
+  if (roomListRef) { try { roomListRef.off(); } catch { /* già staccato */ } roomListRef = null; }
+}
+/** Dalle righe del database alle stanze da mostrare: valori ripuliti (le scrive chiunque), niente righe scadute o con codice strano. */
+function cleanLobby(/** @type {any} */ raw, now = serverNow()) {
+  const rows = [];
+  for (const [code, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    if (!/^[A-Z2-9]{4}$/.test(code) || !v || typeof v !== "object") continue;
+    const e = /** @type {any} */ (v);
+    const t = Number(e.t);
+    if (Number.isFinite(t) && now - t > LOBBY_STALE_MS) continue;
+    const n = (x, d, lo, hi) => (Number.isFinite(Number(x)) ? Math.min(hi, Math.max(lo, Math.floor(Number(x)))) : d);
+    rows.push({
+      code,
+      title: String(e.title ?? "").replace(/\s+/g, " ").trim().slice(0, ROOM_TITLE_MAX) || "Stanza",
+      host: String(e.host ?? "").replace(/\s+/g, " ").trim().slice(0, 20),
+      avatar: n(e.avatar, 0, 0, 99),
+      players: n(e.players, 1, 0, 10),
+      max: n(e.max, 10, 1, 10),
+      started: !!Number(e.started),
+      locked: !!Number(e.locked),
+    });
+  }
+  // Prima quelle in cui si può entrare, poi le piene, in fondo quelle già iniziate.
+  const rank = (r) => (r.started ? 2 : r.players >= r.max ? 1 : 0);
+  return rows.sort((a, b) => rank(a) - rank(b) || b.players - a.players || a.code.localeCompare(b.code));
+}
+/** Quali righe mostra la ricerca: per codice, nome della stanza o ospite. */
+function filterRooms(/** @type {any[]} */ rows, /** @type {string} */ q) {
+  const t = q.trim().toLowerCase();
+  return t ? rows.filter((r) => `${r.code} ${r.title} ${r.host}`.toLowerCase().includes(t)) : rows;
+}
+
+function roomRow(/** @type {any} */ r) {
+  const full = r.players >= r.max;
+  const closed = r.started || full;
+  const state = r.started ? "Partita in corso · non accessibile" : full ? "Stanza piena" : "In attesa di giocatori";
+  return el("button", { type: "button", class: "room-row" + (closed ? " closed" : "") + (r.locked ? " locked" : ""), "aria-disabled": String(closed),
+    "aria-label": `${r.title}, ${r.players} su ${r.max}, ${state}${r.locked ? ", privata" : ""}`,
+    onclick: () => {
+      if (r.started) { toast("La partita è già iniziata: la stanza non è accessibile."); return; }
+      if (full) { toast("La stanza è piena."); return; }
+      const name = currentOnlineName();
+      if (r.locked) askRoomPassword(r.code, name, "", "rooms");
+      else if (name) startJoin(r.code, name, "", "rooms");
+      else askNameThenJoin(r.code);
+    } },
+    el("span", { class: "bp-face sm" }, faceNode(r.avatar, "bp-img")),
+    el("span", { class: "rr-t" },
+      el("b", {}, r.title),
+      el("small", {}, `${r.host ? `${r.host} · ` : ""}${r.code}`),
+      el("small", { class: "rr-s" }, state)),
+    el("span", { class: "rr-n" },
+      r.locked ? el("span", { class: "rr-lock", title: "Privata: serve la password" }, svgNode(LOCK_SVG)) : null,
+      el("span", { class: "rr-c" }, `${r.players}/${r.max}`)));
+}
+
+/** Nessun nome nel profilo: lo si chiede prima di entrare in una stanza pubblica. */
+function askNameThenJoin(/** @type {string} */ code) {
+  let bg;
+  const close = () => closeSheet(bg);
+  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome" });
+  const msg = el("p", { class: "hidden-msg err" });
+  const go = () => { const nm = nameIn.value.trim(); if (!nm) { msg.textContent = "Scrivi il tuo nome."; return; } close(); startJoin(code, nm, "", "rooms"); };
+  nameIn.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  bg = openSheet({ title: "Come ti chiami?", body: [nameIn, msg], actions: [cancelBtn(close), primaryBtn("Entra", go)] });
+  setTimeout(() => nameIn.focus(), 60);
+}
+
+let roomQuery = "";
+function showRooms() {
+  initNet();
+  stopRoomList();
+  /** @type {any[]|null} */ let rows = null;
+  let failed = "";
+  const list = el("div", { class: "rooms-list", "aria-live": "polite" });
+  const paint = () => {
+    if (failed) { list.replaceChildren(el("p", { class: "hidden-msg err" }, failed)); return; }
+    if (!rows) { list.replaceChildren(el("p", { class: "hidden-msg" }, "Cerco le stanze…")); return; }
+    const shown = filterRooms(rows, roomQuery);
+    if (!shown.length) {
+      list.replaceChildren(el("p", { class: "hidden-msg" }, rows.length ? "Nessuna stanza corrisponde alla ricerca." : "Nessuna stanza al momento. Creane una dalla schermata Online: comparirà qui."));
+      return;
+    }
+    list.replaceChildren(...shown.map(roomRow));
+  };
+  const search = el("input", { type: "search", class: "rl-search", placeholder: "Cerca per codice, nome o ospite", "aria-label": "Cerca una stanza", value: roomQuery, autocomplete: "off",
+    oninput: (e) => { roomQuery = e.target.value; paint(); } });
+  app.replaceChildren(el("section", { class: "subscreen" }, subHead("Stanze", "online"),
+    el("div", { class: "panel" },
+      search,
+      el("p", { class: "hidden-msg" }, "Le stanze pubbliche si aprono con un tocco; quelle con il lucchetto vogliono la password. Si entra solo finché la partita non è iniziata."),
+      list)));
+  paint();
+  if (!fbDb) { failed = "Online non disponibile su questo telefono."; paint(); return; }
+  try {
+    roomListRef = fbDb.ref(LOBBY_PATH);
+    roomListRef.on("value", (snap) => { rows = cleanLobby(snap.val()); failed = ""; paint(); },
+      () => { failed = "L'elenco delle stanze non è disponibile. Puoi comunque entrare con il codice."; paint(); });
+  } catch { failed = "L'elenco delle stanze non è disponibile."; paint(); }
+}
+
+/** Scelta pubblica/privata (con la password): per la stanza che si sta per creare e, in sala d'attesa, per quella aperta. */
+function visibilityBox(/** @type {"public"|"private"} */ vis, /** @type {string} */ pw, /** @type {(v: "public"|"private") => void} */ onVis, /** @type {(p: string) => void} */ onPw, ph = "Password", /** @type {((p: string) => void)|null} */ onPwCommit = null) {
+  const seg = [["Pubblica", "public"], ["Privata", "private"]].map(([label, v]) => el("button", {
+    type: "button", "aria-pressed": String(vis === v), onclick: () => onVis(/** @type {any} */ (v)) }, label));
+  const pwIn = vis === "private" ? el("input", { type: "text", maxlength: String(ROOM_PW_MAX), placeholder: ph, "aria-label": "Password della stanza", value: pw, autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+    oninput: (e) => onPw(e.target.value), onchange: (e) => onPwCommit?.(e.target.value.trim()) }) : null;
+  return el("div", { class: "vis-box" },
+    el("div", { class: "seg" }, seg),
+    pwIn,
+    el("p", { class: "hidden-msg" }, vis === "private"
+      ? "Appare nell'elenco con il lucchetto: entra solo chi conosce la password. È una chiusura da stanza tra amici, non una cassaforte."
+      : "Appare nell'elenco: chiunque può entrare finché la partita non è iniziata. Chi dà fastidio si può espellere."));
+}
+
 function onlinePanel() {
-  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: (onlineName && onlineNameFor === loadProfile().name ? onlineName : loadProfile().name || onlineName) || "",
+  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: currentOnlineName(),
     oninput: (e) => { onlineName = e.target.value; onlineNameFor = loadProfile().name; } });
   const codeIn = el("input", { type: "text", maxlength: "4", placeholder: "Codice", "aria-label": "Codice stanza",
     style: "text-transform:uppercase", oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } });
+  const vis = visibilityBox(newRoomVis, newRoomPw,
+    (v) => { newRoomVis = v; try { localStorage.setItem(LOBBY_VIS_KEY, v); } catch { /* resta per questa volta */ } onlineName = nameIn.value; onlineNameFor = loadProfile().name; setup(); },
+    (p) => { newRoomPw = p; });
+  const createBtn = el("button", { type: "button", class: "primary", onclick: () => {
+    const pw = newRoomPw.trim();
+    if (newRoomVis === "private" && !pwOk(pw)) { nudge(createBtn, PW_RULE); return; }
+    onlineError = ""; rememberOnlineName(nameIn.value.trim());
+    toast("Mi collego al server…");
+    createRoom(onlineName, { visibility: newRoomVis, pw }).catch((err) => { onlineError = err.message; onlineMenu(); });
+  } }, "Crea una stanza");
   return el("div", { class: "panel" },
     el("span", { class: "label" }, "Il tuo nome"),
     nameIn,
-    el("button", { type: "button", class: "primary", onclick: () => {
-      onlineError = ""; rememberOnlineName(nameIn.value.trim());
-      toast("Mi collego al server…");
-      createRoom(onlineName).catch((err) => { onlineError = err.message; onlineMenu(); });
-    } }, "Crea una stanza"),
+    el("span", { class: "label" }, "Nuova stanza"),
+    vis,
+    createBtn,
+    el("span", { class: "label" }, "Stanze degli altri"),
+    el("button", { type: "button", onclick: () => { onlineError = ""; rememberOnlineName(nameIn.value.trim()); homeTab = "rooms"; setup(); } }, "Stanze pubbliche e private"),
     el("span", { class: "label" }, "Entra con un codice"),
     el("div", { class: "nrow" }, codeIn,
       el("button", { type: "button", onclick: () => {
         onlineError = ""; rememberOnlineName(nameIn.value.trim());
-        toast("Mi collego al server…");
-        joinRoom(codeIn.value.trim().toUpperCase(), onlineName).catch((err) => { onlineError = err.message; onlineMenu(); });
+        startJoin(codeIn.value.trim().toUpperCase(), onlineName, "", "online");
       } }, "Entra")),
     onlineError ? el("p", { class: "hidden-msg err" }, onlineError) : null);
 }
@@ -8038,6 +8912,43 @@ function lobbyHead() {
     el("h2", { class: "display" }, "Stanza"));
 }
 
+// L'ospite espelle una persona dalla sala d'attesa: il suo posto si libera e da quel telefono non rientra più.
+function askKick(/** @type {{id: string, name: string}} */ p) {
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: `Espellere ${p.name}?`,
+    body: [el("p", { class: "hidden-msg" }, "Perde il posto e non può rientrare in questa stanza.")],
+    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, "Espelli")] });
+}
+let lobbyPrivPending = false;   // l'ospite ha toccato "Privata" ma non ha ancora scritto la password: la stanza resta com'era
+// Nome della stanza e pubblica/privata: li cambia l'ospite (valgono per chi entra dopo), gli altri li leggono.
+function roomSettingsBox(/** @type {any} */ st, isHost) {
+  const vis = st.visibility === "private" ? "private" : "public";
+  if (!isHost) {
+    return el("p", { class: "hidden-msg" }, `${st.title ? `${st.title} · ` : ""}${vis === "private" ? "Stanza privata (con password)" : "Stanza pubblica"}`);
+  }
+  const shown = lobbyPrivPending ? "private" : vis;
+  const hostName = st.players.find((x) => x.id === st.hostId)?.name ?? "";
+  const titleIn = el("input", { type: "text", maxlength: String(ROOM_TITLE_MAX), placeholder: `Stanza di ${hostName}`, "aria-label": "Nome della stanza", value: st.title ?? "",
+    onchange: (e) => netSend({ type: "setVisibility", title: e.target.value.trim() }) });
+  const box = visibilityBox(shown, hostPwPlain,
+    (v) => {
+      if (v === "public") { lobbyPrivPending = false; hostPwPlain = ""; netSend({ type: "setVisibility", visibility: "public" }); render(); }
+      else if (pwOk(hostPwPlain)) { netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, hostPwPlain) }); }
+      else { lobbyPrivPending = true; render(); }
+    },
+    () => {},
+    "Scrivi la password",
+    (pw) => {
+      if (!pwOk(pw)) { toast(PW_RULE); return; }
+      hostPwPlain = pw; lobbyPrivPending = false;
+      netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, pw) });
+    });
+  return el("div", { class: "vis-box-wrap" },
+    el("span", { class: "label", style: "margin-top:6px" }, "Nome della stanza"), titleIn,
+    el("span", { class: "label", style: "margin-top:6px" }, "Chi può entrare"), box);
+}
+
 function renderLobby() {
   dropStrayFocus();
   document.body.classList.remove("in-game");   // dopo una partita interrotta o finita si è in sala d'attesa: niente finestra "Partita in corso"
@@ -8081,7 +8992,11 @@ function renderLobby() {
         el("ul", { class: "plist" }, st.players.map((p) => el("li", {},
           faceNode(p.avatar, "av-s"),
           el("span", { class: "dot" + (p.connected ? " on" : "") }),
-          `${p.name}${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${p.ready ? " · pronto" : ""}`))),
+          el("span", { class: "pl-n" }, `${p.name}${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${p.ready ? " · pronto" : ""}`),
+          // L'ospite toglie un bot, o espelle una persona, con la ✕ sulla sua riga.
+          isHost && p.isBot ? el("button", { type: "button", class: "pl-x", "aria-label": `Togli ${p.name}`, onclick: () => netSend({ type: "removeBot", id: p.id }) }, "✕")
+            : isHost && p.id !== online.you ? el("button", { type: "button", class: "pl-x", "aria-label": `Espelli ${p.name}`, onclick: () => askKick(p) }, "✕") : null))),
+        roomSettingsBox(st, isHost),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Vittoria") : null,
         isHost ? el("div", { class: "seg" }, seg) : null,
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Cambia mano · carte nuove") : null,
@@ -8102,10 +9017,9 @@ function renderLobby() {
           ? startBtn
           : el("p", { class: "hidden-msg" }, ok ? "In attesa che l'host avvii la partita." : "Servono almeno 3 giocatori per iniziare."),
         isHost && !ok ? el("p", { class: "hidden-msg" }, "Servono almeno 3 giocatori: aggiungi dei bot se siete meno.") : null,
-        // Con pochi amici: l'ospite aggiunge dei bot (con il nome che sceglie), che giocano sul suo telefono.
-        isHost ? el("div", { class: "pack-row" },
-          el("button", { type: "button", disabled: total >= 10, onclick: () => askBotName(personaFor(nextRoomAvatar(st.players)).breve, (name) => netSend({ type: "addBot", name })) }, "Aggiungi bot"),
-          el("button", { type: "button", disabled: !st.players.some((p) => p.isBot), onclick: () => netSend({ type: "removeBot" }) }, "Togli bot")) : null,
+        // Con pochi amici: l'ospite aggiunge dei bot (sceglie il personaggio), che giocano sul suo telefono.
+        isHost ? el("button", { type: "button", class: "ghost", disabled: total >= 10, onclick: () => pickBot(new Set(st.players.map((p) => p.avatar)), (avatar) => netSend({ type: "addBot", avatar })) }, "+ Aggiungi bot") : null,
+        isHost ? el("button", { type: "button", class: "ghost", onclick: openInvitePicker }, "+ Invita un amico") : null,
         el("button", { type: "button", class: "ghost", onclick: () => { homeTab = "home"; leaveOnline(); } }, isHost ? "Chiudi la stanza" : "Esci dalla stanza"))));
 }
 
@@ -8951,7 +9865,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 
 /* --- Cambia mano: un tondo sopra la mano, a destra, come il volto dei giocatori ---------------------------------------- */
 /* Simbolo arancione con anello arancione e numerino in alto (quanti cambi restano, ∞ se a ogni turno). Esaurito o già usato: tutto grigio. */
-.rail-tools { display: flex; justify-content: flex-end; padding: 2px 8px 0 4px; }
+.rail-tools { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 0 4px; }
+.rail-tools > button.reshuffle { margin-left: auto; }
 button.reshuffle {
   position: relative; flex: none; width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center;
   background: var(--paper); color: var(--accent); border: 0; box-shadow: 0 0 0 2.5px var(--accent);
@@ -9025,6 +9940,8 @@ body.no-motion .fs { transition: none; }
 }
 /* Sala d'attesa: un piccolo volto accanto a ogni nome. */
 .plist li { display: flex; align-items: center; gap: 8px; }
+.plist .pl-n { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.plist .pl-x { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
 .plist .av-s { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
 
 /* Scheda di un giocatore (online, toccando il suo volto): stessa tinta e stesso disegno della scheda personale in home. */
@@ -9148,28 +10065,23 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 .cr-actions .share-btn { color: #fff; border-color: rgba(255, 255, 255, .35); }
 .cr-actions .share-btn svg { color: #f08a5d; }
 
-/* --- Round speciali: icona sopra la scena e fumetto che si apre solo se la tocchi ------------------------------------ */
-/* L'icona e il fumetto stanno fuori dal flusso (position: absolute): aprirli o chiuderli non sposta mai nulla. */
+/* --- Round speciali: icona grande come il cambia mano, sulla sua stessa fascia, e testo che si apre a destra al tocco ------------------ */
+/* Il testo sta fuori dal flusso (position: absolute) nello spazio libero della fascia: aprirlo o chiuderlo non sposta mai nulla. */
 .stage { position: relative; }
-.twist { --twi: 28px; position: absolute; z-index: 5; top: 3px; left: 3px; width: var(--twi); height: var(--twi); }
-/* Sulla carta nera l'icona sta nell'angolo, nel margine bianco del bordo: non copre mai il testo. */
-.black > .twist { --twi: 21px; top: 3px; left: 3px; z-index: 4; }
-/* Area di tocco di 44 px attorno all'icona, anche se il cerchio è più piccolo. */
-.tw-btn { appearance: none; border: 0; padding: 0; margin: calc((var(--twi) - 44px) / 2); background: none; border-radius: 50%; cursor: pointer; color: inherit;
-  min-height: 0; width: 44px; height: 44px; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.twist { --twi: 46px; position: relative; flex: 1 1 auto; min-width: 0; height: var(--twi); display: flex; align-items: center; margin-right: 10px; }
+.tw-btn { appearance: none; border: 0; padding: 0; margin: 0; background: none; border-radius: 50%; cursor: pointer; color: inherit; flex: none;
+  min-height: 0; width: var(--twi); height: var(--twi); display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
 .tw-ic { flex: 0 0 auto; width: var(--twi); height: var(--twi); border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent, #fff);
   font-family: var(--card-font); font-weight: 800; font-size: calc(var(--twi) * .45); line-height: 1; box-shadow: 0 3px 10px -3px rgba(0, 0, 0, .5); transition: transform .2s ease; }
 .tw-ic svg { width: calc(var(--twi) * .56); height: calc(var(--twi) * .56); }
-.twist.open .tw-ic { transform: scale(1.1); }
-.tw-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tw-pop { position: absolute; top: calc(var(--twi) + 6px); left: 0; width: max-content; max-width: min(260px, 78vw); display: flex; flex-direction: column; gap: 2px; padding: 9px 14px 10px;
-  border-radius: 16px; border: 1.5px solid var(--accent); background: var(--paper); color: var(--fg); box-shadow: 0 14px 28px -12px rgba(0, 0, 0, .55); font-family: "IBM Plex Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.96); transform-origin: 14px 0; pointer-events: none;
+.twist.open .tw-ic { transform: scale(1.06); }
+.tw-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tw-pop { position: absolute; top: 50%; left: calc(var(--twi) + 10px); width: max-content; max-width: calc(100% - var(--twi) - 10px); display: flex; flex-direction: column; gap: 1px; padding: 7px 12px 8px;
+  border-radius: 14px; border: 1.5px solid var(--accent); background: var(--paper); color: var(--fg); box-shadow: 0 14px 28px -12px rgba(0, 0, 0, .55); font-family: "IBM Plex Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; opacity: 0; visibility: hidden; transform: translate(-6px, -50%) scale(.96); transform-origin: 0 50%; pointer-events: none;
   transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .22s; }
-.black > .twist .tw-pop { max-width: calc(100cqw - 16px); }
-.twist.open .tw-pop { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
-.tw-pop .tw-k { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
-.tw-pop b { font-size: 16px; line-height: 1.15; font-weight: 700; }
-.tw-pop small { font-size: 13px; line-height: 1.25; color: var(--muted); }
+.twist.open .tw-pop { opacity: 1; visibility: visible; transform: translate(0, -50%); pointer-events: auto; transition-delay: 0s; }
+.tw-pop b { font-size: 15px; line-height: 1.15; font-weight: 700; }
+.tw-pop small { font-size: 12.5px; line-height: 1.22; color: var(--muted); }
 .tw-t { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 /* Un solo battito per turno: l'icona si fa notare senza aprire niente. */
 .twist.pulse .tw-ic { animation: tw-ping 1.1s ease-out .5s 2; }
@@ -9178,8 +10090,6 @@ button.share-btn svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--a
 body.no-motion .twist.pulse .tw-ic, body.no-motion .tw-ic, body.no-motion .tw-pop { animation: none; transition: none; }
 .black.covered .text { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .35em; }
 .black.covered .cv-q { font-size: 5.2em; line-height: .9; font-weight: 800; color: #f08a5d; text-shadow: 0 0 .6em rgba(240, 138, 93, .35); }
-.black.covered .cv-t { font-size: 1.05em; font-weight: 700; letter-spacing: .02em; }
-.black.covered .cv-s { font-family: "IBM Plex Sans", sans-serif; font-size: .62em; line-height: 1.3; letter-spacing: 0; opacity: .6; max-width: 17em; }
 /* La domanda si scopre con un mezzo giro, una sola volta, quando comincia il giudizio. */
 .unveil .black { animation: unveil .6s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; backface-visibility: hidden; }
 @keyframes unveil { from { transform: rotateY(-90deg); } to { transform: none; } }
@@ -9208,6 +10118,64 @@ button.tw-opt[aria-pressed="false"] b { color: var(--muted); }
 .notice.out { opacity: 0; transform: translateY(-6px); }
 @keyframes notice-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
 body.no-motion .notice { animation: none; transition: none; }
+
+/* --- Aggiungi un bot: griglia di tondi, uno per personaggio ------------------------------------------------------------ */
+.bot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; margin: 6px 0 4px; }
+button.botpick { appearance: none; border: 0; background: none; padding: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--fg); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
+button.botpick b { font-size: 13px; line-height: 1.1; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.botpick small { font-size: 10.5px; line-height: 1.1; color: var(--muted); letter-spacing: .02em; }
+.bp-face { position: relative; display: block; width: 100%; max-width: 68px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #2a221c; box-shadow: 0 0 0 2.5px var(--accent); }
+.bp-face .bp-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+button.botpick:active .bp-face { transform: scale(.94); }
+button.botpick.used { opacity: .38; cursor: default; }
+button.botpick.used .bp-face { box-shadow: 0 0 0 2px color-mix(in srgb, var(--muted) 60%, transparent); filter: grayscale(1); }
+.bp-face.sm { width: 40px; max-width: 40px; flex: none; box-shadow: 0 0 0 2px var(--accent); }
+.botrow { display: flex; align-items: center; gap: 10px; }
+.botrow .bot-n { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.botrow .bot-n b { font-size: 15px; line-height: 1.15; }
+.botrow .bot-n small { font-size: 12px; color: var(--muted); }
+
+/* --- Stanze: elenco, riga, scelta pubblica/privata ------------------------------------------------------------------ */
+.rl-search { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; min-height: 46px; padding: 0 14px; width: 100%; box-sizing: border-box; }
+.rl-search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rooms-list { display: flex; flex-direction: column; gap: 10px; }
+.room-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 14px 10px 10px; border-radius: var(--r-m); min-height: 64px; }
+.room-row .bp-face { flex: 0 0 auto; }
+.room-row .rr-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.room-row .rr-t b { font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.room-row .rr-t small { font-size: 12.5px; color: var(--muted); font-weight: 500; line-height: 1.3; }
+.room-row .rr-t small.rr-s { color: var(--accent-ink); font-weight: 600; }
+.room-row .rr-n { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.room-row .rr-lock { width: 20px; height: 20px; display: inline-flex; color: var(--muted); }
+.room-row .rr-lock svg { width: 100%; height: 100%; }
+/* Partita iniziata o stanza piena: si vede ma non si entra (resta toccabile solo per dire perché). */
+.room-row.closed { opacity: .55; background: transparent; border-style: dashed; }
+.room-row.closed .rr-t small.rr-s { color: var(--muted); }
+.vis-box { display: flex; flex-direction: column; gap: 8px; }
+.vis-box-wrap { display: flex; flex-direction: column; gap: 8px; }
+
+/* --- Amici: ID, richieste, lista, scheda ---------------------------------------------------------------------------- */
+.hc-stats .hc-uid { position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 700; letter-spacing: .08em; opacity: .9; text-shadow: 0 1px 6px #000c; pointer-events: none; font-variant-numeric: tabular-nums; }
+.fr-badge { display: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; box-sizing: border-box; }
+.fr-badge.on { display: inline-block; }
+.hc-stats .hc-badge { position: absolute; top: 32px; right: 12px; box-shadow: 0 2px 8px #0008; }
+.uid-box { display: flex; align-items: center; gap: 10px; }
+.uid-box .uid { flex: 1 1 auto; font-size: 28px; font-weight: 800; letter-spacing: .14em; font-variant-numeric: tabular-nums; padding: 8px 14px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); text-align: center; }
+button.friends-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+button.sm, .sheet button.sm { min-height: 38px; height: auto; padding: 6px 12px; font-size: 14px; border-radius: 12px; }
+.fr-list, .fr-result { display: flex; flex-direction: column; gap: 8px; }
+.fr-row { width: 100%; text-align: left; padding: 8px 10px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); min-height: 56px; box-sizing: border-box; }
+.fr-found { padding: 8px 10px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--accent); box-sizing: border-box; }
+.fr-row .dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; }
+.fr-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.fr-card .pcs { margin: 0; }
+button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in srgb, var(--danger, #d4563a) 50%, transparent); }
+
+/* Foglio Amici: campo ID e "Cerca" sulla stessa riga */
+.fr-search { display: flex; gap: 8px; align-items: stretch; }
+.fr-search input { flex: 1 1 auto; min-width: 0; }
+.fr-search button { flex: 0 0 auto; white-space: nowrap; }
+.fr-search input::placeholder { text-transform: none; }
 `));
 
 </script>

@@ -17,6 +17,49 @@ function randomHex(bytes) {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// SHA-256 sincrono e senza dipendenze (funziona anche dove `crypto.subtle` non c'è). Serve a non mandare in rete la password di una stanza
+// privata: viaggia solo la sua impronta, legata al codice della stanza (la stessa password in due stanze dà impronte diverse).
+function sha256Hex(text) {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  const bytes = Array.from(new TextEncoder().encode(String(text)));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < bytes.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+  }
+  return h.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+/** L'impronta della password di una stanza privata (è ciò che viaggia in rete e che l'ospite confronta). */
+function roomPwHash(code, password) {
+  return sha256Hex(`cah:${String(code).toUpperCase()}:${String(password)}`);
+}
+const ROOM_PW_MIN = 3;
+const ROOM_PW_MAX = 20;
+const ROOM_TITLE_MAX = 24;
+
 function randomCode() {
   let code = "";
   const b = new Uint32Array(4);
@@ -61,6 +104,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
       twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
       twistKinds: room.twistKinds ?? [...TWISTS],   // e quali: l'elenco delle varianti accese
+      visibility: room.visibility === "private" ? "private" : "public",   // pubblica (entra chiunque) o privata (serve la password: qui non c'è, solo se serve)
+      title: room.title ?? null,                // il nome della stanza nell'elenco (null = "Stanza di <ospite>")
       players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null })),
       notices: room.notices ?? [],
       game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
@@ -293,6 +338,24 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     }, lobbyGraceMs);
   }
 
+  // Visibilità, password e nome della stanza (alla creazione e dopo, dall'ospite). La password non arriva mai in chiaro: solo la sua impronta.
+  function applyVisibility(room, msg) {
+    if (msg.visibility !== undefined) {
+      if (msg.visibility === "private") {
+        const pw = typeof msg.pw === "string" && /^[0-9a-f]{64}$/.test(msg.pw) ? msg.pw : room.pw;
+        if (!pw) throw new Error(`Scegli una password (da ${ROOM_PW_MIN} a ${ROOM_PW_MAX} caratteri)`);
+        room.visibility = "private";
+        room.pw = pw;
+      } else {
+        room.visibility = "public";
+        room.pw = null;
+      }
+    } else if (room.visibility === "private" && typeof msg.pw === "string" && /^[0-9a-f]{64}$/.test(msg.pw)) {
+      room.pw = msg.pw;   // solo la password cambia
+    }
+    if (msg.title !== undefined) room.title = String(msg.title ?? "").replace(/\s+/g, " ").trim().slice(0, ROOM_TITLE_MAX) || null;
+  }
+
   function requireRoom(conn) {
     if (!conn.room) throw new Error("Non sei in nessuna stanza");
     const player = conn.room.players.find((p) => p.id === conn.playerId);
@@ -318,7 +381,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const proposed = String(msg.code ?? "").toUpperCase();
         let code = /^[A-Z2-9]{4}$/.test(proposed) ? proposed : randomCode();
         if (rooms.has(code)) throw new Error("Codice già usato, riprova");
-        const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true, notices: [], noticeSeq: 0 };
+        const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true, notices: [], noticeSeq: 0, visibility: "public", pw: null, title: null, banned: new Set() };
+        applyVisibility(room, msg);   // prima di registrarla: se la password manca la stanza non nasce
         rooms.set(code, room);
         addPlayer(room, conn, name, msg.avatar, msg.stats);
         broadcast(room);
@@ -329,7 +393,9 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const code = String(msg.code ?? "").toUpperCase().replace(/\s+/g, "");
         const room = rooms.get(code);
         if (!room) throw new Error("Stanza non trovata");
+        if (room.banned?.has(conn.id)) throw new Error("L'ospite ti ha escluso da questa stanza");
         if (room.game) throw new Error("La partita è già iniziata");
+        if (room.visibility === "private" && room.pw && msg.pw !== room.pw) throw new Error("Password sbagliata");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
         const joined = addPlayer(room, conn, cleanName(msg.name), msg.avatar, msg.stats);
         notice(room, "joined", joined);
@@ -495,14 +561,39 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         broadcast(room);
         return;
       }
+      case "setVisibility": {
+        // Pubblica o privata (con password) e nome della stanza: li cambia l'ospite, anche a stanza aperta (conta per chi entra dopo).
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiarla");
+        applyVisibility(room, msg);
+        broadcast(room);
+        return;
+      }
+      case "kick": {
+        // L'ospite espelle una persona dalla sala d'attesa: il suo posto si libera e da quel telefono non si rientra più in questa stanza.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può espellere");
+        if (room.game) throw new Error("Si può espellere solo nella sala d'attesa");
+        const target = room.players.find((p) => p.id === msg.id && !p.isBot);
+        if (!target) throw new Error("Giocatore non trovato");
+        if (target.id === player.id) throw new Error("Non puoi espellere te stesso");
+        if (target.net) (room.banned ??= new Set()).add(target.net);
+        const tc = target.conn;
+        target.conn = null;
+        if (tc) { send(tc, { type: "kicked" }); tc.room = null; tc.playerId = null; }
+        notice(room, "kicked", target);
+        removeFromRoom(room, target);
+        return;
+      }
       case "addBot": {
         const { room, player } = requireRoom(conn);
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può aggiungere bot");
         if (room.game) throw new Error("La partita è già in corso");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
-        // Il nome lo sceglie l'ospite; se manca (o è il nome di un personaggio), il bot si chiama come il personaggio del suo avatar.
+        // L'ospite sceglie il personaggio (l'avatar): il bot ha il suo nome e il suo umorismo. Se l'avatar manca o è già in stanza, ne tocca il primo libero.
+        // (Una versione vecchia dell'app può ancora mandare un nome: vale se non è quello di un personaggio.)
         const chosen = String(msg.name ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
-        const avatar = pickAvatar(room, null);
+        const avatar = pickAvatar(room, Number.isInteger(msg.avatar) ? msg.avatar : null);
         const name = uniqueName(chosen && !isPersonaName(chosen) ? chosen : personaFor(avatar).breve, new Set(room.players.map((p) => p.name)));
         room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar });
         broadcast(room);
@@ -512,7 +603,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const { room, player } = requireRoom(conn);
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può togliere bot");
         if (room.game) throw new Error("La partita è già in corso");
-        const bot = [...room.players].reverse().find((p) => p.isBot);
+        // Con un `id` si toglie quel bot; senza, l'ultimo aggiunto (come prima).
+        const bot = msg.id != null ? room.players.find((p) => p.isBot && p.id === msg.id) : [...room.players].reverse().find((p) => p.isBot);
         if (!bot) throw new Error("Nessun bot da togliere");
         room.players = room.players.filter((p) => p !== bot);
         broadcast(room);
@@ -542,6 +634,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },
       game: room.game ? room.game.snapshot() : null,
       notices: room.notices ?? [], noticeSeq: room.noticeSeq ?? 0,
+      visibility: room.visibility === "private" ? "private" : "public", pw: room.pw ?? null, title: room.title ?? null, banned: [...(room.banned ?? [])],
     };
   }
 
@@ -554,6 +647,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       code: snap.code, hostId: snap.hostId ?? null, game: null, timer: null, botTimer: null, cleanup: null,
       players: snap.players.map((p) => ({ ...p, conn: null, graceTimer: null })),
       jollyChoice: snap.jollyChoice !== false, notices: snap.notices ?? [], noticeSeq: snap.noticeSeq ?? 0,
+      visibility: snap.visibility === "private" && snap.pw ? "private" : "public", pw: snap.visibility === "private" ? snap.pw ?? null : null,
+      title: snap.title ?? null, banned: new Set(Array.isArray(snap.banned) ? snap.banned : []),
     };
     if (snap.reshufflesChoice != null) room.reshufflesChoice = snap.reshufflesChoice;
     if (snap.twistsChoice != null) room.twistsChoice = snap.twistsChoice;
@@ -586,6 +681,18 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     leave,
     snapshot,
     restore,
+    // Riga dell'elenco delle stanze: poche cose, niente password né giocatori per nome (a parte l'ospite).
+    info(code) {
+      const room = rooms.get(code);
+      if (!room) return null;
+      const host = room.players.find((p) => p.id === room.hostId && !p.isBot);
+      return {
+        title: room.title || `Stanza di ${host?.name ?? "?"}`, host: host?.name ?? "", avatar: host?.avatar ?? 0,
+        players: room.players.length, max: ROOM_MAX_PLAYERS,
+        started: !!room.game,                     // partita in corso (o finita e non ancora chiusa): non si entra
+        locked: room.visibility === "private",    // serve la password
+      };
+    },
     // Rimanda lo stato a tutti i telefoni collegati (dopo che la rete dell'ospite è tornata).
     refresh() {
       for (const room of rooms.values()) broadcast(room);

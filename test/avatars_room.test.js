@@ -68,3 +68,45 @@ test("in partita i giocatori portano l'avatar (per le schede in alto)", () => {
   const g = r.phones[1].last("state").game;
   assert.deepEqual(g.players.map((p) => p.avatar), [4, 1, 6]);
 });
+
+test("l'ospite sceglie il personaggio del bot: avatar, nome e umorismo sono i suoi", () => {
+  const r = room("AVGG", [0, 1, 2]);
+  r.host.handle(r.phones[0].conn, { type: "addBot", avatar: 5 });
+  const bot = r.st().players.find((p) => p.isBot);
+  assert.equal(bot.avatar, 5);
+  assert.equal(bot.name, personaFor(5).breve);
+});
+
+test("avatar già in stanza o non valido: il bot ne prende uno libero", () => {
+  const r = room("AVHH", [0, 1, 2]);
+  r.host.handle(r.phones[0].conn, { type: "addBot", avatar: 1 });   // già del giocatore 2
+  r.host.handle(r.phones[0].conn, { type: "addBot", avatar: 99 });
+  r.host.handle(r.phones[0].conn, { type: "addBot", avatar: "x" });
+  const av = r.st().players.map((p) => p.avatar);
+  assert.equal(av.length, 6);
+  assert.equal(new Set(av).size, 6, `tutti diversi: ${av}`);
+});
+
+test("togliere un bot per id lascia gli altri; senza id toglie l'ultimo", () => {
+  const r = room("AVII", [0, 1, 2]);
+  for (const a of [3, 4, 5]) r.host.handle(r.phones[0].conn, { type: "addBot", avatar: a });
+  const bots = () => r.st().players.filter((p) => p.isBot);
+  const [b1, b2, b3] = bots();
+  r.host.handle(r.phones[0].conn, { type: "removeBot", id: b2.id });
+  assert.deepEqual(bots().map((p) => p.id), [b1.id, b3.id]);
+  r.host.handle(r.phones[0].conn, { type: "removeBot" });
+  assert.deepEqual(bots().map((p) => p.id), [b1.id]);
+  r.host.handle(r.phones[0].conn, { type: "removeBot", id: "bot-inesistente" });
+  assert.equal(r.phones[0].last("error")?.type, "error");
+  assert.deepEqual(bots().map((p) => p.id), [b1.id]);
+});
+
+test("solo l'ospite aggiunge o toglie bot", () => {
+  const r = room("AVJJ", [0, 1, 2]);
+  r.host.handle(r.phones[1].conn, { type: "addBot", avatar: 4 });
+  assert.equal(r.st().players.filter((p) => p.isBot).length, 0);
+  r.host.handle(r.phones[0].conn, { type: "addBot", avatar: 4 });
+  const id = r.st().players.find((p) => p.isBot).id;
+  r.host.handle(r.phones[1].conn, { type: "removeBot", id });
+  assert.equal(r.st().players.filter((p) => p.isBot).length, 1);
+});

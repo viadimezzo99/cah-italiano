@@ -1,0 +1,188 @@
+// Amici: ID utente, richieste e lista amici. Qui c'è solo la logica, senza pagina né rete: l'app (tools/app.js) la usa e fa i collegamenti con Firebase.
+//
+// Come funziona, in breve:
+//  - Ogni telefono ha un ID pubblico di 6 caratteri (USER_ID_CHARS) e un segreto che resta sul telefono. L'ID si trova in rooms/_users/<ID>
+//    insieme a nome, avatar e statistiche (il profilo pubblico), e al `k` = impronta del segreto, che dice a chi appartiene quell'ID.
+//  - Le richieste viaggiano come "lettere" in rooms/_box/<ID destinatario>/<chiave>: restano lì finché il destinatario apre l'app, che le legge e le toglie.
+//  - La lista amici sta sul telefono. Ogni lettera cambia lo stato con `applyMail`, che non tocca né rete né memoria: restituisce il nuovo stato
+//    e le lettere da spedire in risposta (ad esempio "accettata").
+
+const USER_ID_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // niente I, L, O, 0, 1: non si confondono a voce o a occhio
+const USER_ID_LEN = 6;
+const FRIENDS_MAX = 60;           // amici al massimo
+const INCOMING_MAX = 40;          // richieste in attesa al massimo (le altre si scartano: chiunque può scrivere nella posta)
+const MAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;   // una lettera più vecchia di un mese non conta più
+const INVITE_TTL_MS = 10 * 60 * 1000;           // un invito in stanza vale pochi minuti
+
+/** Un ID nuovo, a caso. */
+function newUserId() {
+  const b = new Uint32Array(USER_ID_LEN);
+  crypto.getRandomValues(b);
+  let id = "";
+  for (let i = 0; i < USER_ID_LEN; i++) id += USER_ID_CHARS[b[i] % USER_ID_CHARS.length];
+  return id;
+}
+/** Il segreto che resta sul telefono (mai in rete: in rete va solo la sua impronta). */
+function newUserSecret() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+/** L'impronta del segreto: sta accanto all'ID nel database e dice di chi è. */
+function userKey(secret) { return sha256Hex(`cah-user:${String(secret)}`); }
+
+/** Quello che si scrive o si incolla ("abc-12k", "ABC 12K") diventa un ID valido, oppure "". */
+function cleanUserId(raw) {
+  const s = String(raw ?? "").toUpperCase().replace(/[\s\-·._]/g, "");
+  return s.length === USER_ID_LEN && [...s].every((c) => USER_ID_CHARS.includes(c)) ? s : "";
+}
+/** Per mostrarlo: ABC·12K (due gruppi da tre, più facile da dire e da leggere). */
+function formatUserId(id) {
+  const s = String(id ?? "");
+  return s.length === USER_ID_LEN ? `${s.slice(0, 3)}·${s.slice(3)}` : s;
+}
+
+const clampInt = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.floor(Number(v)))) : d);
+const cleanText = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Il profilo pubblico di un ID, ripulito (lo scrive chiunque nel database: si fida solo di numeri e testi corti). */
+function cleanPublicProfile(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = /** @type {any} */ (raw);
+  return {
+    name: cleanText(r.n, 16),
+    avatar: clampInt(r.a, 0, 99),
+    games: clampInt(r.g, 0, 99999), wins: clampInt(r.w, 0, 99999), rounds: clampInt(r.r, 0, 99999), jolly: clampInt(r.j, 0, 99999),
+    on: r.on === true,                                   // sta usando l'app adesso
+    seen: Number.isFinite(Number(r.t)) ? Number(r.t) : 0,   // l'ultima volta che si è visto (ora del server)
+  };
+}
+/** Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati). */
+function publicProfileRecord(p) {
+  return { n: cleanText(p.name, 16), a: clampInt(p.avatar, 0, 99), g: clampInt(p.games, 0, 99999), w: clampInt(p.wins, 0, 99999), r: clampInt(p.rounds, 0, 99999), j: clampInt(p.jolly, 0, 99999) };
+}
+
+const MAIL_TYPES = ["req", "acc", "dec", "rm", "inv"];
+/** Una lettera della posta, ripulita; null se non è valida o è troppo vecchia. `now` = ora del server. */
+function cleanMail(raw, now) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = /** @type {any} */ (raw);
+  const type = String(r.type ?? "");
+  const from = cleanUserId(r.from);
+  if (!MAIL_TYPES.includes(type) || !from) return null;
+  const t = Number(r.t);
+  if (Number.isFinite(t) && t > 0 && now - t > (type === "inv" ? INVITE_TTL_MS : MAIL_TTL_MS)) return null;
+  const mail = { type, from, name: cleanText(r.n, 16), avatar: clampInt(r.a, 0, 99), t: Number.isFinite(t) ? t : 0 };
+  if (type === "inv") {
+    const code = String(r.code ?? "").toUpperCase();
+    if (!/^[A-Z2-9]{4}$/.test(code)) return null;
+    return { ...mail, code, title: cleanText(r.title, 24), locked: !!Number(r.locked) };
+  }
+  return mail;
+}
+
+/** Lo stato vuoto: amici, richieste ricevute (incoming) e inviate (outgoing), ognuna per ID con nome e avatar visti l'ultima volta. */
+const emptyFriends = () => ({ friends: {}, incoming: {}, outgoing: {} });
+/** Il testo salvato sul telefono, ripulito; uno stato illeggibile diventa vuoto. */
+function loadFriendsState(raw) {
+  const st = emptyFriends();
+  let o = raw;
+  if (typeof raw === "string") { try { o = JSON.parse(raw); } catch { o = null; } }
+  if (!o || typeof o !== "object") return st;
+  for (const key of ["friends", "incoming", "outgoing"]) {
+    for (const [id, v] of Object.entries(o[key] && typeof o[key] === "object" ? o[key] : {})) {
+      const cid = cleanUserId(id);
+      if (!cid) continue;
+      const e = /** @type {any} */ (v || {});
+      st[key][cid] = { name: cleanText(e.name, 16), avatar: clampInt(e.avatar, 0, 99), t: Number.isFinite(Number(e.t)) ? Number(e.t) : 0 };
+    }
+  }
+  return st;
+}
+
+const withEntry = (map, id, who, t) => ({ ...map, [id]: { name: who.name ?? map[id]?.name ?? "", avatar: who.avatar ?? map[id]?.avatar ?? 0, t } });
+const without = (map, id) => { const m = { ...map }; delete m[id]; return m; };
+
+/**
+ * Cosa succede quando arriva una lettera. Restituisce { state, send: [{ to, type }], invite }:
+ * il nuovo stato, le lettere da spedire in risposta e, per un invito valido, i dati dell'invito da mostrare.
+ * @param {{friends: any, incoming: any, outgoing: any}} st
+ * @param {string} me il mio ID
+ * @param {{type: string, from: string, name: string, avatar: number, t: number}} mail
+ */
+function applyMail(st, me, mail, now = Date.now()) {
+  const id = mail.from;
+  const out = { state: st, send: /** @type {{to: string, type: string}[]} */ ([]), invite: /** @type {any} */ (null) };
+  if (id === me) return out;
+  const who = { name: mail.name, avatar: mail.avatar };
+  switch (mail.type) {
+    case "req": {
+      if (st.friends[id]) {                                   // siamo già amici (uno dei due aveva perso la lista): si conferma
+        out.send.push({ to: id, type: "acc" });
+        out.state = { ...st, friends: withEntry(st.friends, id, who, st.friends[id].t || now) };
+      } else if (st.outgoing[id]) {                           // ci siamo chiesti insieme: amici subito
+        out.state = { friends: withEntry(st.friends, id, who, now), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) };
+        out.send.push({ to: id, type: "acc" });
+      } else if (st.incoming[id] || Object.keys(st.incoming).length < INCOMING_MAX) {
+        out.state = { ...st, incoming: withEntry(st.incoming, id, who, now) };
+      }
+      return out;
+    }
+    case "acc": {
+      if (!st.outgoing[id]) return out;                       // nessuno l'ha chiesto: ignorata
+      if (Object.keys(st.friends).length >= FRIENDS_MAX && !st.friends[id]) return out;
+      out.state = { friends: withEntry(st.friends, id, who, now), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) };
+      return out;
+    }
+    case "dec":
+      out.state = { ...st, outgoing: without(st.outgoing, id) };
+      return out;
+    case "rm":
+      out.state = { friends: without(st.friends, id), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) };
+      return out;
+    case "inv":
+      if (st.friends[id] && mail.t && now - mail.t <= INVITE_TTL_MS) out.invite = { from: id, name: st.friends[id].name || mail.name, ...mail };
+      return out;
+    default:
+      return out;
+  }
+}
+
+/** Gesti di chi usa la lista. Ognuno dà { state, send } come applyMail (o { error } se non si può). */
+const friendActions = {
+  /** Chiedo l'amicizia a `id` (con nome e avatar come li ho visti cercandolo). */
+  request(st, me, id, who, now = Date.now()) {
+    if (!id || id === me) return { error: "Questo è il tuo ID." };
+    if (st.friends[id]) return { error: "È già tra i tuoi amici." };
+    if (Object.keys(st.friends).length >= FRIENDS_MAX) return { error: `Hai già ${FRIENDS_MAX} amici: toglierne uno per aggiungerne altri.` };
+    if (st.incoming[id]) return friendActions.accept(st, me, id, now);   // mi aveva già scritto lui: conta come accettare
+    return { state: { ...st, outgoing: withEntry(st.outgoing, id, who, now) }, send: [{ to: id, type: "req" }] };
+  },
+  /** Accetto la richiesta di `id`. */
+  accept(st, me, id, now = Date.now()) {
+    const e = st.incoming[id];
+    if (!e) return { error: "Richiesta non trovata." };
+    return { state: { friends: withEntry(st.friends, id, e, now), incoming: without(st.incoming, id), outgoing: without(st.outgoing, id) }, send: [{ to: id, type: "acc" }] };
+  },
+  /** Rifiuto la richiesta di `id`. */
+  decline(st, me, id) {
+    if (!st.incoming[id]) return { error: "Richiesta non trovata." };
+    return { state: { ...st, incoming: without(st.incoming, id) }, send: [{ to: id, type: "dec" }] };
+  },
+  /** Ritiro la richiesta che avevo mandato a `id`. */
+  cancel(st, me, id) {
+    if (!st.outgoing[id]) return { error: "Richiesta non trovata." };
+    return { state: { ...st, outgoing: without(st.outgoing, id) }, send: [{ to: id, type: "rm" }] };
+  },
+  /** Tolgo `id` dagli amici (lui lo viene a sapere e mi toglie a sua volta). */
+  remove(st, me, id) {
+    if (!st.friends[id]) return { error: "Non è tra i tuoi amici." };
+    return { state: { ...st, friends: without(st.friends, id) }, send: [{ to: id, type: "rm" }] };
+  },
+};
+
+/** Amici ordinati: prima chi è in linea, poi per nome. `live`: profili pubblici letti dal database, per ID. */
+function sortedFriends(st, live) {
+  return Object.entries(st.friends).map(([id, e]) => ({ id, ...e, live: live?.[id] ?? null }))
+    .sort((a, b) => Number(!!b.live?.on) - Number(!!a.live?.on) || (a.live?.name || a.name).localeCompare(b.live?.name || b.name, "it", { sensitivity: "base" }));
+}

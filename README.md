@@ -89,6 +89,12 @@ senza, i bot non saprebbero in quali spazi giocarle. Ogni carta sta in una mano 
 - **giocata**: tra le carte che ci stanno, gioca la più vicina al suo gusto (con un po' di caso, `BOT_PLAY_NOISE`);
 - **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
 
+**Aggiungere un bot** (`pickBot`, in `tools/app.js`): non si scrive nessun nome. "+ Aggiungi bot" apre un foglio con gli otto personaggi in tondi (nome e tipo di
+umorismo sotto); quelli già in stanza (te compreso, e gli altri bot) sono spenti. Il bot ha il nome del personaggio. In Locale i bot scelti stanno in una sezione "Bot"
+con volto, nome, umorismo e ✕ per toglierli (`cfg.botAv`, poi `assignLocalAvatars`); online l'ospite manda `addBot` con l'`avatar` scelto (se è già preso o non valido
+la stanza ne dà uno libero) e toglie un bot con la ✕ sulla sua riga (`removeBot` con `id`; senza `id` toglie l'ultimo, come prima). Una vecchia versione
+dell'app che manda ancora un nome continua a funzionare.
+
 Toccando un bot in partita (locale e online) si apre la sua scheda: personaggio, umorismo e ciò che gli piace. Online, toccando una persona si
 aprono invece le sue statistiche (le manda il suo telefono entrando in stanza).
 
@@ -172,11 +178,11 @@ Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial
 
 ## Round speciali
 
-Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `src/game.js`) all'inizio del turno; l'interfaccia le mostra con un'icona sulla carta nera che si apre al tocco.
+Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `src/game.js`) all'inizio del turno; l'interfaccia le mostra con un'icona sopra la mano che si apre al tocco.
 
 - **Le quattro varianti** (`TWISTS`): `double` **Punto doppio** (chi vince prende 2 punti); `worst` **Vince la peggiore** (il Re sceglie la risposta più brutta: i bot
   Re invertono il gusto); `steal` **Ruba punto** (chi vince prende anche 1 punto al giocatore più avanti; a pari merito a caso; se nessuno ha punti, niente da rubare);
-  `blind` **Al buio** (si risponde senza leggere la carta nera: resta coperta, con solo il numero di risposte, e si scopre quando comincia il giudizio).
+  `blind` **Al buio** (si risponde senza leggere la carta nera: resta coperta, con solo un punto di domanda arancione e il numero di risposte da dare, e si scopre quando comincia il giudizio; la spiegazione sta nell'icona del round).
 - **Quando**: opzione `twists` del motore, 0 = mai, 1 = ogni tanto (un turno su 4), 2 = spesso (uno su 2). Mai al turno 1, mai la stessa due volte di fila, `steal` solo
   se qualcuno ha punti. Con `twists: 0` il motore non estrae numeri casuali in più: le partite con seme restano identiche a prima. Il valore predefinito nell'app è
   "Ogni tanto"; la partita di prova del tutorial non ne ha.
@@ -185,8 +191,9 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Dove si sceglie**: Locale, riga "Round speciali": Mai / Ogni tanto / Spesso e, sotto, quattro tessere (`twistKindsRow`) per accendere o spegnere ogni variante
   (compaiono se non è "Mai"; ne resta sempre almeno una accesa). Online lo sceglie chi ospita, nella sala d'attesa: `setTwists` (quanto spesso) e `setTwistKinds`
   (quali), solo prima che la partita cominci; gli altri leggono il valore dal testo sotto.
-- **Cosa si vede**: `twistBanner` (in `tools/app.js`) mette un'icona nell'angolo in alto a destra della carta nera (21 px, sulla carta, non occupa spazio).
-  La finestra con nome e regola resta chiusa: si apre toccando l'icona (`.tw-pop`, a sovrapposizione, non sposta nessun altro elemento), si richiude da sola
+- **Cosa si vede**: `twistBanner` (in `tools/app.js`) mette un'icona tonda (46 px, come il tasto "Cambia mano") nella fascia degli strumenti sopra la mano, alla sua
+  stessa altezza (`.rail-tools`: icona a sinistra, Cambia mano a destra; nelle fasi senza mano la fascia sta da sola in cima al dock). La regola resta chiusa: si apre
+  toccando l'icona e compare **a destra dell'icona** (`.tw-pop`, a sovrapposizione, non sposta nessun altro elemento), si richiude da sola
   dopo 4,5 secondi (`TWIST_AUTO_CLOSE_MS`), toccando di nuovo l'icona o toccando altrove. All'inizio del turno l'icona fa un breve "ping" per farsi notare
   (spento con `body.no-motion`). A fine turno la finestra racconta com'è andata ("Tu prende un punto a Spina."). `publicState` espone `twist` e, solo a fine turno, `steal` (`{fromId, toId}`). Nel round Al buio la carta coperta (`.black.covered`) esce dal controllo
   del testo che si rimpicciolisce; quando il turno passa al giudizio si scopre con un mezzo giro (`.unveil`, spento con `body.no-motion`). La domanda resta nei dati dello
@@ -212,6 +219,53 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
   è `stop` (solo host, solo a partita in corso). Gli altri leggono l'avviso "<nome> ha interrotto la partita" e tornano alla sala d'attesa; i loro posti restano. Il punteggio si azzera.
 - **Prove**: `test/room_presence.test.js` (perdita e ritorno, avvisi, interruzione, istantanea che passa per JSON); la prova a più telefoni (finto Firebase condiviso) simula
   chiusura e riapertura dell'app di ospite e host.
+
+## Stanze pubbliche e private
+
+Chi crea una stanza sceglie se è **Pubblica** (entra chiunque la veda) o **Privata** (serve la password). Entrambe compaiono nell'elenco "Stanze pubbliche e private" della
+schermata Online; quelle private hanno il lucchetto. Il codice a quattro lettere serve ora soprattutto a ritrovare una stanza precisa: la casella di ricerca dell'elenco
+filtra per codice, nome della stanza o nome dell'ospite, e "Entra con un codice" resta per chi il codice ce l'ha già.
+
+- **Solo prima della partita**: a partita iniziata (o finita e non ancora chiusa) la stanza resta nell'elenco ma tratteggiata e scritta "Partita in corso · non accessibile";
+  toccarla spiega perché. Lo stesso vale per una stanza piena. Il rifiuto lo dà anche l'ospite (`join` risponde "La partita è già iniziata"), quindi non si aggira con il codice.
+  Se la partita viene interrotta (`stop`) la stanza torna accessibile.
+- **Dove sta l'elenco**: l'ospite pubblica una riga leggera in `rooms/_lobby/<codice>` (`title`, `host`, `avatar`, `players`, `max`, `started`, `locked`, `t` = ora del server;
+  vedi `publishLobby` in `tools/app.js` e `info()` in `tools/room.js`). Sta sotto `rooms` come i mazzi (`rooms/dk<codice>`), così di norma le regole del database lo permettono già;
+  se non fosse così l'elenco dice "non disponibile" e si entra comunque con il codice. La riga si riscrive solo se cambia qualcosa, si rinnova ogni 4 minuti, sparisce
+  quando l'ospite chiude la stanza o cade (`onDisconnect().remove()`, rimessa da `restoreNet` al ritorno della rete) e non si mostra se più vecchia di 15 minuti (`LOBBY_STALE_MS`).
+  Chi legge ripulisce comunque ogni riga (`cleanLobby`): le righe le può scrivere chiunque, quindi codici strani, testi lunghi e numeri fuori misura si scartano o si limitano.
+- **Password**: è scelta dall'ospite (3-20 caratteri) e **non viaggia mai in chiaro**: in rete va solo `SHA-256("cah:<CODICE>:<password>")` (`roomPwHash`, `sha256Hex` sincrono in `tools/room.js`,
+  confrontato con Node nei test). L'ospite la confronta quando arriva `join`; la riga dell'elenco dice solo che c'è un lucchetto. Si può cambiare visibilità, password e nome della stanza
+  anche dalla sala d'attesa (`setVisibility`); "Privata" senza password non si attiva.
+  **Limite onesto**: senza un server (qui c'è solo il database condiviso) è una chiusura da stanza tra amici, non una cassaforte. Chi sapesse leggere il database potrebbe vedere
+  l'impronta nei messaggi in transito o ascoltare il canale di un giocatore. Per una protezione vera servirebbero l'accesso anonimo di Firebase e regole che lo usino.
+- **Espellere**: in sala d'attesa l'ospite ha una ✕ accanto a ogni persona (con conferma). `kick` libera il posto, avvisa gli altri ("<nome> è stato espulso dalla stanza"), manda
+  all'espulso `kicked` (torna alla home e lo legge) e ne ricorda il telefono: non rientra in quella stanza nemmeno con la password giusta (l'elenco degli esclusi sta nella fotografia della stanza).
+  In partita non si espelle; i bot si tolgono con la loro ✕.
+- **Prove**: `test/room_visibility.test.js` (password, ingresso a partita iniziata, espulsione, fotografia JSON, SHA-256) e la prova a più telefoni con il finto Firebase condiviso
+  (creazione, elenco, ricerca, lucchetto, password sbagliata/giusta, espulsione, partita iniziata, riga che sparisce se l'ospite cade).
+
+## ID utente e amici
+
+Ogni telefono ha un **ID** di 6 caratteri (lettere e cifre senza I, L, O, 0, 1: per esempio `K7M·4TX`). Si vede sulla scheda del profilo in home e, in grande con il tasto "Copia", nel profilo.
+Con l'ID si cerca un altro giocatore e lo si aggiunge agli **amici**: dal profilo il tasto "Amici" apre il foglio con la ricerca, le richieste ricevute (Accetta / Rifiuta),
+quelle inviate (Annulla) e la lista. Toccando un amico si apre la sua **scheda** con avatar, se è in linea e i suoi record (partite, vittorie, round, Memory); da lì si toglie dagli amici
+oppure, se si ospita una stanza in sala d'attesa, lo si invita (anche con "+ Invita un amico" nella stanza). Un segnalino arancione sulla scheda in home conta le richieste in attesa.
+
+- **Dove sta cosa**: il profilo pubblico (nome, avatar, quattro statistiche, `on`/`t` = in linea / ultima volta) è in `rooms/_users/<ID>`; le richieste e gli inviti viaggiano come lettere
+  in `rooms/_box/<ID destinatario>/<chiave>` (`req`, `acc`, `dec`, `rm`, `inv`): restano nel database finché il destinatario apre l'app, che le legge, le toglie e aggiorna la lista.
+  La lista amici sta **sul telefono** (`cah-friends`, e l'ID in `cah-user`): se si disinstalla l'app o se ne cancellano i dati si perdono entrambe (il vecchio ID resta nel database, ma non è più di nessuno). La logica (ID, lettere, accetta/rifiuta/togli,
+  tetti: 60 amici, 40 richieste in attesa, lettere di oltre un mese ignorate, inviti validi 10 minuti) è in `tools/friends.js`, senza rete né pagina, ed è provata da `test/friends.test.js`;
+  il collegamento con Firebase e i fogli sono in `tools/app.js` (`syncUser`, `watchBox`, `openFriends`, `openFriendCard`).
+- **Il segreto e l'ID**: all'inizio il telefono crea l'ID e un segreto che non lascia mai il telefono. Nel database va solo `k = SHA-256("cah-user:" + segreto)`, che dice di chi è l'ID.
+  Se al primo collegamento l'ID risulta già preso da un altro telefono (probabilità trascurabile) se ne sceglie un altro. Gli ID non si possono elencare dall'app: si trovano solo scrivendoli per intero.
+- **Presenza e inviti**: chi ha l'app aperta risulta "in linea" (`on`, rimesso a falso da `onDisconnect`). Gli amici si ascoltano solo mentre il foglio è aperto. L'invito in stanza arriva solo
+  se l'altro ha l'app aperta (niente notifiche push: non ci sono, senza un server). Chi non è tra gli amici non può invitare.
+- **Limite onesto**: senza un server e senza accesso Firebase (Authentication), le regole del database non sanno chi scrive. Quindi un client truccato potrebbe scrivere nel profilo di un altro ID
+  o mandare lettere a nome di un altro; l'app si difende con i controlli sopra (una "accettata" che nessuno ha chiesto si ignora, gli inviti contano solo dagli amici, i testi si ripuliscono),
+  ma non è una barriera vera. Per una protezione vera servirebbero l'accesso anonimo di Firebase e regole che lo usino: richiede di attivarlo nella console, e posso preparare il testo delle regole.
+- **Regole del database**: il tutto sta sotto `rooms/` (come i mazzi), quindi se le regole attuali permettono già di leggere e scrivere `rooms/<qualsiasi chiave>` non serve cambiare nulla.
+  Se non lo permettono l'elenco delle stanze e gli amici non funzionano (l'app lo dice) e il resto del gioco va avanti come prima.
 
 ## Zoom
 
