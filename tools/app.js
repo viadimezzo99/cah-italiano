@@ -591,7 +591,7 @@ async function syncUser() {
         ref = fbDb.ref(`${USERS_PATH}/${me.id}`);
       }
     }
-    await ref.update({ ...publicProfileRecord(loadProfile()), k: key, on: true, t: awayStamp() });
+    await ref.update(fbPlain({ ...publicProfileRecord(loadProfile()), k: key, on: true, t: awayStamp() }));
     ref.onDisconnect().update({ on: false, t: awayStamp() });
     if (!me.reg) { me.reg = true; saveUser(); }
     watchBox(me.id);
@@ -627,7 +627,7 @@ function sendMail(/** @type {string} */ to, /** @type {string} */ type, extra = 
   if (!fbDb) return false;
   const p = loadProfile();
   try {
-    fbDb.ref(`${BOX_PATH}/${to}`).push({ type, from: myUser().id, n: String(p.name || "").slice(0, 16), a: p.avatar, t: awayStamp(), ...extra });
+    fbDb.ref(`${BOX_PATH}/${to}`).push(fbPlain({ type, from: myUser().id, n: String(p.name || "").slice(0, 16), a: p.avatar, t: awayStamp(), ...extra }));
     return true;
   } catch { return false; }
 }
@@ -1576,7 +1576,7 @@ async function sendDeckCode(pack) {
       const snap = await withTimeout(fbDb.ref(place(c)).once("value"));
       if (!snap.exists()) break;
     }
-    await withTimeout(fbDb.ref(place(c)).set({ v: 1, created: Date.now(), name: pack.name, white: pack.white, black: pack.black }));
+    await withTimeout(fbDb.ref(place(c)).set(fbPlain({ v: 1, created: Date.now(), name: pack.name, white: pack.white, black: pack.black })));
     return c;
   });
   saveSent([...keep, { code, t: Date.now() }]);
@@ -3154,6 +3154,12 @@ const NET_TIMEOUT_MS = 15000;
 const HOST_GRACE_MS = 10 * 60 * 1000;
 // L'ora in cui l'ospite è caduto la mette il server nel momento della caduta (non quella di quando si è registrato l'avviso: se la stanza è
 // aperta da più di 10 minuti, un'ora vecchia farebbe sembrare l'ospite "non tornato" fin dal primo istante).
+/**
+ * Firebase rifiuta ogni valore con `undefined` dentro (anche in fondo a un oggetto): lancia "value argument contains undefined".
+ * Prima di scrivere si passa tutto di qui: le chiavi senza valore spariscono, come nel JSON.
+ * @template T @param {T} v @returns {T}
+ */
+const fbPlain = (v) => JSON.parse(JSON.stringify(v));
 const awayStamp = () => (window.firebase?.database?.ServerValue?.TIMESTAMP ?? Date.now());
 // Stato dell'ospite dalla stanza: "here" se collegato, "away" se assente da poco, "gone" se oltre il tempo.
 function hostState(v) {
@@ -3309,7 +3315,7 @@ function initNet() {
 function hostConn(id) {
   let c = hostConns.get(id);
   if (!c) {
-    c = hostRoom.connection(id, (raw) => { fbDb.ref(`rooms/${hostCode}/out/${id}`).push(raw); });
+    c = hostRoom.connection(id, (raw) => { fbDb.ref(`rooms/${hostCode}/out/${id}`).push(fbPlain(raw)); });
     hostConns.set(id, c);
   }
   return c;
@@ -3327,7 +3333,7 @@ function publishLobby(force = false) {
   try {
     const ref = fbDb.ref(`${LOBBY_PATH}/${hostCode}`);
     ref.onDisconnect().remove();
-    ref.set({ ...entry, t: awayStamp() }).catch(() => { lobbySig = ""; });
+    ref.set(fbPlain({ ...entry, t: awayStamp() })).catch(() => { lobbySig = ""; });
   } catch { lobbySig = ""; }
 }
 function publishLobbySoon() {
@@ -3443,7 +3449,7 @@ async function joinRoom(code, name, password = "") {
   connectTo(code);
   online = { code, you: null, state: null, offline: false, winScore: onlineWin };
   joinTry = { code, name, hadPw: !!password };
-  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats(), pw: password ? roomPwHash(code, password) : undefined });
+  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats(), ...(password ? { pw: roomPwHash(code, password) } : {}) });
   setTimeout(() => {
     if (online && !online.you && joinedCode === code) {
       onlineError = "La stanza non risponde: l'ospite potrebbe avere chiuso l'app.";
@@ -3456,7 +3462,7 @@ async function joinRoom(code, name, password = "") {
 
 function netSend(obj) {
   if (hostRoom && hostSelf) { hostRoom.handle(hostSelf, obj); return; }
-  if (joinedCode && fbDb) fbDb.ref(`rooms/${joinedCode}/inbox`).push({ from: netId(), msg: obj });
+  if (joinedCode && fbDb) fbDb.ref(`rooms/${joinedCode}/inbox`).push(fbPlain({ from: netId(), msg: obj }));
 }
 
 // Esce dalla stanza: chi ospita la chiude per tutti; gli altri lasciano il proprio posto.
