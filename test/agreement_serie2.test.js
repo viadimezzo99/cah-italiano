@@ -51,3 +51,13 @@ test("un nome di massa dopo «Come si fa» prende l'articolo, non il partitivo",
 test("gli infiniti riflessivi sono infiniti", () => {
   for (const t of ["Cagarsi addosso in tangenziale.", "Sballarsi.", "Togliersi la maglietta.", "Vestirsi male."]) assert.equal(familyOf(t, "Azioni"), "INFINITO", t);
 });
+
+test("le carte bianche del mazzo base hanno la famiglia che il motore calcola dal testo", async () => {
+  // Una carta classificata a mano resta com'è: qui solo «Mutilati.» (la forma participiale).
+  const A_MANO = new Set(["w348"]);
+  const { readFileSync } = await import("node:fs");
+  const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
+  const storte = cards.white.filter((c) => c.cat !== "Frasi" && !A_MANO.has(c.id) && c.family !== familyOf(c.text)).map((c) => `${c.id} «${c.text}» ${c.family} ≠ ${familyOf(c.text)}`);
+  assert.deepEqual(storte, []);
+  for (const id of ["w029", "w030", "w061", "w066", "w180", "w211", "w272", "w355", "w403"]) assert.equal(cards.white.find((c) => c.id === id)?.family, "INFINITO", id);
+});

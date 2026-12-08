@@ -201,14 +201,14 @@
    "id": "w029",
    "text": "Ridicolizzarsi in pubblico.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
    "id": "w030",
    "text": "Scambiarsi le siringhe.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
@@ -425,7 +425,7 @@
    "id": "w061",
    "text": "Togliersi la maglietta.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
@@ -460,7 +460,7 @@
    "id": "w066",
    "text": "Abbuffarsi e vomitare.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1258,7 +1258,7 @@
    "id": "w180",
    "text": "Coccolarsi.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": ""
   },
   {
@@ -1475,7 +1475,7 @@
    "id": "w211",
    "text": "Sballarsi.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1902,7 +1902,7 @@
    "id": "w272",
    "text": "Cagarsi l'anima.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -2126,7 +2126,7 @@
    "id": "w304",
    "text": "Flato vaginale.",
    "cat": "Situazioni",
-   "family": "PARTICIPIO_AGGETTIVO",
+   "family": "NOME_NUDO",
    "hum": "is"
   },
   {
@@ -2483,7 +2483,7 @@
    "id": "w355",
    "text": "Sbronzarsi di collutorio.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -2819,7 +2819,7 @@
    "id": "w403",
    "text": "Scambiarsi battute divertenti.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "f"
   },
   {
