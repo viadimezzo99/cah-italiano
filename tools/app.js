@@ -65,6 +65,7 @@ let judgeMode = "browse";
 let judgeRound = -1;
 let dealPending = false;
 let slamPending = false;
+let roundIntroPending = false;   // un nuovo round è appena cominciato (non il primo della partita): al prossimo disegno parte l'intermezzo
 let enterPending = false;
 let wonRound = -1;
 let blindNow = false;   // round "Al buio" in corso: la carta nera è coperta
@@ -250,6 +251,7 @@ function setup() {
   still("setup:" + homeTab);
   Sound.setTheme("menu");
   document.body.classList.remove("in-game");
+  dropGameOverlays();
   clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null;
   if (homeTab === "local") return showLocal();
   if (homeTab === "online") return showOnline();
@@ -289,9 +291,17 @@ function whenAudible(fn) {
 // Apertura: sul fondo della pagina, chiaro o scuro (nessun nero che cambia, nessuna tenda), con gli stessi colori del marchio in alto.
 // "Cards" e "Humanity" entrano dai lati con lo spazio vuoto in mezzo, "Against" lo riempie; poi il marchio sale al suo posto e le carte si distribuiscono.
 // Così in entrambi i temi non ci sono contrasti e il cambio con il marchio vero, alla fine, non si vede.
-function playIntro(target) {
+// Tempi dell'apertura (ms dall'avvio). Il marchio parte a INTRO_FLY_AT e sale in INTRO_FLY_MS; le carte della home iniziano a distribuirsi
+// solo quando il marchio è salito sopra la prima (INTRO_DEAL_AT): prima, il marchio grande le passerebbe sopra mentre compaiono.
+const INTRO_FLY_AT = 2000, INTRO_FLY_MS = 800, INTRO_DEAL_AT = 2340;
+// `holdMs`: fino a quando lo schermo non risponde ai tocchi (apertura e distribuzione delle carte finite).
+function playIntro(target, holdMs = INTRO_DEAL_AT + 1000) {
   introDone = true;
   if (!motionOn()) return;
+  // Finché l'apertura non è finita nessun tocco passa agli elementi sotto (e nemmeno la tastiera): quello che si fa non si sovrappone all'animazione.
+  const shield = el("div", { class: "intro-shield", "aria-hidden": "true" });
+  document.body.append(shield);
+  app.setAttribute("inert", "");
   // Come nella carta nera del gioco: "Cards" e "Humanity" con lo spazio vuoto in mezzo (il rettangolo con la riga arancio sotto);
   // poi "Against" riempie lo spazio, in arancio. Sul fondo del tema, chiaro o scuro, senza nero e senza tenda.
   const box = el("span", { class: "gap-box" });
@@ -308,15 +318,35 @@ function playIntro(target) {
   hum.animate([{ opacity: 0, transform: "translateX(64px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 450, easing: ease, fill: "backwards" });
   box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 1150, fill: "forwards" });
   acc.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 1150, easing: "ease-out", fill: "both" });
+  // Il marchio in alto può essere stato ridisegnato nel frattempo: si cerca quello che c'è.
+  const logo = () => /** @type {HTMLElement} */ (target.isConnected ? target : (document.querySelector(".hdr-logo") ?? target));
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    logo().style.visibility = ""; target.style.visibility = "";
+    ov.remove(); shield.remove(); app.removeAttribute("inert");
+  };
   setTimeout(() => {
     const from = mark.getBoundingClientRect();
-    const to = target.getBoundingClientRect();
+    const dest = logo();
+    const to = dest.getBoundingClientRect();
+    if (!to.width) { release(); return; }
+    // Il marchio vero ha un'altra forma (girato, è su una riga sola): un volo finirebbe con un salto, quindi uno sfuma nell'altro.
+    const shape = from.height / from.width;
+    if (Math.abs(to.height / to.width - shape) > 0.35 * shape) {
+      mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out", fill: "forwards" }).onfinish = () => ov.remove();
+      dest.style.visibility = ""; target.style.visibility = "";
+      dest.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
+      return;
+    }
     const k = to.width / from.width;
     const fly = mark.animate([{ transform: "none" }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${k})` }],
-      { duration: 800, easing: ease, fill: "forwards" });
+      { duration: INTRO_FLY_MS, easing: ease, fill: "forwards" });
     // All'arrivo il marchio vero prende il posto di quello in volo: stessa misura, stessi colori.
-    fly.onfinish = () => { target.style.visibility = ""; ov.remove(); };
-  }, 2000);
+    fly.onfinish = () => { dest.style.visibility = ""; target.style.visibility = ""; ov.remove(); };
+  }, INTRO_FLY_AT);
+  setTimeout(release, holdMs);   // anche se l'animazione non finisce (pagina in secondo piano), lo schermo non resta bloccato
 }
 
 // Movimento delle carte della home. Stesso gesto per entrare e uscire: le carte "si distribuiscono" dal basso.
@@ -338,10 +368,12 @@ function leaveHome(tapped, next) {
   setTimeout(() => { leavingHome = false; next(); }, 260);
 }
 // Carte distribuite una dopo l'altra. Alla prima apertura aspettano che il logo sia arrivato in alto.
+// Restituisce quanto dura in tutto (ms dall'inizio), 0 senza animazioni.
 function dealHome(cards, delay0) {
-  if (!motionOn()) return;
+  if (!motionOn()) return 0;
   cards.forEach((c, i) => c.animate([{ opacity: 0, transform: "translateY(54px) scale(.94)" }, { opacity: 1, transform: "none" }],
     { duration: 520, delay: delay0 + i * 110, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
+  return delay0 + Math.max(0, cards.length - 1) * 110 + 520;
 }
 
 // Profilo: avatar scelto tra le carte del Memory e statistiche di questo telefono.
@@ -866,11 +898,11 @@ function showHome() {
       statCard(loadProfile()),
       card("hc-white", "Online", pendingRejoin() ? "Hai una partita in corso: rientra." : "Stanza con codice, fino a 10.", () => { homeTab = "online"; setup(); }),
       card("hc-accent", "Le carte", "Carte, categorie e pacchetti.", () => cardsScreen()))));
-  dealHome([...app.querySelectorAll(".hcard")], first ? 2000 : 0);
-  if (first && motionOn()) app.querySelector(".home-settings")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 2000, easing: "ease-out", fill: "backwards" });
+  const dealMs = dealHome([...app.querySelectorAll(".hcard")], first ? INTRO_DEAL_AT : 0);
+  if (first && motionOn()) app.querySelector(".home-settings")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: INTRO_DEAL_AT, easing: "ease-out", fill: "backwards" });
   if (first) {
-    requestAnimationFrame(() => playIntro(top));
-    setTimeout(maybeAutoTutorial, 3400);   // la prima volta il tutorial parte da solo, a logo finito
+    requestAnimationFrame(() => playIntro(top, dealMs + 60));
+    setTimeout(maybeAutoTutorial, Math.max(3400, dealMs + 250));   // la prima volta il tutorial parte da solo, a logo e carte finiti
   }
 }
 
@@ -1794,6 +1826,7 @@ function cardsScreen(opts = {}) {
   game = null;
   still("cards");
   document.body.classList.remove("in-game");
+  dropGameOverlays();
   clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null;
   if (!opts.keep) window.scrollTo(0, 0);
   // Ridisegnando la schermata il browser può spostare la pagina (il cursore nella ricerca lo fa): rimetto la posizione.
@@ -2448,6 +2481,7 @@ function nextRound() {
   judgeSel = null;
   dealPending = true;
   slamPending = true;
+  roundIntroPending = true;
   Sound.play("slam");
   step();
 }
@@ -2766,6 +2800,7 @@ const WINNER_LINES = [
 let winnerLine = "", winnerKey = "";
 
 function renderWinner() {
+  dropGameOverlays();
   const w = game.player(game.winner);
   // Una frase a caso per partita, scelta una volta sola (i render successivi non la cambiano).
   const key = `${game.round}:${game.winner}`;
@@ -2792,8 +2827,81 @@ function renderWinner() {
   Sound.setTheme("menu");
 }
 
+// Passaggio del telefono: la schermata sta nel body, fuori dal disegno della partita. Ogni volta che un bot risponde la partita si ridisegna:
+// se la schermata fosse parte del disegno ricomincerebbe da capo (il nome sparisce e riappare) e un tocco in quel momento andrebbe perso.
+/** @type {HTMLElement | null} */
+let curtainEl = null;
+let curtainFor = "";
+/** @param {boolean} [fade] */
+function dropCurtain(fade = false) {
+  const c = curtainEl;
+  curtainEl = null; curtainFor = "";
+  if (!c) return;
+  if (fade && motionOn() && c.animate) {
+    // Dissolvenza breve: intanto copre ancora lo schermo, così un doppio tocco non sceglie una carta per sbaglio.
+    c.onclick = null;
+    c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" }).onfinish = () => c.remove();
+  } else c.remove();
+}
+/** @param {boolean} show @param {string} id @param {string} name */
+function syncCurtain(show, id, name) {
+  if (!show) { dropCurtain(); return; }
+  if (curtainEl && curtainEl.isConnected && curtainFor === id) return;   // già sullo schermo per lui: non si tocca
+  dropCurtain();
+  const reveal = () => { curtain = false; dropCurtain(true); Sound.play("deal"); render(); };
+  curtainEl = el("div", { class: "curtain", role: "dialog", "aria-label": "È il turno di", onclick: reveal },
+    el("div", { class: "iw" },
+      name === "Tu"
+        ? el("span", {}, "È il tuo turno")
+        : [el("span", {}, "È il turno di"),
+           el("span", { class: "cur-slot" }, el("span", { class: "cur-gap" }), el("span", { class: "cur-name", style: nameFit(name) }, name))],
+      el("span", { class: "cur-sub" }, "Le tue carte sono nascoste finché non tocchi.")));
+  curtainFor = id;
+  document.body.append(curtainEl);
+}
+
+// Intermezzo tra un round e l'altro: "Turno N" nella casella arancione (come "Against" nel marchio) e chi è il Re, su un velo sopra la partita,
+// mentre sotto il nuovo round si prepara. Poi il velo si alza e la carta nera e la mano entrano. Sta nel body, come il passaggio del telefono.
+const ROUND_INTRO_MS = 1000;           // quanto dura il velo
+const ROUND_INTRO_REVEAL_MS = 560;     // da quando entrano la carta nera e la mano (il velo comincia ad alzarsi poco dopo)
+/** @type {HTMLElement | null} */
+let roundIntroEl = null;
+let roundIntroTimer = 0;
+function dropRoundIntro() {
+  clearTimeout(roundIntroTimer);
+  roundIntroEl?.remove();
+  roundIntroEl = null;
+}
+// Tutto ciò che sta sopra la partita fuori dal suo disegno: da togliere quando si esce dalla partita.
+function dropGameOverlays() { dropCurtain(); dropRoundIntro(); }
+/** @param {number} round @param {string} kingName */
+function playRoundIntro(round, kingName) {
+  dropRoundIntro();
+  if (!motionOn()) return;
+  const lbl = el("span", { class: "rt-lbl" }, "Turno");
+  const box = el("span", { class: "rt-box" });
+  const num = el("span", { class: "rt-num" }, String(round));
+  const king = kingName
+    ? el("div", { class: "rt-king" }, svgNode(GAVEL_SVG), kingName === "Tu" ? el("span", {}, "Il Re sei ", el("b", {}, "tu")) : el("span", {}, "Il Re è ", el("b", {}, kingName)))
+    : null;
+  const inner = el("div", { class: "rt-in" }, lbl, el("span", { class: "rt-slot" }, box, num), king);
+  const ov = el("div", { class: "rt", "aria-hidden": "true" }, inner);
+  document.body.append(ov);
+  roundIntroEl = ov;
+  const ease = "cubic-bezier(.2,.8,.2,1)";
+  // Il testo svanisce per primo, il velo si alza da solo mentre la carta nera entra: la scritta non resta mai sopra la carta.
+  ov.animate([{ opacity: 0 }, { opacity: 1, offset: .16 }, { opacity: 1, offset: .56 }, { opacity: 0 }], { duration: ROUND_INTRO_MS, easing: "linear", fill: "both" });
+  inner.animate([{ opacity: 1 }, { opacity: 1, offset: .42 }, { opacity: 0, offset: .58 }, { opacity: 0 }], { duration: ROUND_INTRO_MS, easing: "linear", fill: "both" });
+  lbl.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 40, easing: ease, fill: "backwards" });
+  box.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 300, delay: 100, easing: ease, fill: "backwards" });
+  num.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "scale(1.12)", offset: .7 }, { opacity: 1, transform: "none" }],
+    { duration: 380, delay: 260, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "backwards" });
+  king?.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 420, easing: ease, fill: "backwards" });
+  roundIntroTimer = window.setTimeout(dropRoundIntro, ROUND_INTRO_MS + 60);
+}
+
 function render() {
-  if (online && !online.state?.game) { Sound.setTheme("menu"); return renderLobby(); }
+  if (online && !online.state?.game) { dropGameOverlays(); Sound.setTheme("menu"); return renderLobby(); }
   if (!game) return setup();
   app.classList.remove("still"); paintKey = "game"; // in partita le animazioni restano sempre attive
   // Entrando in partita nessun campo di testo deve restare attivo (e con lui la tastiera): fa eccezione solo il jolly mentre si scrive.
@@ -2837,6 +2945,9 @@ function render() {
   if (actKey && actKey !== lastActKey) Sound.play("turn");
   lastActKey = actKey;
   const showPrivate = !curtain;
+  // Intermezzo del nuovo round: non quando il passaggio del telefono copre già lo schermo, né nella partita di prova del tutorial.
+  const rt = roundIntroPending && s.phase === "playing" && !curtain && !practice && motionOn();
+  if (s.phase === "playing") roundIntroPending = false;
 
   // La carta vincente vola sotto il nome del vincitore all'inizio della pausa, poi il turno successivo parte.
   const roundPause = online ? 4000 : LOCAL_ROUND_PAUSE_MS;
@@ -3027,14 +3138,7 @@ function render() {
   // Passaggio di turno: "Passa a" · una barra che si riempie · il nome · "il telefono".
   // Sotto, la frase sulle carte nascoste. Toccando lo schermo si mostrano le carte.
   // Stessa struttura dell'apertura: "Passa a" · la casella che diventa il nome · "il telefono".
-  const reveal = () => { curtain = false; Sound.play("deal"); render(); };
-  const who = curtain ? el("div", { class: "curtain", role: "dialog", "aria-label": "È il turno di", onclick: reveal },
-    el("div", { class: "iw" },
-      me.name === "Tu"
-        ? el("span", {}, "È il tuo turno")
-        : [el("span", {}, "È il turno di"),
-           el("span", { class: "cur-slot" }, el("span", { class: "cur-gap" }), el("span", { class: "cur-name", style: nameFit(me.name) }, me.name))],
-      el("span", { class: "cur-sub" }, "Le tue carte sono nascoste finché non tocchi."))) : null;
+  syncCurtain(curtain, me.id, me.name);
 
   // Al primo render di pausa la carta resta visibile: sarà shrinkWinner a farla rimpicciolire.
   // Nei render successivi (stesso round) è già finita, quindi resta nascosta.
@@ -3049,11 +3153,11 @@ function render() {
   comboScroll = oldRow ? oldRow.scrollLeft : null;
   const oldLeft = app.querySelector(".reshuffle .rs-badge")?.textContent;
   app.replaceChildren(
-    el("div", { class: "game", onclick: () => { if (twistOpen) closeTwist(); } },
+    el("div", { class: "game", onclick: () => { if (twistOpen) closeTwist(); }, ...(rt ? { style: `--rt:${ROUND_INTRO_REVEAL_MS}ms` } : {}) },
       el("header", { class: "hud" }, boardWrap(board)),
       el("main", { class: "stage" }, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
-      el("footer", { class: "dock" }, twistStrip, actions, railBlock),
-      who));
+      el("footer", { class: "dock" }, twistStrip, actions, railBlock)));
+  if (rt) playRoundIntro(s.round, s.players.find((p) => p.id === s.judgeId)?.name ?? "");
   // Il numerino dei cambi che scende fa un piccolo balzo.
   const newLeft = app.querySelector(".reshuffle .rs-badge");
   if (newLeft && oldLeft != null && oldLeft !== newLeft.textContent && motionOn() && newLeft.animate) {
@@ -3645,6 +3749,7 @@ function onMessage(m) {
       if (!prev || prev.round !== m.game.round) {
         dealPending = true;
         slamPending = true;
+        roundIntroPending = !!prev;   // il primo round della partita (o un rientro) non ha l'intermezzo
         selected = [];
         judgeSel = null;
       } else if (reshuffleSent) {

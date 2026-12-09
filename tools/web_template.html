@@ -118,8 +118,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .word.fresh { animation: rv-focus .6s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes pulse { 0%,100% { background: transparent; } 50% { background: color-mix(in srgb, var(--accent) 26%, transparent); } }
 @keyframes pop { 0% { transform: scale(.3) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.12) rotate(2deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
-@keyframes slam { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
-.black.slam { animation: slam .25s ease-out; }
+@keyframes slam { from { transform: translateY(-34px) rotate(-1.6deg) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Con l'intermezzo tra i round (--rt sulla partita) la carta nera e la mano entrano quando il velo comincia ad alzarsi. */
+.black.slam { animation: slam .4s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: var(--rt, 0ms); }
 
 /* Carte bianche: sempre bianche con scritta nera. */
 .rail { display: flex; gap: 12px; overflow-x: auto; padding: 16px 8px 12px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
@@ -142,7 +143,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   display: none; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; animation: pop .35s cubic-bezier(.2,.9,.3,1.5);
 }
 .card.sel .num { display: flex; }
-.card.deal { animation: deal .5s cubic-bezier(.2,.9,.3,1.1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.card.deal { animation: deal .5s cubic-bezier(.2,.9,.3,1.1) both; animation-delay: calc(var(--rt, 0ms) + var(--i, 0) * 70ms); }
 @keyframes deal { from { transform: translate(-30vw, -60px) rotate(-18deg) scale(.6); opacity: 0; } to { opacity: 1; } }
 
 /* Risposte del Re: sfogliatura e confronto */
@@ -164,8 +165,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .banner.win { border-color: var(--ok); }
 .actions { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 
+/* Intermezzo tra un round e l'altro: velo con "Turno N" nella casella arancione e il nome del Re. Non blocca i tocchi. */
+.rt { position: fixed; inset: 0; z-index: 38; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.rt-in { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 24px; text-align: center; }
+.rt-lbl { font-size: 14px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.rt-slot { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 2.1em; padding: 0 .22em;
+  font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: clamp(84px, 26vw, 140px); line-height: .95; letter-spacing: -.01em; color: var(--accent); }
+.rt-box { position: absolute; inset: .03em 0 0 0; border-radius: .08em; transform-origin: 0 50%;
+  background: color-mix(in srgb, var(--accent) 20%, transparent); border-bottom: .06em solid var(--accent); }
+.rt-num { position: relative; }
+.rt-king { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-size: 16px; font-weight: 500; color: var(--fg); }
+.rt-king svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.rt-king b { font-weight: 700; }
+
 /* Passaggio del telefono: stessa impostazione dell'apertura */
-.curtain { position: fixed; inset: 0; z-index: 50; background: #000; overflow: hidden; cursor: pointer; }
+.curtain { position: fixed; inset: 0; z-index: 39; background: #000; overflow: hidden; cursor: pointer; }
 .curtain .iw { position: absolute; left: 26px; top: 36%; color: #fff; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: clamp(44px, 15vw, 76px); line-height: .95; letter-spacing: -.02em; text-align: left; white-space: nowrap; }
 .curtain .iw > span { display: block; }
 .curtain .cur-slot { position: relative; height: .95em; }
@@ -334,6 +349,8 @@ html, body, .card, .pcard, .black, .black .text, .rail .card .txt { hyphens: aut
 .stage .mini .foot { position: static; margin-top: 6px; font-size: 11px; }
 /* Apertura e marchio in alto a sinistra. */
 .intro { position: fixed; inset: 0; z-index: 900; overflow: hidden; pointer-events: none; }
+/* Durante l'apertura lo schermo non risponde: nessun tocco arriva alle carte sotto (e nessuno scorrimento). */
+.intro-shield { position: fixed; inset: 0; z-index: 899; background: transparent; touch-action: none; }
 /* Il marchio dell'apertura ha i colori della pagina (chiara o scura), come quello in alto: nessun fondo, nessun contrasto. */
 .intro .iw { position: absolute; left: 26px; top: 36%; transform-origin: 0 0; color: var(--fg); font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; font-size: clamp(44px, 15vw, 76px); line-height: .95; letter-spacing: -.01em; text-align: left; white-space: nowrap; }
 .intro .iw > span { display: block; }
