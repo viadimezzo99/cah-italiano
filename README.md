@@ -87,6 +87,8 @@ Le carte personali prendono anche la famiglia grammaticale dal testo (`familyOf`
 senza, i bot non saprebbero in quali spazi giocarle. Ogni carta sta in una mano sola: mani, mazzo e scarti non hanno mai carte in comune. Il motore (`Game`, opzione `humor` del giocatore bot) usa l'umorismo in tre punti:
 - **mano**: si dà prima alle persone, poi ai bot (`dealOrder`): ciò che non prendi tu lo prendono i bot, mai il contrario. Un bot pesca, spesso (`BOT_HAND_BIAS`), carte del suo tipo; ogni turno le carte che ci stanno grammaticalmente sono quelle del suo gusto, se ce ne sono;
 - **giocata**: tra le carte che ci stanno, gioca la più vicina al suo gusto (con un po' di caso, `BOT_PLAY_NOISE`);
+- **Tempi dei bot** (`BOT_PLAY_MIN_MS`…`BOT_PLAY_MAX_MS`, `BOT_JUDGE_VIEW_MS` in `src/game.js`): un bot risponde dopo 3,5–7 secondi, ognuno col suo tempo a caso (in locale e online),
+  e il Re bot ci mette 5 secondi a ogni passo (sfoglia le combinazioni, confronta, sceglie, assegna). Nella partita di prova del tutorial restano i tempi più svelti.
 - **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
 
 **Aggiungere un bot** (`pickBot`, in `tools/app.js`): non si scrive nessun nome. "+ Aggiungi bot" apre un foglio con gli otto personaggi in tondi (nome e tipo di
@@ -183,8 +185,9 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Le quattro varianti** (`TWISTS`): `double` **Punto doppio** (chi vince prende 2 punti); `worst` **Vince la peggiore** (il Re sceglie la risposta più brutta: i bot
   Re invertono il gusto); `steal` **Ruba punto** (chi vince prende anche 1 punto al giocatore più avanti; a pari merito a caso; se nessuno ha punti, niente da rubare);
   `blind` **Al buio** (si risponde senza leggere la carta nera: resta coperta, con solo un punto di domanda arancione e il numero di risposte da dare, e si scopre quando comincia il giudizio; la spiegazione sta nell'icona del round).
-- **Quando**: opzione `twists` del motore, 0 = mai, 1 = ogni tanto (un turno su 4), 2 = spesso (uno su 2). Mai al turno 1, mai la stessa due volte di fila, `steal` solo
-  se qualcuno ha punti. Con `twists: 0` il motore non estrae numeri casuali in più: le partite con seme restano identiche a prima. Il valore predefinito nell'app è
+- **Quando**: opzione `twists` del motore, 0 = mai, 1 = ogni tanto (40% dei turni), 2 = spesso (70%). Ogni turno normale di fila alza la probabilità del successivo di 15 punti
+  (`twistDry`, fino al 95%), così non passano partite intere senza: in una partita da 6 turni escono in media 2,4 round speciali con «ogni tanto» e 3,6 con «spesso».
+  Mai al turno 1, mai la stessa due volte di fila, `steal` solo se qualcuno ha punti. Con `twists: 0` il motore non estrae numeri casuali in più: le partite con seme restano identiche a prima. Il valore predefinito nell'app è
   "Ogni tanto"; la partita di prova del tutorial non ne ha.
 - **Quali**: opzione `twistKinds` del motore (elenco di nomi di `TWISTS`; assente o `null` = tutti, elenco vuoto = nessuno; `normalizeTwistKinds` lo ripulisce e lo
   mette nell'ordine fisso). Se ne resta accesa una sola può uscire anche due turni di fila; con tutte accese il motore estrae esattamente come prima.

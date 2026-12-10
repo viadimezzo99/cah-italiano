@@ -468,10 +468,10 @@ body.no-motion .fs { transition: none; }
   .seat .pts { font-size: 11px; min-width: 17px; height: 17px; left: calc(50% + 2px); }
 }
 /* Sala d'attesa: un piccolo volto accanto a ogni nome. */
-.plist li { display: flex; align-items: center; gap: 8px; }
+.plist li { display: flex; align-items: center; gap: 8px; min-height: 52px; box-sizing: border-box; }   /* tutte le righe uguali, con o senza la X per togliere */
 .plist .pl-n { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.plist .pl-x { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-.plist .av-s { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
+.plist .pl-x { flex: 0 0 auto; width: 32px; height: 32px; min-width: 0; min-height: 0; box-sizing: border-box; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.plist .av-s { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
 
 /* Scheda di un giocatore (online, toccando il suo volto): stessa tinta e stesso disegno della scheda personale in home. */
 .seat.tappable { cursor: pointer; transition: transform .12s, background-color .3s, box-shadow .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }

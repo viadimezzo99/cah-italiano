@@ -65,6 +65,16 @@ test("intermezzo tra i round: il velo si chiude prima del cambio, il cambio non 
   // Un disegno in più mentre il velo si apre (un bot risponde, arriva uno stato online) non lo interrompe a metà.
   assert.match(funzione("render"), /veil && !rt && !veil\.opening\) dropRoundIntro\(true\)/);
   assert.match(funzione("openRoundVeil"), /v\.opening = true/);
+  // Il velo c'è online e in locale con una persona sola (e i bot); con più persone sullo stesso telefono no: c'è già il passaggio del telefono.
+  assert.match(SRC, /const veilAllowed = \(\) => motionOn\(\) && !practice && \(!!online \|\| humanIds\(\)\.length <= 1\);/);
+  assert.match(funzione("closeRoundVeil"), /!veilAllowed\(\)/);
+  assert.match(funzione("scheduleRoundVeil"), /!veilAllowed\(\)/);
+  // Sul finale resta chiuso un secondo in più, e in quel tempo i tocchi non passano (le carte non sono ancora entrate).
+  const [, hold] = SRC.match(/VEIL_HOLD_MS = (\d+)/);
+  assert.ok(Number(hold) >= 1000);
+  assert.match(SRC, /VEIL_REVEAL_MS = 620 \+ VEIL_HOLD_MS/);
+  assert.match(SRC, /VEIL_LIFT_AT = 560 \+ VEIL_HOLD_MS/);
+  assert.match(funzione("openRoundVeil"), /pointerEvents = "auto"/);
   // Se qualcosa si inceppa il velo si toglie da solo.
   assert.match(funzione("closeRoundVeil"), /VEIL_FAIL_MS/);
   // La scritta sparisce prima che la carta nera entri (la carta parte dopo VEIL_REVEAL_MS).

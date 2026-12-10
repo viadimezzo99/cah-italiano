@@ -64,8 +64,8 @@ test("riconnettersi non fa ripartire il conto alla rovescia", (t) => {
   assert.equal(room.game.phase, "judging", "il riaggancio non allunga il turno");
 });
 
-// Il Re bot guarda ogni carta almeno 3 secondi: un solo passo (sfogliare, confrontare, scegliere) ogni 3000 ms.
-test("il Re bot online aspetta almeno 3 secondi a ogni passo", (t) => {
+// Il Re bot si prende il suo tempo: un solo passo (sfogliare, confrontare, scegliere) ogni BOT_JUDGE_VIEW_MS.
+test("il Re bot online aspetta il suo tempo a ogni passo", (t) => {
   mock.timers.enable({ apis: ["setTimeout"] });
   t.after(() => mock.timers.reset());
   let found = null;
@@ -84,37 +84,73 @@ test("il Re bot online aspetta almeno 3 secondi a ogni passo", (t) => {
   assert.ok(found, "prima o poi il Re è un bot");
   const { host, room, a } = found;
   const aId = a.last("joined").playerId;
-  mock.timers.tick(2000);                           // i bot rispondono
+  mock.timers.tick(BOT_PLAY_MAX_MS);                // i bot rispondono (ognuno entro il suo tempo)
   const me = room.game.players.find((p) => p.id === aId);
   host.handle(a.conn, { type: "play", cards: me.hand.slice(0, room.game.currentBlack.blanks) });
   const g = room.game;
   assert.equal(g.phase, "judging", "risposte di tutti: tocca al Re bot");
   const n = g.revealOrder.length;
   assert.equal(g.peek, 0);
-  // Ogni passo avviene solo dopo 3 secondi pieni.
+  // Ogni passo avviene solo dopo il tempo pieno.
+  const STEP = BOT_JUDGE_VIEW_MS;
   for (let step = 1; step < n; step++) {
-    mock.timers.tick(2999);
-    assert.equal(g.peek, step - 1, "prima dei 3 secondi la carta resta quella");
+    mock.timers.tick(STEP - 1);
+    assert.equal(g.peek, step - 1, "prima del tempo pieno la carta resta quella");
     mock.timers.tick(1);
-    assert.equal(g.peek, step, "dopo 3 secondi passa alla successiva");
+    assert.equal(g.peek, step, "dopo il tempo pieno passa alla successiva");
   }
-  mock.timers.tick(2999);
-  assert.equal(g.compare, false, "dopo l'ultima carta aspetta ancora 3 secondi");
+  mock.timers.tick(STEP - 1);
+  assert.equal(g.compare, false, "dopo l'ultima carta aspetta ancora");
   mock.timers.tick(1);
   assert.equal(g.compare, true);
-  mock.timers.tick(2999);
+  mock.timers.tick(STEP - 1);
   assert.equal(g.selected, null, "anche prima di scegliere");
   mock.timers.tick(1);
   assert.notEqual(g.selected, null);
-  mock.timers.tick(2999);
+  mock.timers.tick(STEP - 1);
   assert.equal(g.phase, "judging", "e prima di assegnare il punto");
   mock.timers.tick(1);
   assert.equal(g.phase, "roundEnd");
 });
 
-test("BOT_JUDGE_VIEW_MS è almeno 3 secondi e lo usano locale e online", () => {
+test("tempi dei bot: BOT_JUDGE_VIEW_MS è di almeno 5 secondi e lo usano locale e online", () => {
   const src = (f) => readFileSync(new URL(f, root), "utf8");
-  assert.ok(globalThis.BOT_JUDGE_VIEW_MS >= 3000 || /BOT_JUDGE_VIEW_MS = (\d+)/.exec(src("src/game.js"))[1] >= 3000);
-  assert.match(src("tools/app.js"), /BOT_JUDGE_VIEW_MS\);/, "il Re bot locale usa la costante");
-  assert.match(src("tools/room.js"), /BOT_JUDGE_VIEW_MS : 2000/, "il Re bot online usa la costante");
+  assert.ok(BOT_JUDGE_VIEW_MS >= 5000, "il Re bot legge con calma");
+  assert.match(src("tools/app.js"), /practice \? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS\);/, "il Re bot locale usa la costante (il tutorial resta svelto)");
+  assert.match(src("tools/room.js"), /\}, BOT_JUDGE_VIEW_MS\);/, "il Re bot online usa la costante");
+});
+
+test("tempi dei bot: rispondere richiede da 3,5 a 7 secondi, a caso per ogni bot", () => {
+  assert.ok(BOT_PLAY_MIN_MS >= 3500 && BOT_PLAY_MAX_MS >= 7000);
+  assert.equal(botPlayDelay(() => 0), BOT_PLAY_MIN_MS);
+  assert.equal(botPlayDelay(() => 0.999999), BOT_PLAY_MAX_MS);
+  const src = (f) => readFileSync(new URL(f, root), "utf8");
+  assert.match(src("tools/app.js"), /practice \? 1200 \+ Math\.random\(\) \* 1300 : botPlayDelay\(\)/, "in locale ogni bot ha il suo tempo");
+  assert.match(src("tools/room.js"), /\}, botPlayDelay\(\)\)\);/, "online ogni bot ha il suo tempo");
+});
+
+// Online i bot rispondono uno alla volta, ognuno col suo tempo: non prima del minimo, non dopo il massimo, e le azioni degli altri non li fanno ripartire.
+test("i bot online non rispondono prima del minimo e non tutti insieme", (t) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+  let found = null;
+  for (let i = 0; i < 60 && !found; i++) {
+    const host = __createRoomHost({ cards, turnSeconds: 0 });
+    const a = phone(host, "a");
+    const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+    const code = `BP${letters[i % letters.length]}${letters[Math.floor(i / letters.length)]}`;
+    host.handle(a.conn, { type: "create", name: "Alice", code });
+    for (const n of ["Tana", "Tega", "Tuga"]) host.handle(a.conn, { type: "addBot", name: n });
+    host.handle(a.conn, { type: "start", winScore: 5 });
+    const room = host.rooms.get(code);
+    if (!room.game.judge.isBot) found = { host, room, a };   // il Re è Alice: tre bot devono rispondere
+  }
+  assert.ok(found, "prima o poi il Re è una persona");
+  const { room } = found;
+  const g = room.game;
+  assert.equal(g.submissions.size, 0);
+  mock.timers.tick(BOT_PLAY_MIN_MS - 1);
+  assert.equal(g.submissions.size, 0, "prima del minimo nessun bot ha risposto");
+  mock.timers.tick(BOT_PLAY_MAX_MS - BOT_PLAY_MIN_MS + 1);
+  assert.equal(g.phase, "judging", "entro il massimo hanno risposto tutti");
 });

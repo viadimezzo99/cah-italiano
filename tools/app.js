@@ -2294,11 +2294,12 @@ function step() {
   if (game.phase === "playing") {
     scheduleLocalBots();
   } else if (game.phase === "judging" && game.judge.isBot) {
-    judgeTimer = setTimeout(() => { game.advanceBotJudge(); step(); }, BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi: almeno 3 secondi su ogni carta
+    judgeTimer = setTimeout(() => { game.advanceBotJudge(); step(); }, practice ? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi, con il tempo di leggere (nel tutorial più svelto)
   }
   render();
 }
 
+const PRACTICE_JUDGE_MS = 3000;   // il Re bot della partita di prova del tutorial
 let botsScheduled = null;   // { round, ids }: bot già programmati per questo turno
 let localGameSeq = 0;       // cambia a ogni nuova partita: i timer dei bot della partita precedente non devono più agire
 function scheduleLocalBots() {
@@ -2308,7 +2309,7 @@ function scheduleLocalBots() {
   for (const p of game.players) {
     if (!p.isBot || p.id === game.judge.id || game.submissions.has(p.id) || botsScheduled.ids.has(p.id)) continue;
     botsScheduled.ids.add(p.id);
-    const delay = 1200 + Math.random() * 1300;
+    const delay = practice ? 1200 + Math.random() * 1300 : botPlayDelay();   // ogni bot col suo tempo (nel tutorial più svelto)
     setTimeout(() => {
       if (seq !== localGameSeq || !game || game.phase !== "playing" || game.round !== round || game.submissions.has(p.id)) return;
       game.autoPlay(p.id);
@@ -2871,8 +2872,9 @@ function syncCurtain(show, id, name) {
 //  2. mentre copre tutto la partita passa al round nuovo, sotto: il cambio non si vede (niente scatto, niente lampo);
 //  3. si apre: compare il nome del Re, il testo svanisce e il velo si alza mentre entrano la carta nera e la mano.
 const VEIL_CLOSE_MS = 380;     // quanto ci mette a chiudersi
-const VEIL_REVEAL_MS = 620;    // dopo il cambio: da qui entrano la carta nera e la mano (il velo si sta aprendo)
-const VEIL_LIFT_AT = 560;      // dopo il cambio: quando il velo comincia ad aprirsi
+const VEIL_HOLD_MS = 1000;      // il velo resta chiuso un secondo in più sul finale, con il nome del Re ben leggibile
+const VEIL_REVEAL_MS = 620 + VEIL_HOLD_MS;   // dopo il cambio: da qui entrano la carta nera e la mano (il velo si sta aprendo)
+const VEIL_LIFT_AT = 560 + VEIL_HOLD_MS;     // dopo il cambio: quando il velo comincia ad aprirsi
 const VEIL_LIFT_MS = 460;      // quanto ci mette ad aprirsi
 const VEIL_FAIL_MS = 7000;     // se il round nuovo non arriva (stanza chiusa, rete) il velo non resta a vita
 /** @type {{ el: HTMLElement, inner: HTMLElement, king: HTMLElement, full: boolean, opening: boolean, waiting: Array<() => void>, fail: number } | null} */
@@ -2901,9 +2903,11 @@ function dropGameOverlays(fade = false) { dropCurtain(); dropRoundIntro(fade); }
 function veilWhenClosed(fn) {
   if (veil && !veil.full) veil.waiting.push(fn); else fn();
 }
+/** Il velo c'è online e in locale con una persona sola (e i bot): se più persone si passano il telefono, il passaggio ha già la sua schermata. */
+const veilAllowed = () => motionOn() && !practice && (!!online || humanIds().length <= 1);
 /** Chiude il velo sulla partita. @param {number} round il turno che sta per cominciare */
 function closeRoundVeil(round) {
-  if (veil || !motionOn() || practice) return;
+  if (veil || !veilAllowed()) return;
   const lbl = el("span", { class: "rt-lbl" }, "Turno");
   const box = el("span", { class: "rt-box" });
   const num = el("span", { class: "rt-num" }, String(round));
@@ -2929,6 +2933,9 @@ function openRoundVeil(kingName) {
   if (!v) return;
   clearTimeout(v.fail);
   v.opening = true;
+  // Finché la carta nera e la mano non sono entrate non c'è niente da toccare: un tocco non deve finire su carte ancora invisibili.
+  v.el.style.pointerEvents = "auto";
+  window.setTimeout(() => { if (veil === v) v.el.style.pointerEvents = ""; }, VEIL_REVEAL_MS);
   if (kingName) {
     v.king.replaceChildren(svgNode(GAVEL_SVG), kingName === "Tu" ? el("span", {}, "Il Re sei ", el("b", {}, "tu")) : el("span", {}, "Il Re è ", el("b", {}, kingName)));
     v.king.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
@@ -2941,7 +2948,7 @@ function openRoundVeil(kingName) {
 /** Programma la chiusura del velo negli ultimi istanti della pausa di fine round. @param {number} round il turno che comincia @param {number} pauseMs la pausa intera */
 function scheduleRoundVeil(round, pauseMs) {
   cancelVeilStart();
-  if (!motionOn() || practice) return;
+  if (!veilAllowed()) return;
   veilStart = window.setTimeout(() => {
     veilStart = 0;
     if (game && game.phase === "roundEnd" && inGame()) closeRoundVeil(round);

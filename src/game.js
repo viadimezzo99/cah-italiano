@@ -9,8 +9,15 @@ import { affinity, cardHumor, cleanHum, guessHumor, HUMOR_CODES, BOT_HAND_BIAS, 
 export const JOLLY = "JOLLY";
 export const JOLLY_MAX = 80;
 
-// Il Re bot guarda ogni carta almeno 3 secondi (sfoglia, confronta, sceglie: un passo ogni tanto), in locale e online.
-export const BOT_JUDGE_VIEW_MS = 3000;
+// I bot non devono essere più svelti di una persona. Il Re bot si prende 5 secondi a ogni passo (sfoglia ogni combinazione, confronta, sceglie,
+// assegna il punto); un bot che risponde ci mette tra 3,5 e 7 secondi, ognuno col suo tempo. Vale in locale e online.
+export const BOT_JUDGE_VIEW_MS = 5000;
+export const BOT_PLAY_MIN_MS = 3500;
+export const BOT_PLAY_MAX_MS = 7000;
+/** Quanto aspetta un bot prima di rispondere: un tempo a caso tra il minimo e il massimo. @param {() => number} [rnd] */
+export function botPlayDelay(rnd = Math.random) {
+  return Math.round(BOT_PLAY_MIN_MS + rnd() * (BOT_PLAY_MAX_MS - BOT_PLAY_MIN_MS));
+}
 
 export const DEFAULTS = {
   handSize: 10,
@@ -26,7 +33,9 @@ export const DEFAULTS = {
 //  double: chi vince prende 2 punti · worst: il Re sceglie la risposta peggiore · steal: chi vince ruba anche 1 punto a chi è più avanti
 //  blind: la carta nera resta coperta finché tutti non hanno risposto (lo nasconde la UI; per le regole non cambia nulla)
 export const TWISTS = ["double", "worst", "steal", "blind"];
-const TWIST_CHANCE = [0, 0.25, 0.5];   // probabilità per turno, per "mai / ogni tanto / spesso"
+const TWIST_CHANCE = [0, 0.4, 0.7];   // probabilità per turno, per "mai / ogni tanto / spesso"
+const TWIST_DRY_BONUS = 0.15;         // più turni normali di fila ci sono stati, più è probabile che il prossimo sia speciale (mai oltre TWIST_CHANCE_MAX)
+const TWIST_CHANCE_MAX = 0.95;
 
 /** I round speciali accesi, sempre nell'ordine di TWISTS. Se non è un elenco (o manca) sono tutti; i nomi che non esistono si scartano.
  *  @param {unknown} kinds @returns {string[]} */
@@ -133,6 +142,7 @@ export class Game {
     this.winner = null;
     /** @type {string|null} */
     this.twist = null;         // il round speciale del turno in corso (vedi TWISTS), o null
+    this.twistDry = 0;         // quanti turni normali di fila dopo il primo: alzano la probabilità del round speciale, così non passano partite senza
     /** @type {{fromId: string, toId: string}|null} */
     this.lastSteal = null;     // "steal": a chi è stato rubato il punto e da chi (null se non c'era nulla da rubare)
     /** @type {string|null} */
@@ -329,13 +339,17 @@ export class Game {
   /** Il round speciale di questo turno (o null), tra quelli accesi (opts.twistKinds). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
   pickTwist() {
     const level = Math.max(0, Math.min(2, Math.floor(Number(this.opts.twists) || 0)));
-    if (!level || this.round < 2 || this.rng() >= TWIST_CHANCE[level]) return null;
+    if (!level || this.round < 2) return null;
+    const chance = Math.min(TWIST_CHANCE_MAX, TWIST_CHANCE[level] + TWIST_DRY_BONUS * this.twistDry);
+    if (this.rng() >= chance) { this.twistDry += 1; return null; }
     const anyPoints = this.players.some((p) => p.score > 0);
     const allowed = normalizeTwistKinds(this.opts.twistKinds).filter((t) => t !== "steal" || anyPoints);
     // Mai lo stesso due volte di fila, a meno che non ce ne sia altro da estrarre (una sola variante accesa).
     const others = allowed.filter((t) => t !== this.twist);
     const kinds = others.length ? others : allowed;
-    return kinds[Math.floor(this.rng() * kinds.length)] ?? null;
+    const twist = kinds[Math.floor(this.rng() * kinds.length)] ?? null;
+    this.twistDry = twist ? 0 : this.twistDry + 1;
+    return twist;
   }
 
   // Ogni giocatore che deve rispondere ha in mano almeno due carte che entrano in ogni spazio della nera:
@@ -631,7 +645,7 @@ export class Game {
       revealOrder: [...this.revealOrder],
       lastWinner: this.lastWinner, lastWinCards: this.lastWinCards ? [...this.lastWinCards] : null,
       peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner,
-      twist: this.twist, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
+      twist: this.twist, twistDry: this.twistDry, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
       jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
     };
   }
@@ -664,7 +678,7 @@ export class Game {
     g.revealOrder = [...snap.revealOrder];
     g.lastWinner = snap.lastWinner ?? null; g.lastWinCards = snap.lastWinCards ?? null;
     g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null;
-    g.twist = snap.twist ?? null; g.lastSteal = snap.lastSteal ?? null;
+    g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
     return g;
   }

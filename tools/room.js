@@ -169,24 +169,42 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     }, ms);
   }
 
-  // I bot girano sul telefono dell'ospite: giocano o scelgono con un piccolo ritardo, come nella partita locale.
+  // I bot girano sul telefono dell'ospite e non devono essere più svelti di una persona: ognuno risponde col suo tempo
+  // (BOT_PLAY_MIN_MS..BOT_PLAY_MAX_MS, non tutti insieme), il Re bot si prende BOT_JUDGE_VIEW_MS a ogni passo.
   function driveBots(room) {
     const g = room.game;
     if (!g || g.phase === "over") return;
     const { phase, round } = g;
-    const playPending = phase === "playing" && g.players.some((p) => p.isBot && p.id !== g.judge.id && !g.submissions.has(p.id));
-    const judgePending = phase === "judging" && g.judge.isBot;
-    if (!playPending && !judgePending) return;
+    if (phase === "playing") {
+      // Il tempo di ogni bot si decide una volta sola per turno: le azioni degli altri non lo fanno ripartire.
+      const plan = room.botPlays && room.botPlays.game === g && room.botPlays.round === round
+        ? room.botPlays : (room.botPlays = { game: g, round, ids: new Set(), timers: [] });
+      for (const p of g.players) {
+        if (!p.isBot || p.id === g.judge.id || g.submissions.has(p.id) || plan.ids.has(p.id)) continue;
+        plan.ids.add(p.id);
+        plan.timers.push(setTimeout(() => {
+          if (room.game !== g || g.phase !== "playing" || g.round !== round || g.submissions.has(p.id)) return;
+          try { g.autoPlay(p.id); } catch { /* stato già cambiato */ }
+          afterChange(room);
+        }, botPlayDelay()));
+      }
+      return;
+    }
+    if (phase !== "judging" || !g.judge.isBot) return;
     clearTimeout(room.botTimer);
     room.botTimer = setTimeout(() => {
       room.botTimer = null;
       if (room.game !== g || g.phase !== phase || g.round !== round) return;
-      try {
-        if (phase === "playing") g.playBots();
-        else g.advanceBotJudge();
-      } catch { /* stato già cambiato */ }
+      try { g.advanceBotJudge(); } catch { /* stato già cambiato */ }
       afterChange(room);
-    }, phase === "judging" ? BOT_JUDGE_VIEW_MS : 2000);   // il Re bot sfoglia e sceglie a passi
+    }, BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi
+  }
+
+  /** Ferma i bot di questa stanza (stanza chiusa, partita finita o interrotta). */
+  function stopBots(room) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+    if (room.botPlays) { room.botPlays.timers.forEach((t) => clearTimeout(t)); room.botPlays = null; }
   }
 
   function afterChange(room) {
@@ -273,7 +291,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     if (!room.players.some((p) => !p.isBot)) {
       // Senza giocatori umani la stanza si chiude, anche se restano bot.
       clearTimeout(room.timer);
-      clearTimeout(room.botTimer);
+      stopBots(room);
       clearTimeout(room.cleanup);
       rooms.delete(room.code);
       onRoomGone?.(room.code);
@@ -497,8 +515,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         // Dalla schermata di vittoria si torna alla stanza: la partita finisce, tutti devono confermare di nuovo.
         const { room } = requireRoom(conn);
         if (!room.game || room.game.phase !== "over") throw new Error("La partita non è finita");
-        clearTimeout(room.botTimer);
-        room.botTimer = null;
+        stopBots(room);
         room.game = null;
         for (const p of room.players) p.ready = false;
         afterChange(room);
@@ -511,9 +528,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può interrompere la partita");
         if (!room.game) throw new Error("Nessuna partita in corso");
         clearTimeout(room.timer);
-        clearTimeout(room.botTimer);
+        stopBots(room);
         room.timer = null;
-        room.botTimer = null;
         room.timerFor = null;
         room.game = null;
         for (const p of room.players) p.ready = false;

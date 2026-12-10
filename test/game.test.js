@@ -345,6 +345,42 @@ test("round speciali: mai al primo turno, mai lo stesso due volte di fila, e tut
   assert.deepEqual([...seen].sort(), [...TWISTS_FOR_TEST].sort(), "con 150 turni sono usciti tutti");
 });
 
+test("round speciali: escono spesso — in una partita da 6 turni quasi sempre qualcuno, e di più con «spesso»", () => {
+  const conta = (twists) => {
+    let tot = 0, senza = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = twistGame({ twists }, seed);
+      let n = 0;
+      for (let i = 1; i < 6; i++) { twistRound(g); g.nextRound(); if (g.twist) n++; }
+      tot += n; if (!n) senza++;
+    }
+    return { media: tot / 200, senza };
+  };
+  const a = conta(1), b = conta(2);
+  assert.ok(a.media >= 2, `ogni tanto: ${a.media.toFixed(2)} round speciali a partita`);
+  assert.ok(b.media >= 3.2, `spesso: ${b.media.toFixed(2)} round speciali a partita`);
+  assert.ok(b.media > a.media, "spesso ne porta di più");
+  assert.equal(a.senza, 0, "con «ogni tanto» non passano partite intere senza nessun round speciale");
+  assert.equal(b.senza, 0);
+});
+
+test("round speciali: più turni normali di fila, più è probabile il prossimo; il contatore sopravvive alla fotografia della partita", () => {
+  const g = twistGame({ twists: 1 }, 3);
+  g.round = 3;
+  g.rng = () => 0.8;                       // sempre sopra la probabilità base (0.4): non esce, e il contatore sale
+  assert.equal(g.pickTwist(), null); assert.equal(g.twistDry, 1);
+  assert.equal(g.pickTwist(), null); assert.equal(g.twistDry, 2);
+  // Dopo due turni a secco la probabilità è 0.4 + 2 × 0.15 = 0.7: con 0.8 ancora no, con 0.69 sì.
+  g.twistDry = 2;
+  assert.equal(g.pickTwist(), null);
+  g.twistDry = 2; g.rng = () => 0.69;
+  assert.ok(g.pickTwist(), "con due turni a secco 0.69 basta");
+  assert.equal(g.twistDry, 0, "uscito un round speciale il contatore riparte");
+  g.twistDry = 4;
+  const snap = g.snapshot();
+  assert.equal(snap.twistDry, 4);
+});
+
 test("round speciali: punteggi — doppio +2, ruba punto +1 al vincitore e −1 a chi era più avanti, gli altri +1", () => {
   const game = twistGame({ twists: 2 }, 11);
   const found = new Set();

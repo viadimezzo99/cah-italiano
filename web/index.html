@@ -817,8 +817,15 @@ const UD_NOMI = {"paesaggio":{"ms":8},"monumenti":{"mp":4},"punto":{"ms":22},"vi
 export const JOLLY = "JOLLY";
 export const JOLLY_MAX = 80;
 
-// Il Re bot guarda ogni carta almeno 3 secondi (sfoglia, confronta, sceglie: un passo ogni tanto), in locale e online.
-export const BOT_JUDGE_VIEW_MS = 3000;
+// I bot non devono essere più svelti di una persona. Il Re bot si prende 5 secondi a ogni passo (sfoglia ogni combinazione, confronta, sceglie,
+// assegna il punto); un bot che risponde ci mette tra 3,5 e 7 secondi, ognuno col suo tempo. Vale in locale e online.
+export const BOT_JUDGE_VIEW_MS = 5000;
+export const BOT_PLAY_MIN_MS = 3500;
+export const BOT_PLAY_MAX_MS = 7000;
+/** Quanto aspetta un bot prima di rispondere: un tempo a caso tra il minimo e il massimo. @param {() => number} [rnd] */
+export function botPlayDelay(rnd = Math.random) {
+  return Math.round(BOT_PLAY_MIN_MS + rnd() * (BOT_PLAY_MAX_MS - BOT_PLAY_MIN_MS));
+}
 
 export const DEFAULTS = {
   handSize: 10,
@@ -834,7 +841,9 @@ export const DEFAULTS = {
 //  double: chi vince prende 2 punti · worst: il Re sceglie la risposta peggiore · steal: chi vince ruba anche 1 punto a chi è più avanti
 //  blind: la carta nera resta coperta finché tutti non hanno risposto (lo nasconde la UI; per le regole non cambia nulla)
 export const TWISTS = ["double", "worst", "steal", "blind"];
-const TWIST_CHANCE = [0, 0.25, 0.5];   // probabilità per turno, per "mai / ogni tanto / spesso"
+const TWIST_CHANCE = [0, 0.4, 0.7];   // probabilità per turno, per "mai / ogni tanto / spesso"
+const TWIST_DRY_BONUS = 0.15;         // più turni normali di fila ci sono stati, più è probabile che il prossimo sia speciale (mai oltre TWIST_CHANCE_MAX)
+const TWIST_CHANCE_MAX = 0.95;
 
 /** I round speciali accesi, sempre nell'ordine di TWISTS. Se non è un elenco (o manca) sono tutti; i nomi che non esistono si scartano.
  *  @param {unknown} kinds @returns {string[]} */
@@ -941,6 +950,7 @@ export class Game {
     this.winner = null;
     /** @type {string|null} */
     this.twist = null;         // il round speciale del turno in corso (vedi TWISTS), o null
+    this.twistDry = 0;         // quanti turni normali di fila dopo il primo: alzano la probabilità del round speciale, così non passano partite senza
     /** @type {{fromId: string, toId: string}|null} */
     this.lastSteal = null;     // "steal": a chi è stato rubato il punto e da chi (null se non c'era nulla da rubare)
     /** @type {string|null} */
@@ -1137,13 +1147,17 @@ export class Game {
   /** Il round speciale di questo turno (o null), tra quelli accesi (opts.twistKinds). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
   pickTwist() {
     const level = Math.max(0, Math.min(2, Math.floor(Number(this.opts.twists) || 0)));
-    if (!level || this.round < 2 || this.rng() >= TWIST_CHANCE[level]) return null;
+    if (!level || this.round < 2) return null;
+    const chance = Math.min(TWIST_CHANCE_MAX, TWIST_CHANCE[level] + TWIST_DRY_BONUS * this.twistDry);
+    if (this.rng() >= chance) { this.twistDry += 1; return null; }
     const anyPoints = this.players.some((p) => p.score > 0);
     const allowed = normalizeTwistKinds(this.opts.twistKinds).filter((t) => t !== "steal" || anyPoints);
     // Mai lo stesso due volte di fila, a meno che non ce ne sia altro da estrarre (una sola variante accesa).
     const others = allowed.filter((t) => t !== this.twist);
     const kinds = others.length ? others : allowed;
-    return kinds[Math.floor(this.rng() * kinds.length)] ?? null;
+    const twist = kinds[Math.floor(this.rng() * kinds.length)] ?? null;
+    this.twistDry = twist ? 0 : this.twistDry + 1;
+    return twist;
   }
 
   // Ogni giocatore che deve rispondere ha in mano almeno due carte che entrano in ogni spazio della nera:
@@ -1439,7 +1453,7 @@ export class Game {
       revealOrder: [...this.revealOrder],
       lastWinner: this.lastWinner, lastWinCards: this.lastWinCards ? [...this.lastWinCards] : null,
       peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner,
-      twist: this.twist, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
+      twist: this.twist, twistDry: this.twistDry, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
       jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
     };
   }
@@ -1472,7 +1486,7 @@ export class Game {
     g.revealOrder = [...snap.revealOrder];
     g.lastWinner = snap.lastWinner ?? null; g.lastWinCards = snap.lastWinCards ?? null;
     g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null;
-    g.twist = snap.twist ?? null; g.lastSteal = snap.lastSteal ?? null;
+    g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
     return g;
   }
@@ -3581,24 +3595,42 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     }, ms);
   }
 
-  // I bot girano sul telefono dell'ospite: giocano o scelgono con un piccolo ritardo, come nella partita locale.
+  // I bot girano sul telefono dell'ospite e non devono essere più svelti di una persona: ognuno risponde col suo tempo
+  // (BOT_PLAY_MIN_MS..BOT_PLAY_MAX_MS, non tutti insieme), il Re bot si prende BOT_JUDGE_VIEW_MS a ogni passo.
   function driveBots(room) {
     const g = room.game;
     if (!g || g.phase === "over") return;
     const { phase, round } = g;
-    const playPending = phase === "playing" && g.players.some((p) => p.isBot && p.id !== g.judge.id && !g.submissions.has(p.id));
-    const judgePending = phase === "judging" && g.judge.isBot;
-    if (!playPending && !judgePending) return;
+    if (phase === "playing") {
+      // Il tempo di ogni bot si decide una volta sola per turno: le azioni degli altri non lo fanno ripartire.
+      const plan = room.botPlays && room.botPlays.game === g && room.botPlays.round === round
+        ? room.botPlays : (room.botPlays = { game: g, round, ids: new Set(), timers: [] });
+      for (const p of g.players) {
+        if (!p.isBot || p.id === g.judge.id || g.submissions.has(p.id) || plan.ids.has(p.id)) continue;
+        plan.ids.add(p.id);
+        plan.timers.push(setTimeout(() => {
+          if (room.game !== g || g.phase !== "playing" || g.round !== round || g.submissions.has(p.id)) return;
+          try { g.autoPlay(p.id); } catch { /* stato già cambiato */ }
+          afterChange(room);
+        }, botPlayDelay()));
+      }
+      return;
+    }
+    if (phase !== "judging" || !g.judge.isBot) return;
     clearTimeout(room.botTimer);
     room.botTimer = setTimeout(() => {
       room.botTimer = null;
       if (room.game !== g || g.phase !== phase || g.round !== round) return;
-      try {
-        if (phase === "playing") g.playBots();
-        else g.advanceBotJudge();
-      } catch { /* stato già cambiato */ }
+      try { g.advanceBotJudge(); } catch { /* stato già cambiato */ }
       afterChange(room);
-    }, phase === "judging" ? BOT_JUDGE_VIEW_MS : 2000);   // il Re bot sfoglia e sceglie a passi
+    }, BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi
+  }
+
+  /** Ferma i bot di questa stanza (stanza chiusa, partita finita o interrotta). */
+  function stopBots(room) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+    if (room.botPlays) { room.botPlays.timers.forEach((t) => clearTimeout(t)); room.botPlays = null; }
   }
 
   function afterChange(room) {
@@ -3685,7 +3717,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     if (!room.players.some((p) => !p.isBot)) {
       // Senza giocatori umani la stanza si chiude, anche se restano bot.
       clearTimeout(room.timer);
-      clearTimeout(room.botTimer);
+      stopBots(room);
       clearTimeout(room.cleanup);
       rooms.delete(room.code);
       onRoomGone?.(room.code);
@@ -3909,8 +3941,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         // Dalla schermata di vittoria si torna alla stanza: la partita finisce, tutti devono confermare di nuovo.
         const { room } = requireRoom(conn);
         if (!room.game || room.game.phase !== "over") throw new Error("La partita non è finita");
-        clearTimeout(room.botTimer);
-        room.botTimer = null;
+        stopBots(room);
         room.game = null;
         for (const p of room.players) p.ready = false;
         afterChange(room);
@@ -3923,9 +3954,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può interrompere la partita");
         if (!room.game) throw new Error("Nessuna partita in corso");
         clearTimeout(room.timer);
-        clearTimeout(room.botTimer);
+        stopBots(room);
         room.timer = null;
-        room.botTimer = null;
         room.timerFor = null;
         room.game = null;
         for (const p of room.players) p.ready = false;
@@ -7117,11 +7147,12 @@ function step() {
   if (game.phase === "playing") {
     scheduleLocalBots();
   } else if (game.phase === "judging" && game.judge.isBot) {
-    judgeTimer = setTimeout(() => { game.advanceBotJudge(); step(); }, BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi: almeno 3 secondi su ogni carta
+    judgeTimer = setTimeout(() => { game.advanceBotJudge(); step(); }, practice ? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi, con il tempo di leggere (nel tutorial più svelto)
   }
   render();
 }
 
+const PRACTICE_JUDGE_MS = 3000;   // il Re bot della partita di prova del tutorial
 let botsScheduled = null;   // { round, ids }: bot già programmati per questo turno
 let localGameSeq = 0;       // cambia a ogni nuova partita: i timer dei bot della partita precedente non devono più agire
 function scheduleLocalBots() {
@@ -7131,7 +7162,7 @@ function scheduleLocalBots() {
   for (const p of game.players) {
     if (!p.isBot || p.id === game.judge.id || game.submissions.has(p.id) || botsScheduled.ids.has(p.id)) continue;
     botsScheduled.ids.add(p.id);
-    const delay = 1200 + Math.random() * 1300;
+    const delay = practice ? 1200 + Math.random() * 1300 : botPlayDelay();   // ogni bot col suo tempo (nel tutorial più svelto)
     setTimeout(() => {
       if (seq !== localGameSeq || !game || game.phase !== "playing" || game.round !== round || game.submissions.has(p.id)) return;
       game.autoPlay(p.id);
@@ -7694,8 +7725,9 @@ function syncCurtain(show, id, name) {
 //  2. mentre copre tutto la partita passa al round nuovo, sotto: il cambio non si vede (niente scatto, niente lampo);
 //  3. si apre: compare il nome del Re, il testo svanisce e il velo si alza mentre entrano la carta nera e la mano.
 const VEIL_CLOSE_MS = 380;     // quanto ci mette a chiudersi
-const VEIL_REVEAL_MS = 620;    // dopo il cambio: da qui entrano la carta nera e la mano (il velo si sta aprendo)
-const VEIL_LIFT_AT = 560;      // dopo il cambio: quando il velo comincia ad aprirsi
+const VEIL_HOLD_MS = 1000;      // il velo resta chiuso un secondo in più sul finale, con il nome del Re ben leggibile
+const VEIL_REVEAL_MS = 620 + VEIL_HOLD_MS;   // dopo il cambio: da qui entrano la carta nera e la mano (il velo si sta aprendo)
+const VEIL_LIFT_AT = 560 + VEIL_HOLD_MS;     // dopo il cambio: quando il velo comincia ad aprirsi
 const VEIL_LIFT_MS = 460;      // quanto ci mette ad aprirsi
 const VEIL_FAIL_MS = 7000;     // se il round nuovo non arriva (stanza chiusa, rete) il velo non resta a vita
 /** @type {{ el: HTMLElement, inner: HTMLElement, king: HTMLElement, full: boolean, opening: boolean, waiting: Array<() => void>, fail: number } | null} */
@@ -7724,9 +7756,11 @@ function dropGameOverlays(fade = false) { dropCurtain(); dropRoundIntro(fade); }
 function veilWhenClosed(fn) {
   if (veil && !veil.full) veil.waiting.push(fn); else fn();
 }
+/** Il velo c'è online e in locale con una persona sola (e i bot): se più persone si passano il telefono, il passaggio ha già la sua schermata. */
+const veilAllowed = () => motionOn() && !practice && (!!online || humanIds().length <= 1);
 /** Chiude il velo sulla partita. @param {number} round il turno che sta per cominciare */
 function closeRoundVeil(round) {
-  if (veil || !motionOn() || practice) return;
+  if (veil || !veilAllowed()) return;
   const lbl = el("span", { class: "rt-lbl" }, "Turno");
   const box = el("span", { class: "rt-box" });
   const num = el("span", { class: "rt-num" }, String(round));
@@ -7752,6 +7786,9 @@ function openRoundVeil(kingName) {
   if (!v) return;
   clearTimeout(v.fail);
   v.opening = true;
+  // Finché la carta nera e la mano non sono entrate non c'è niente da toccare: un tocco non deve finire su carte ancora invisibili.
+  v.el.style.pointerEvents = "auto";
+  window.setTimeout(() => { if (veil === v) v.el.style.pointerEvents = ""; }, VEIL_REVEAL_MS);
   if (kingName) {
     v.king.replaceChildren(svgNode(GAVEL_SVG), kingName === "Tu" ? el("span", {}, "Il Re sei ", el("b", {}, "tu")) : el("span", {}, "Il Re è ", el("b", {}, kingName)));
     v.king.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
@@ -7764,7 +7801,7 @@ function openRoundVeil(kingName) {
 /** Programma la chiusura del velo negli ultimi istanti della pausa di fine round. @param {number} round il turno che comincia @param {number} pauseMs la pausa intera */
 function scheduleRoundVeil(round, pauseMs) {
   cancelVeilStart();
-  if (!motionOn() || practice) return;
+  if (!veilAllowed()) return;
   veilStart = window.setTimeout(() => {
     veilStart = 0;
     if (game && game.phase === "roundEnd" && inGame()) closeRoundVeil(round);
@@ -10131,10 +10168,10 @@ body.no-motion .fs { transition: none; }
   .seat .pts { font-size: 11px; min-width: 17px; height: 17px; left: calc(50% + 2px); }
 }
 /* Sala d'attesa: un piccolo volto accanto a ogni nome. */
-.plist li { display: flex; align-items: center; gap: 8px; }
+.plist li { display: flex; align-items: center; gap: 8px; min-height: 52px; box-sizing: border-box; }   /* tutte le righe uguali, con o senza la X per togliere */
 .plist .pl-n { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.plist .pl-x { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-.plist .av-s { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
+.plist .pl-x { flex: 0 0 auto; width: 32px; height: 32px; min-width: 0; min-height: 0; box-sizing: border-box; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.plist .av-s { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
 
 /* Scheda di un giocatore (online, toccando il suo volto): stessa tinta e stesso disegno della scheda personale in home. */
 .seat.tappable { cursor: pointer; transition: transform .12s, background-color .3s, box-shadow .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }
