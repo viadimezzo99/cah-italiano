@@ -250,22 +250,33 @@ filtra per codice, nome della stanza o nome dell'ospite, e "Entra con un codice"
 
 ## ID utente e amici
 
-Ogni telefono ha un **ID** di 6 caratteri (lettere e cifre senza I, L, O, 0, 1: per esempio `K7M·4TX`). Si vede sulla scheda del profilo in home e, in grande con il tasto "Copia", nel profilo.
-Con l'ID si cerca un altro giocatore e lo si aggiunge agli **amici**: dal profilo il tasto "Amici" apre il foglio con la ricerca, le richieste ricevute (Accetta / Rifiuta),
-quelle inviate (Annulla) e la lista. Toccando un amico si apre la sua **scheda** con avatar, se è in linea e i suoi record (partite, vittorie, round, Memory); da lì si toglie dagli amici
-oppure, se si ospita una stanza in sala d'attesa, lo si invita (anche con "+ Invita un amico" nella stanza). Un segnalino arancione sulla scheda in home conta le richieste in attesa.
+Ogni telefono ha un **ID** di 6 caratteri (lettere e cifre senza I, L, O, 0, 1: per esempio `K7M·4TX`). Si vede sulla scheda del profilo in home e, in grande con i tasti "Copia" e "Condividi"
+(il menu di condivisione di Android o del browser; altrimenti il testo si copia), nel profilo e in testa al foglio Amici.
+
+Con l'ID si cerca un altro giocatore e lo si aggiunge agli **amici**. Il foglio "Amici" si apre dal profilo e dalla schermata **Online** (riga "Amici" con il riassunto e il segnalino delle richieste;
+un segnalino arancione sta anche sulla scheda in home). Ha la ricerca per ID, le richieste ricevute (Accetta / Rifiuta), quelle inviate (Annulla) e la lista: ogni amico ha il volto con il pallino
+(pieno = in linea, vuoto = no), il nome e lo stato ("In linea", "Visto 5 min fa", "Visto ieri"…), e con una stanza aperta in sala d'attesa un pulsante "Invita" sulla riga.
+
+**Una sola scheda completa per qualsiasi profilo.** Toccando una riga (amico, richiesta ricevuta o inviata, risultato di una ricerca) oppure un giocatore nella sala d'attesa della stanza si apre la sua scheda:
+avatar, se è in linea o quando si è visto, il personaggio che è con il suo umorismo e la descrizione, le statistiche (partite, vittorie, round, Memory) con la percentuale di partite vinte,
+da quando siete amici, e l'ID con "Copia". I pulsanti seguono il rapporto: **Aggiungi agli amici** (sconosciuto), **Accetta / Rifiuta** (richiesta ricevuta), **Annulla la richiesta** (inviata),
+**Invita nella mia stanza** e **Togli dagli amici** (amico; se non si ospita una stanza la scheda spiega come invitarlo). Chi entra in una stanza manda anche il proprio ID (`uid`, ripulito dalla stanza
+e visibile a tutti i giocatori): così dalla sala d'attesa e dalla scheda in partita si può aggiungere un giocatore senza chiedergli l'ID (un telefono con una versione vecchia non lo manda: nessun pulsante).
+L'invito ricevuto mostra chi invita, il nome della stanza e il codice, con "Entra" e "Non ora"; "+ Invita un amico" in sala d'attesa elenca prima chi è in linea, segna chi è già invitato e,
+con più amici in linea, ha "Invita tutti quelli in linea".
 
 - **Dove sta cosa**: il profilo pubblico (nome, avatar, quattro statistiche, `on`/`t` = in linea / ultima volta) è in `rooms/_users/<ID>`; le richieste e gli inviti viaggiano come lettere
   in `rooms/_box/<ID destinatario>/<chiave>` (`req`, `acc`, `dec`, `rm`, `inv`): restano nel database finché il destinatario apre l'app, che le legge, le toglie e aggiorna la lista.
   La lista amici sta **sul telefono** (`cah-friends`, e l'ID in `cah-user`): se si disinstalla l'app o se ne cancellano i dati si perdono entrambe (il vecchio ID resta nel database, ma non è più di nessuno). La logica (ID, lettere, accetta/rifiuta/togli,
   tetti: 60 amici, 40 richieste in attesa, lettere di oltre un mese ignorate, inviti validi 10 minuti) è in `tools/friends.js`, senza rete né pagina, ed è provata da `test/friends.test.js`;
-  il collegamento con Firebase e i fogli sono in `tools/app.js` (`syncUser`, `watchBox`, `openFriends`, `openFriendCard`).
+  il collegamento con Firebase e i fogli sono in `tools/app.js` (`syncUser`, `watchBox`, `openFriends`, `openUserCard`, `relationButtons`, `openInvitePicker`). Le parti pure della scheda
+  (rapporto con un ID, "visto X fa", "amici dal…", percentuale di vittorie) sono in `tools/friends.js` e provate da `test/friends.test.js`; l'`uid` dei giocatori della stanza da `test/stats_room.test.js`.
 - **Il segreto e l'ID**: all'inizio il telefono crea l'ID e un segreto che non lascia mai il telefono. Nel database va solo `k = SHA-256("cah-user:" + segreto)`, che dice di chi è l'ID.
   Se al primo collegamento l'ID risulta già preso da un altro telefono (probabilità trascurabile) se ne sceglie un altro. Gli ID non si possono elencare dall'app: si trovano solo scrivendoli per intero.
-- **Presenza e inviti**: chi ha l'app aperta risulta "in linea" (`on`, rimesso a falso da `onDisconnect`). Gli amici si ascoltano solo mentre il foglio è aperto. L'invito in stanza arriva solo
+- **Presenza e inviti**: chi ha l'app aperta risulta "in linea" (`on`, rimesso a falso da `onDisconnect`). Gli amici si ascoltano solo mentre il foglio (o una scheda) è aperto. L'invito in stanza arriva solo
   se l'altro ha l'app aperta (niente notifiche push: non ci sono, senza un server). Chi non è tra gli amici non può invitare.
 - **Limite onesto**: senza un server e senza accesso Firebase (Authentication), le regole del database non sanno chi scrive. Quindi un client truccato potrebbe scrivere nel profilo di un altro ID
-  o mandare lettere a nome di un altro; l'app si difende con i controlli sopra (una "accettata" che nessuno ha chiesto si ignora, gli inviti contano solo dagli amici, i testi si ripuliscono),
+  o mandare lettere a nome di un altro (e, entrando in una stanza, dichiarare l'ID di un altro: la scheda mostrerebbe allora il profilo pubblico di quell'ID, che è già pubblico, e una richiesta andrebbe a lui); l'app si difende con i controlli sopra (una "accettata" che nessuno ha chiesto si ignora, gli inviti contano solo dagli amici, i testi si ripuliscono),
   ma non è una barriera vera. Per una protezione vera servirebbero l'accesso anonimo di Firebase e regole che lo usino: richiede di attivarlo nella console, e posso preparare il testo delle regole.
 - **Regole del database**: il tutto sta sotto `rooms/` (come i mazzi), quindi se le regole attuali permettono già di leggere e scrivere `rooms/<qualsiasi chiave>` non serve cambiare nulla.
   Se non lo permettono l'elenco delle stanze e gli amici non funzionano (l'app lo dice) e il resto del gioco va avanti come prima.

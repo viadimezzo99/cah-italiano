@@ -507,12 +507,10 @@ function openProfile() {
     title: "Il tuo profilo",
     body: [
       el("span", { class: "label" }, "Nome"), name,
-      el("span", { class: "label" }, "Il tuo ID"),
-      el("div", { class: "uid-box" },
-        el("span", { class: "uid", "aria-label": `Il tuo ID è ${formatUserId(myUser().id).replace("·", " ")}` }, formatUserId(myUser().id)),
-        el("button", { type: "button", class: "ghost sm", onclick: () => { navigator.clipboard?.writeText(myUser().id).catch(() => {}); toast("ID copiato"); } }, "Copia")),
+      el("span", { class: "label" }, "Amici"),
+      friendsEntry(close),
+      el("span", { class: "label" }, "Il tuo ID per gli amici"), idBox(),
       el("p", { class: "hidden-msg" }, "Dallo a chi vuoi come amico: lo cerca con questo ID. Resta sempre lo stesso su questo telefono."),
-      el("button", { type: "button", class: "friends-btn", onclick: () => { close(); openFriends(); } }, "Amici", el("span", { class: "fr-badge" + (pendingRequests() ? " on" : "") }, String(pendingRequests()))),
       el("span", { class: "label" }, "Avatar"), stepper, bio,
       el("span", { class: "label" }, "Statistiche"), el("div", { class: "slist" }, rows),
       el("p", { class: "hidden-msg" }, "Contano solo le partite locali giocate su questo telefono."),
@@ -545,19 +543,34 @@ function openPlayerCard(p, s) {
     : nums
       ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
       : el("p", { class: "pcs-none" }, "Statistiche non disponibili.");
-  const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${p.name}` },
-    el("div", { class: "pcs-top" },
-      av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
-      tags.length ? el("div", { class: "pcs-tags" }, tags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
-      el("div", { class: "pcs-name display" }, p.name),
-      el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
-    below);
-  applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+  // Una persona che ha mandato il suo ID (entrando in stanza): dalla sua scheda la si aggiunge agli amici o se ne apre la scheda completa.
+  const uid = !p.isBot && !mine && p.uid ? String(p.uid) : "";
   let bg;
-  const close = () => closeSheet(bg);
+  const close = () => { userCardUIs.delete(paint); closeSheet(bg); };
+  const box = el("div", { class: "fr-card" });
+  const paint = () => {
+    if (bg && !bg.isConnected) { userCardUIs.delete(paint); return; }
+    const rel = uid ? relationOf(getFriends(), uid) : "none";
+    const relTag = { friend: "Tuo amico", incoming: "Richiesta ricevuta", outgoing: "Richiesta inviata", none: "" }[rel];
+    const allTags = relTag ? [...tags, relTag] : tags;
+    const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${p.name}` },
+      el("div", { class: "pcs-top" },
+        av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
+        allTags.length ? el("div", { class: "pcs-tags" }, allTags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
+        el("div", { class: "pcs-name display" }, p.name),
+        el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
+      below);
+    applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+    box.replaceChildren(...[card,
+      nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite locali giocate sul suo telefono.") : null,
+      uid ? el("div", { class: "fr-actions" }, ...relationButtons(uid, { name: p.name, avatar: idx }, { done: paint }),
+        el("button", { type: "button", class: "ghost", onclick: () => openUserCard(uid, { name: p.name, avatar: idx, stats }) }, "Scheda completa")) : null].filter(Boolean));
+  };
+  userCardUIs.add(paint);
+  paint();
   bg = openSheet({
     title: p.isBot ? "Scheda del bot" : "Scheda del giocatore",
-    body: [card, nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite locali giocate sul suo telefono.") : null],
+    body: [box],
     actions: [primaryBtn("Chiudi", close)],
   });
 }
@@ -575,6 +588,7 @@ let userIdent = null;
 /** @type {Record<string, any>} */ const friendsLive = {};   // i profili pubblici letti dal database, per ID
 /** @type {Map<string, any>} */ const liveRefs = new Map();
 /** @type {(() => void)|null} */ let friendsUI = null;      // ridisegna il foglio Amici, se è aperto
+/** @type {Set<() => void>} */ const userCardUIs = new Set();   // ridisegnano le schede di profilo aperte (possono essere impilate)
 let userSyncTimer = 0;
 /** @type {any} */ let boxRef = null;
 let boxId = "";
@@ -599,6 +613,7 @@ function setFriends(/** @type {any} */ st) {
   try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(st)); } catch { /* resta in memoria */ }
   refreshFriendsBadge();
   friendsUI?.();
+  for (const repaint of [...userCardUIs]) repaint();
 }
 const pendingRequests = () => Object.keys(getFriends().incoming).length;
 
@@ -714,10 +729,153 @@ function refreshFriendsBadge() {
   document.querySelectorAll(".hc-uid").forEach((u) => { u.textContent = `ID ${formatUserId(myUser().id)}`; });
 }
 
-const friendFace = (/** @type {number} */ avatar) => el("span", { class: "bp-face sm" }, faceNode(avatar, "bp-img"));
+// --- Amici: interfaccia -------------------------------------------------------------------------------------------------------
+/** Il volto di un amico in un cerchio, con il pallino "in linea" se lo si sa (true/false); null = nessun pallino. */
+const friendFace = (/** @type {number} */ avatar, /** @type {boolean|null} */ on = null) =>
+  el("span", { class: "fr-face" }, el("span", { class: "bp-face sm" }, faceNode(avatar, "bp-img")),
+    on === null ? null : el("span", { class: "fr-dot" + (on ? " on" : ""), title: on ? "In linea" : "Non in linea" }));
 const statsLine = (/** @type {any} */ p) => `${p.games} ${p.games === 1 ? "partita" : "partite"} · ${p.wins} ${p.wins === 1 ? "vittoria" : "vittorie"}`;
+/** Sotto il nome di un amico: se è in linea o quando si è visto. Prima che arrivi il profilo non si inventa niente. */
+function friendStatus(/** @type {string} */ id) {
+  const live = friendsLive[id];
+  if (live) return lastSeenText(live.on, live.seen, serverNow());
+  return live === null ? "Profilo non trovato" : netConnected ? "Controllo…" : "Stato non disponibile";
+}
 
-/** Foglio "Amici": cerca per ID, richieste ricevute e inviate, lista. */
+/** Il proprio ID in grande, con Copia e Condividi (il menu di Android, o quello del browser; altrimenti si copia il testo). */
+function idBox() {
+  const me = myUser();
+  return el("div", { class: "uid-box" },
+    el("span", { class: "uid", "aria-label": `Il tuo ID è ${formatUserId(me.id).replace("·", " ")}` }, formatUserId(me.id)),
+    el("div", { class: "uid-btns" },
+      el("button", { type: "button", class: "ghost sm", onclick: () => { copyText(me.id, "ID copiato"); } }, "Copia"),
+      el("button", { type: "button", class: "ghost sm", onclick: shareMyId }, "Condividi")));
+}
+function shareMyId() {
+  const text = `Aggiungimi su Cards Against Humanity, edizione italiana: il mio ID è ${formatUserId(myUser().id)}.`;
+  const bridge = window.AndroidBridge;
+  if (bridge && typeof bridge.shareText === "function") { bridge.shareText(text); return; }
+  if (typeof navigator.share === "function") { navigator.share({ text }).catch(() => { /* annullato */ }); return; }
+  copyText(text, "Testo copiato: incollalo dove vuoi");
+}
+
+/** Si può invitare: si ospita una stanza in sala d'attesa. */
+const canInviteNow = () => !!hostRoom && !!online && !online.state?.game;
+/** Chi ho già invitato nella stanza di adesso (si azzera cambiando stanza). */
+let invitedFor = "";
+const invitedIds = new Set();
+function invitedNow() {
+  const k = hostCode || "";
+  if (invitedFor !== k) { invitedFor = k; invitedIds.clear(); }
+  return invitedIds;
+}
+
+/** Togliere un amico chiede conferma. */
+function askRemoveFriend(/** @type {string} */ id, /** @type {string} */ name, /** @type {() => void} */ after) {
+  let bg;
+  const c = () => closeSheet(bg);
+  bg = openSheet({ title: `Togliere ${name || "questo amico"}?`, body: [el("p", { class: "hidden-msg" }, "Sparisce dai tuoi amici e anche tu dai suoi.")],
+    actions: [cancelBtn(c), el("button", { type: "button", class: "primary", onclick: () => { c(); if (friendDo("remove", id)) after(); } }, "Togli")] });
+}
+
+/**
+ * I pulsanti giusti per il rapporto con `id`: aggiungi, accetta/rifiuta, annulla la richiesta; con `full` (la scheda completa) anche
+ * invita in stanza e togli dagli amici. `done` ridisegna chi li mostra; `close` chiude la scheda (dopo aver tolto un amico).
+ */
+function relationButtons(/** @type {string} */ id, /** @type {{name: string, avatar: number}} */ who, { full = false, done = () => {}, close = () => {} } = {}) {
+  if (!id || id === myUser().id) return [];
+  const rel = relationOf(getFriends(), id);
+  const name = who.name || "Il giocatore";
+  const b = (/** @type {string} */ label, /** @type {string} */ cls, /** @type {() => void} */ fn) => el("button", { type: "button", class: cls, onclick: fn }, label);
+  if (rel === "none") return [b("Aggiungi agli amici", "primary", () => { if (friendDo("request", id, who)) { toast("Richiesta inviata: aspetta che la accetti."); done(); } })];
+  if (rel === "incoming") return [
+    el("p", { class: "hidden-msg" }, `${name} ti ha chiesto l'amicizia.`),
+    el("div", { class: "fr-pair" },
+      b("Accetta", "primary", () => { if (friendDo("accept", id)) { toast(`${name} e tu siete amici`); done(); } }),
+      b("Rifiuta", "ghost", () => { if (friendDo("decline", id)) done(); }))];
+  if (rel === "outgoing") return [
+    el("p", { class: "hidden-msg" }, "Richiesta inviata: la vede quando apre l'app."),
+    b("Annulla la richiesta", "ghost", () => { if (friendDo("cancel", id)) done(); })];
+  if (!full) return [];
+  const invited = invitedNow().has(id);
+  return [
+    canInviteNow()
+      ? (invited ? el("button", { type: "button", class: "ghost", disabled: true }, "Invito mandato") : b("Invita nella mia stanza", "primary", () => { if (inviteFriend(id)) done(); }))
+      : el("p", { class: "hidden-msg" }, online ? (hostRoom ? "L'invito si può mandare finché la partita non è iniziata." : "Può invitare solo l'ospite della stanza.") : "Crea una stanza dalla schermata Online e potrai invitarlo da qui."),
+    b("Togli dagli amici", "ghost danger", () => askRemoveFriend(id, who.name, close))];
+}
+
+/**
+ * La scheda completa di un profilo, da dovunque lo si tocchi: amici, richieste, risultato di una ricerca, giocatore in stanza.
+ * `seed` è ciò che già si sa (nome, avatar, statistiche) finché non arriva il profilo dal database.
+ */
+function openUserCard(/** @type {string} */ id, /** @type {{name?: string, avatar?: number, stats?: any}} */ seed = {}) {
+  initNet();
+  let bg;
+  let loading = !!fbDb, ref = null;
+  const detach = () => { userCardUIs.delete(paint); try { ref?.off(); } catch { /* già staccato */ } ref = null; };
+  const close = () => { detach(); closeSheet(bg); };
+  const box = el("div", { class: "fr-card" });
+  const acts = el("div", { class: "fr-actions" });
+  const paint = () => {
+    if (bg && !bg.isConnected) { detach(); return; }
+    const st = getFriends(), rel = relationOf(st, id);
+    const stored = st.friends[id] ?? st.incoming[id] ?? st.outgoing[id] ?? null;
+    const raw = friendsLive[id], live = raw ?? null;
+    const name = live?.name || stored?.name || seed.name || "Senza nome";
+    const idx = live ? live.avatar : (stored?.avatar ?? seed.avatar ?? 0);
+    const av = avatarAt(idx);
+    const persona = personaFor(idx), humor = HUMORS[persona.humor];
+    const stats = live ?? seed.stats ?? null;
+    const status = live ? lastSeenText(live.on, live.seen, serverNow()) : loading ? "Controllo…" : raw === null ? "Profilo non trovato" : "Non in linea";
+    const relTag = { friend: "Tuo amico", incoming: "Richiesta ricevuta", outgoing: "Richiesta inviata", none: "" }[rel];
+    const rate = stats ? winRate(stats) : null;
+    const since = rel === "friend" ? friendSinceText(stored?.t, serverNow()) : "";
+    const meta = [rate === null ? "" : `Vince il ${rate}% delle partite`, since].filter(Boolean).join(" · ");
+    const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${name}` },
+      el("div", { class: "pcs-top" },
+        av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
+        el("div", { class: "pcs-tags" },
+          el("span", { class: "pcs-tag" + (live?.on ? " on" : "") }, status),
+          relTag ? el("span", { class: "pcs-tag" }, relTag) : null),
+        el("div", { class: "pcs-name display" }, name)),
+      el("div", { class: "pcs-bio" },
+        el("p", { class: "pcs-persona" }, persona.nome, el("span", { class: "pcs-humor" }, `Umorismo ${humor.nome.toLowerCase()}`)),
+        el("p", {}, persona.testo)),
+      stats
+        ? el("div", { class: "pcs-nums" }, [["Partite", stats.games], ["Vittorie", stats.wins], ["Round", stats.rounds], ["Memory", stats.jolly]]
+          .map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
+        : el("p", { class: "pcs-none" }, loading ? "Carico le statistiche…" : "Statistiche non disponibili (serve la connessione)."),
+      meta ? el("p", { class: "pcs-meta" }, meta) : null);
+    applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+    box.replaceChildren(card,
+      el("div", { class: "fr-id" }, el("span", {}, "ID ", el("b", {}, formatUserId(id))),
+        el("button", { type: "button", class: "ghost sm", onclick: () => { copyText(id, "ID copiato"); } }, "Copia")));
+    acts.replaceChildren(...relationButtons(id, { name: stored?.name || name, avatar: idx }, { full: true, done: paint, close }));
+    const title = bg?.querySelector(".sheet > .label");
+    const want = rel === "friend" ? "Scheda dell'amico" : "Scheda del giocatore";
+    if (title && title.textContent !== want) title.textContent = want;
+  };
+  userCardUIs.add(paint);
+  paint();
+  bg = openSheet({ title: "Scheda del giocatore", body: [box, acts], actions: [primaryBtn("Chiudi", close)] });
+  paint();
+  // Il profilo si segue in diretta finché la scheda è aperta (in linea, statistiche), anche se non è un amico.
+  if (fbDb) {
+    try {
+      ref = fbDb.ref(`${USERS_PATH}/${id}`);
+      ref.on("value", (/** @type {any} */ snap) => {
+        const v = snap.val();
+        friendsLive[id] = v && typeof v.k === "string" ? cleanPublicProfile(v) : null;
+        loading = false;
+        paint();
+      }, () => { loading = false; paint(); });
+      setTimeout(() => { if (loading) { loading = false; paint(); } }, 8000);
+    } catch { loading = false; paint(); }
+  }
+}
+
+/** Foglio "Amici": il mio ID, cerca per ID, richieste ricevute e inviate, lista. Ogni riga apre la scheda completa. */
 function openFriends() {
   initNet();
   let bg;
@@ -726,6 +884,15 @@ function openFriends() {
   const idIn = el("input", { type: "text", maxlength: "8", placeholder: "ID dell'amico, es. ABC·22K", "aria-label": "ID dell'amico", autocomplete: "off", autocapitalize: "characters", spellcheck: "false",
     style: "text-transform:uppercase", onkeydown: (e) => { if (e.key === "Enter") search(); } });
   const note = (/** @type {string} */ t, err = false) => result.replaceChildren(el("p", { class: "hidden-msg" + (err ? " err" : "") }, t));
+  /** Una riga: la parte a sinistra (volto, nome, stato) apre la scheda; a destra i pulsanti dell'azione. */
+  const row = (/** @type {string} */ id, /** @type {any} */ e, /** @type {boolean|null} */ on, /** @type {string} */ sub, /** @type {Node[]} */ right, /** @type {Node[]} */ below = []) =>
+    el("div", { class: "fr-row" + (below.length ? " has-below" : "") },
+      el("div", { class: "fr-line" },
+        el("button", { type: "button", class: "fr-main", "aria-label": `Scheda di ${e.name || "senza nome"}`, onclick: () => openUserCard(id, { name: e.name, avatar: e.avatar, stats: e.stats }) },
+          friendFace(e.avatar, on),
+          el("span", { class: "bot-n" }, el("b", {}, e.name || "Senza nome"), el("small", {}, sub))),
+        ...right),
+      ...below);
   const search = async () => {
     const id = cleanUserId(idIn.value);
     if (!id) { note("Un ID ha 6 caratteri, lettere e cifre (niente I, L, O, 0, 1).", true); return; }
@@ -737,42 +904,52 @@ function openFriends() {
       return;
     }
     if (!prof) { note("Nessun giocatore con questo ID.", true); return; }
-    const st = getFriends();
-    const act = st.friends[id] ? el("button", { type: "button", class: "ghost", disabled: true }, "Già amici")
-      : st.outgoing[id] ? el("button", { type: "button", class: "ghost", disabled: true }, "Richiesta inviata")
-        : st.incoming[id] ? el("button", { type: "button", class: "primary", onclick: () => { if (friendDo("accept", id)) { note(`${prof.name || "Il giocatore"} è tuo amico.`); } } }, "Accetta")
-          : el("button", { type: "button", class: "primary", onclick: () => { if (friendDo("request", id, { name: prof.name, avatar: prof.avatar })) { note("Richiesta inviata: aspetta che la accetti."); } } }, "Aggiungi");
-    result.replaceChildren(el("div", { class: "nrow botrow fr-found" }, friendFace(prof.avatar),
-      el("span", { class: "bot-n" }, el("b", {}, prof.name || "Senza nome"), el("small", {}, statsLine(prof))), act));
+    friendsLive[id] = prof;
+    const paintFound = () => {
+      const e = { name: prof.name, avatar: prof.avatar, stats: prof };
+      const rel = relationOf(getFriends(), id);
+      const right = rel === "friend" ? [el("span", { class: "fr-state" }, "Già amici")]
+        : rel === "outgoing" ? [el("span", { class: "fr-state" }, "Richiesta inviata")]
+          : rel === "incoming" ? [el("button", { type: "button", class: "primary sm", onclick: () => { if (friendDo("accept", id)) { note(`${prof.name || "Il giocatore"} è tuo amico.`); } } }, "Accetta")]
+            : [el("button", { type: "button", class: "primary sm", onclick: () => { if (friendDo("request", id, { name: prof.name, avatar: prof.avatar })) { note("Richiesta inviata: aspetta che la accetti."); } } }, "Aggiungi")];
+      const r = row(id, e, !!prof.on, `${statsLine(prof)} · tocca per la scheda`, right);
+      r.classList.add("fr-found");
+      result.replaceChildren(r);
+    };
+    paintFound();
   };
   const list = el("div", { class: "fr-list" });
-  const row = (/** @type {string} */ id, /** @type {any} */ e, /** @type {Node[]} */ right, /** @type {string} */ sub, /** @type {(() => void)|null} */ open = null) =>
-    el(open ? "button" : "div", { class: "nrow botrow fr-row", type: open ? "button" : undefined, onclick: open ?? undefined, "aria-label": open ? `Scheda di ${e.name || id}` : undefined },
-      friendFace(e.avatar),
-      el("span", { class: "bot-n" }, el("b", {}, e.name || "Senza nome"), el("small", {}, sub)),
-      ...right);
   const paint = () => {
     if (bg && !bg.isConnected) { friendsUI = null; unwatchLive(); return; }   // il foglio si è chiuso (Indietro, tocco fuori): si smette di ascoltare
     const st = getFriends(), kids = [];
     const inc = Object.entries(st.incoming), out = Object.entries(st.outgoing);
+    const fr = sortedFriends(st, friendsLive);
+    const on = fr.filter((f) => f.live?.on).length;
     if (inc.length) {
       kids.push(el("span", { class: "label" }, `Richieste ricevute (${inc.length})`));
-      for (const [id, e] of inc) kids.push(row(id, e, [
-        el("button", { type: "button", class: "primary sm", onclick: () => friendDo("accept", id) }, "Accetta"),
-        el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("decline", id) }, "Rifiuta")], `ID ${formatUserId(id)}`));
+      for (const [id, e] of inc) kids.push(row(id, e, null, `ID ${formatUserId(id)}`, [], [
+        el("div", { class: "fr-pair" },
+          el("button", { type: "button", class: "primary sm", onclick: () => { if (friendDo("accept", id)) toast(`${e.name || "Il giocatore"} e tu siete amici`); } }, "Accetta"),
+          el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("decline", id) }, "Rifiuta"))]));
     }
     if (out.length) {
       kids.push(el("span", { class: "label" }, `Richieste inviate (${out.length})`));
-      for (const [id, e] of out) kids.push(row(id, e, [el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("cancel", id) }, "Annulla")], "In attesa di risposta"));
+      for (const [id, e] of out) kids.push(row(id, e, null, "In attesa di risposta", [el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("cancel", id) }, "Annulla")]));
     }
-    const fr = sortedFriends(st, friendsLive);
-    kids.push(el("span", { class: "label" }, `Amici (${fr.length})`));
-    if (!fr.length) kids.push(el("p", { class: "hidden-msg" }, "Ancora nessuno. Cerca un amico con il suo ID, oppure dagli il tuo: lo trovi nel profilo."));
+    kids.push(el("span", { class: "label" }, `Amici (${fr.length})${on ? ` · ${on} in linea` : ""}`));
+    if (!fr.length) {
+      kids.push(el("div", { class: "fr-empty" },
+        el("b", {}, "Ancora nessun amico"),
+        el("p", { class: "hidden-msg" }, "Cerca un amico con il suo ID qui sopra, oppure mandagli il tuo (lo trovi qui sotto): appena accetta, comparirà qui e potrai invitarlo nelle tue stanze.")));
+    }
+    const can = canInviteNow(), sent = invitedNow();
     for (const f of fr) {
       const live = f.live;
-      const e = { name: live?.name || f.name, avatar: live ? live.avatar : f.avatar };
-      kids.push(row(f.id, e, [el("span", { class: "dot" + (live?.on ? " on" : ""), title: live?.on ? "In linea" : "Non in linea" })],
-        live?.on ? "In linea" : "Non in linea", () => openFriendCard(f.id)));
+      const e = { name: live?.name || f.name, avatar: live ? live.avatar : f.avatar, stats: live };
+      const right = can
+        ? [el("button", { type: "button", class: "sm" + (sent.has(f.id) ? " ghost" : " primary"), disabled: sent.has(f.id), onclick: () => { if (inviteFriend(f.id)) paint(); } }, sent.has(f.id) ? "Invitato" : "Invita")]
+        : [el("span", { class: "fr-chev", "aria-hidden": "true" }, "›")];
+      kids.push(row(f.id, e, live ? !!live.on : null, friendStatus(f.id), right));
     }
     list.replaceChildren(...kids);
     watchLive();
@@ -785,49 +962,9 @@ function openFriends() {
       el("span", { class: "label" }, "Aggiungi un amico"),
       el("div", { class: "fr-search" }, idIn, el("button", { type: "button", onclick: search }, "Cerca")),
       result, list,
-      el("p", { class: "hidden-msg" }, `Il tuo ID è ${formatUserId(myUser().id)}. Le richieste arrivano quando l'altro apre l'app.`),
+      el("span", { class: "label" }, "Il tuo ID"), idBox(),
+      el("p", { class: "hidden-msg" }, "Dallo a chi vuoi come amico. Le richieste e gli inviti arrivano quando l'altro ha l'app aperta."),
     ],
-    actions: [primaryBtn("Chiudi", close)],
-  });
-}
-
-/** La scheda di un amico: avatar, nome, se è in linea e i suoi record. Da qui lo si invita in stanza o lo si toglie. */
-function openFriendCard(/** @type {string} */ id) {
-  const f = getFriends().friends[id];
-  if (!f) return;
-  let bg;
-  const close = () => closeSheet(bg);
-  const box = el("div", { class: "fr-card" });
-  const paint = () => {
-    const cur = getFriends().friends[id] ?? f;
-    const live = friendsLive[id];
-    const idx = live ? live.avatar : cur.avatar;
-    const av = avatarAt(idx);
-    const nums = live ? [["Partite", live.games], ["Vittorie", live.wins], ["Round", live.rounds], ["Memory", live.jolly]] : null;
-    const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${live?.name || cur.name}` },
-      el("div", { class: "pcs-top" },
-        av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
-        el("div", { class: "pcs-tags" }, el("span", { class: "pcs-tag" }, live?.on ? "In linea" : "Non in linea"), el("span", { class: "pcs-tag" }, `ID ${formatUserId(id)}`)),
-        el("div", { class: "pcs-name display" }, live?.name || cur.name || "Senza nome")),
-      nums ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
-        : el("p", { class: "pcs-none" }, "Record non disponibili (serve la connessione)."));
-    applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
-    box.replaceChildren(card);
-  };
-  paint();
-  // I record si leggono dal database (anche se il foglio Amici è chiuso).
-  lookupUser(id).then((p) => { if (p) { friendsLive[id] = p; if (document.body.contains(box)) paint(); } }).catch(() => {});
-  const canInvite = !!hostRoom && !!online && !online.state?.game;
-  bg = openSheet({
-    title: "Scheda dell'amico",
-    body: [box, el("div", { class: "fr-actions" },
-      canInvite ? el("button", { type: "button", class: "primary", onclick: () => { inviteFriend(id); } }, "Invita nella mia stanza") : null,
-      el("button", { type: "button", class: "ghost danger", onclick: () => {
-        let bg2;
-        const c2 = () => closeSheet(bg2);
-        bg2 = openSheet({ title: `Togliere ${f.name || "questo amico"}?`, body: [el("p", { class: "hidden-msg" }, "Sparisce dai tuoi amici e anche tu dai suoi.")],
-          actions: [cancelBtn(c2), el("button", { type: "button", class: "primary", onclick: () => { c2(); if (friendDo("remove", id)) close(); } }, "Togli")] });
-      } }, "Togli dagli amici"))],
     actions: [primaryBtn("Chiudi", close)],
   });
 }
@@ -837,23 +974,40 @@ function inviteFriend(/** @type {string} */ id) {
   const info = hostRoom && hostCode ? hostRoom.info(hostCode) : null;
   if (!info || info.started) { toast("Puoi invitare finché la partita non è iniziata."); return false; }
   if (!sendMail(id, "inv", { code: hostCode, title: info.title, locked: info.locked ? 1 : 0 })) { toast("Serve la connessione."); return false; }
-  toast("Invito mandato: lo vede se ha l'app aperta.");
+  invitedNow().add(id);
+  const f = getFriends().friends[id];
+  toast(`Invito mandato${f?.name ? ` a ${f.name}` : ""}: lo vede se ha l'app aperta.`);
+  for (const repaint of [...userCardUIs]) repaint();
   return true;
 }
-/** Scelta di chi invitare, dalla sala d'attesa. */
+/** Scelta di chi invitare, dalla sala d'attesa: prima chi è in linea. */
 function openInvitePicker() {
   let bg;
   const close = () => { friendsUI = null; unwatchLive(); closeSheet(bg); };
   const list = el("div", { class: "fr-list" });
-  const sent = new Set();
   const paint = () => {
     if (bg && !bg.isConnected) { friendsUI = null; unwatchLive(); return; }
     const fr = sortedFriends(getFriends(), friendsLive);
-    if (!fr.length) { list.replaceChildren(el("p", { class: "hidden-msg" }, "Non hai ancora amici: aggiungili dal tuo profilo, con il loro ID.")); return; }
-    list.replaceChildren(...fr.map((f) => el("div", { class: "nrow botrow fr-row" },
-      friendFace(f.live ? f.live.avatar : f.avatar),
-      el("span", { class: "bot-n" }, el("b", {}, f.live?.name || f.name || "Senza nome"), el("small", {}, f.live?.on ? "In linea" : "Non in linea")),
-      el("button", { type: "button", class: "sm" + (sent.has(f.id) ? " ghost" : " primary"), disabled: sent.has(f.id), onclick: () => { if (inviteFriend(f.id)) { sent.add(f.id); paint(); } } }, sent.has(f.id) ? "Invitato" : "Invita"))));
+    if (!fr.length) {
+      list.replaceChildren(el("div", { class: "fr-empty" },
+        el("b", {}, "Non hai ancora amici"),
+        el("p", { class: "hidden-msg" }, "Aggiungili con il loro ID: poi potrai invitarli da qui con un tocco."),
+        el("button", { type: "button", onclick: () => { close(); openFriends(); } }, "Aggiungi amici")));
+      return;
+    }
+    const sent = invitedNow();
+    const { online: on, offline: off } = splitOnline(fr);
+    const rowFor = (/** @type {any} */ f) => el("div", { class: "fr-row" }, el("div", { class: "fr-line" },
+      el("button", { type: "button", class: "fr-main", "aria-label": `Scheda di ${f.live?.name || f.name || "senza nome"}`,
+        onclick: () => openUserCard(f.id, { name: f.live?.name || f.name, avatar: f.live ? f.live.avatar : f.avatar, stats: f.live }) },
+        friendFace(f.live ? f.live.avatar : f.avatar, f.live ? !!f.live.on : null),
+        el("span", { class: "bot-n" }, el("b", {}, f.live?.name || f.name || "Senza nome"), el("small", {}, friendStatus(f.id)))),
+      el("button", { type: "button", class: "sm" + (sent.has(f.id) ? " ghost" : " primary"), disabled: sent.has(f.id), onclick: () => { if (inviteFriend(f.id)) paint(); } }, sent.has(f.id) ? "Invitato" : "Invita")));
+    const todo = on.filter((f) => !sent.has(f.id));
+    list.replaceChildren(...[
+      todo.length > 1 ? el("button", { type: "button", class: "primary", onclick: () => { for (const f of todo) inviteFriend(f.id); paint(); } }, `Invita tutti quelli in linea (${todo.length})`) : null,
+      on.length ? el("span", { class: "label" }, `In linea (${on.length})`) : null, ...on.map(rowFor),
+      off.length ? el("span", { class: "label" }, `Non in linea (${off.length})`) : null, ...off.map(rowFor)].filter(Boolean));
     watchLive();
   };
   friendsUI = paint;
@@ -867,9 +1021,12 @@ function showInvite(/** @type {any} */ inv) {
   Sound.play("tap");
   let bg;
   const close = () => closeSheet(bg);
+  const f = getFriends().friends[inv.from];
   bg = openSheet({ title: `${inv.name} ti invita`,
-    body: [el("p", { class: "hidden-msg" }, `«${inv.title || "Stanza"}» · codice ${inv.code}${inv.locked ? " · privata: serve la password" : ""}`)],
-    actions: [cancelBtn(close), primaryBtn("Entra", () => {
+    body: [el("div", { class: "fr-row fr-found" }, el("div", { class: "fr-line" },
+      el("span", { class: "fr-main" }, friendFace(f?.avatar ?? inv.avatar ?? 0),
+        el("span", { class: "bot-n" }, el("b", {}, `«${inv.title || "Stanza"}»`), el("small", {}, `Codice ${inv.code}${inv.locked ? " · privata: serve la password" : ""}`)))))],
+    actions: [el("button", { type: "button", class: "ghost", onclick: close }, "Non ora"), primaryBtn("Entra", () => {
       close();
       const name = currentOnlineName();
       if (inv.locked) askRoomPassword(inv.code, name, "", "online");
@@ -3416,6 +3573,7 @@ window.addEventListener("pagehide", flushHostSnap);
 window.onNativeError = (msg) => toast(msg);
 
 function toast(msg) {
+  for (const old of document.querySelectorAll(".toast")) old.remove();   // un avviso alla volta: l'ultimo prende il posto del precedente, niente avvisi sovrapposti
   const t = el("div", { class: "toast", role: "status" }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), 3000);
@@ -3559,7 +3717,7 @@ async function createRoom(name, vis = {}) {
   await startHosting(code);
   const pwHash = vis.visibility === "private" ? roomPwHash(code, vis.pw ?? "") : undefined;
   hostPwPlain = vis.visibility === "private" ? String(vis.pw ?? "") : "";
-  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar, stats: profileStats(), visibility: vis.visibility ?? "public", pw: pwHash });
+  hostRoom.handle(hostSelf, { type: "create", name, code, avatar: loadProfile().avatar, stats: profileStats(), uid: myUser().id, visibility: vis.visibility ?? "public", pw: pwHash });
   joinedCode = null;
   if (online) online.code = code;
 }
@@ -3613,7 +3771,7 @@ async function joinRoom(code, name, password = "") {
   connectTo(code);
   online = { code, you: null, state: null, offline: false, winScore: onlineWin };
   joinTry = { code, name, hadPw: !!password };
-  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats(), ...(password ? { pw: roomPwHash(code, password) } : {}) });
+  netSend({ type: "join", code, name, avatar: loadProfile().avatar, stats: profileStats(), uid: myUser().id, ...(password ? { pw: roomPwHash(code, password) } : {}) });
   setTimeout(() => {
     if (online && !online.you && joinedCode === code) {
       onlineError = "La stanza non risponde: l'ospite potrebbe avere chiuso l'app.";
@@ -4132,6 +4290,16 @@ function visibilityBox(/** @type {"public"|"private"} */ vis, /** @type {string}
       : "Appare nell'elenco: chiunque può entrare finché la partita non è iniziata. Chi dà fastidio si può espellere."));
 }
 
+/** La riga "Amici" (con le richieste da guardare): apre il foglio Amici. Sta nel profilo e nella schermata Online. */
+function friendsEntry(/** @type {() => void} */ before = () => {}) {
+  const nFr = Object.keys(getFriends().friends).length, nReq = pendingRequests();
+  const sub = nReq ? `${nReq} ${nReq === 1 ? "richiesta" : "richieste"} da guardare` : nFr ? `${nFr} ${nFr === 1 ? "amico" : "amici"}` : "Aggiungi chi gioca con te";
+  return el("button", { type: "button", class: "friends-btn", onclick: () => { before(); openFriends(); } },
+    el("span", { class: "fb-text" }, el("b", {}, "Amici"), el("small", {}, sub)),
+    el("span", { class: "fr-badge" + (nReq ? " on" : "") }, String(nReq)),
+    el("span", { class: "fr-chev", "aria-hidden": "true" }, "›"));
+}
+
 function onlinePanel() {
   const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: currentOnlineName(),
     oninput: (e) => { onlineName = e.target.value; onlineNameFor = loadProfile().name; } });
@@ -4155,6 +4323,8 @@ function onlinePanel() {
     createBtn,
     el("span", { class: "label" }, "Stanze degli altri"),
     el("button", { type: "button", onclick: () => { onlineError = ""; rememberOnlineName(nameIn.value.trim()); homeTab = "rooms"; setup(); } }, "Stanze pubbliche e private"),
+    el("span", { class: "label" }, "Amici"),
+    friendsEntry(),
     el("span", { class: "label" }, "Entra con un codice"),
     el("div", { class: "nrow" }, codeIn,
       el("button", { type: "button", onclick: () => {
@@ -4367,13 +4537,19 @@ function renderLobby() {
           toast("Codice copiato");
         } }, "Copia codice"),
         el("span", { class: "label", style: "margin-top:6px" }, `Giocatori (${total}/10)`),
-        el("ul", { class: "plist" }, st.players.map((p) => el("li", {},
-          faceNode(p.avatar, "av-s"),
-          el("span", { class: "dot" + (p.connected ? " on" : "") }),
-          el("span", { class: "pl-n" }, `${p.name}${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${p.ready ? " · pronto" : ""}`),
-          // L'ospite toglie un bot, o espelle una persona, con la ✕ sulla sua riga.
-          isHost && p.isBot ? el("button", { type: "button", class: "pl-x", "aria-label": `Togli ${p.name}`, onclick: () => netSend({ type: "removeBot", id: p.id }) }, "✕")
-            : isHost && p.id !== online.you ? el("button", { type: "button", class: "pl-x", "aria-label": `Espelli ${p.name}`, onclick: () => askKick(p) }, "✕") : null))),
+        el("ul", { class: "plist" }, st.players.map((p) => {
+          // Una persona con l'ID degli amici (lo manda entrando) si tocca per aprirne la scheda completa e aggiungerla.
+          const uid = !p.isBot && p.id !== online.you && p.uid ? String(p.uid) : "";
+          const friendTag = uid && getFriends().friends[uid] ? " · amico" : "";
+          const label = `${p.name}${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${friendTag}${p.ready ? " · pronto" : ""}`;
+          const who = [faceNode(p.avatar, "av-s"), el("span", { class: "dot" + (p.connected ? " on" : "") }), el("span", { class: "pl-n" }, label)];
+          return el("li", {},
+            uid ? el("button", { type: "button", class: "pl-main", "aria-label": `Scheda di ${p.name}`, onclick: () => { Sound.play("tap"); openUserCard(uid, { name: p.name, avatar: p.avatar, stats: p.stats }); } },
+              ...who, el("span", { class: "fr-chev", "aria-hidden": "true" }, "›")) : who,
+            // L'ospite toglie un bot, o espelle una persona, con la ✕ sulla sua riga.
+            isHost && p.isBot ? el("button", { type: "button", class: "pl-x", "aria-label": `Togli ${p.name}`, onclick: () => netSend({ type: "removeBot", id: p.id }) }, "✕")
+              : isHost && p.id !== online.you ? el("button", { type: "button", class: "pl-x", "aria-label": `Espelli ${p.name}`, onclick: () => askKick(p) }, "✕") : null);
+        })),
         roomSettingsBox(st, isHost),
         isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Vittoria") : null,
         isHost ? el("div", { class: "seg" }, seg) : null,

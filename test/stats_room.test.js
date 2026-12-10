@@ -1,5 +1,5 @@
 // Statistiche dei giocatori nella stanza online: le manda il telefono di chi entra, le vedono tutti sulla scheda del giocatore.
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
@@ -13,13 +13,17 @@ const code = ["src/agreement.js", "src/humor.js", "src/game.js", "tools/room.js"
 const cards = JSON.parse(readFileSync(new URL("data/cards.json", root), "utf8"));
 vm.runInThisContext(code + "\nglobalThis.__createRoomHostStats = createRoomHost;");
 
+// I timer delle stanze (attesa di chi si scollega, bot) si fermano a fine prove, altrimenti il processo resta aperto.
+const hosts = [];
+after(() => { for (const h of hosts) for (const r of h.rooms.values()) { clearTimeout(r.timer); clearTimeout(r.botTimer); clearTimeout(r.cleanup); for (const p of r.players) clearTimeout(p.graceTimer); } });
+
 function phone(host, name) {
   const inbox = [];
   const conn = host.connection(name, (raw) => inbox.push(JSON.parse(raw)));
   return { conn, inbox, last: (type) => [...inbox].reverse().find((m) => !type || m.type === type) };
 }
 function room(code, stats) {
-  const host = __createRoomHostStats({ cards, turnSeconds: 0 });
+  const host = __createRoomHostStats({ cards, turnSeconds: 0 }); hosts.push(host);
   const phones = stats.map((_, i) => phone(host, `p${i}`));
   host.handle(phones[0].conn, { type: "create", name: "A", code, stats: stats[0] });
   for (let i = 1; i < phones.length; i++) host.handle(phones[i].conn, { type: "join", code, name: `P${i}`, stats: stats[i] });
@@ -70,4 +74,55 @@ test("online: le carte personali portano l'umorismo scelto fino alla partita", (
   assert.equal(by("Una cosa a caso.").hum, undefined, "non scelto: lo si indovina");
   const bot = g.players.find((p) => p.isBot);
   assert.ok(bot.humor, "il bot ha l'umorismo del suo personaggio");
+});
+
+// --- L'ID pubblico (quello degli amici): lo manda chi entra, serve agli altri per aggiungerlo dalla sua scheda. ---
+function roomUid(code, uids) {
+  const host = __createRoomHostStats({ cards, turnSeconds: 0 }); hosts.push(host);
+  const phones = uids.map((_, i) => phone(host, `u${i}`));
+  host.handle(phones[0].conn, { type: "create", name: "A", code, uid: uids[0] });
+  for (let i = 1; i < phones.length; i++) host.handle(phones[i].conn, { type: "join", code, name: `P${i}`, uid: uids[i] });
+  return { host, phones, st: (i = 0) => phones[i].last("state") };
+}
+
+test("l'ID degli amici di chi entra arriva a tutti, in sala d'attesa e in partita", () => {
+  const r = roomUid("UIAA", ["ABC22K", "xyz-345".replace("-", "").slice(0, 6), undefined]);
+  for (const i of [0, 1, 2]) {
+    const ps = r.st(i).players;
+    assert.equal(ps[0].uid, "ABC22K");
+    assert.equal(ps[1].uid, "XYZ345", "si accetta anche in minuscolo");
+    assert.equal(ps[2].uid, null, "chi non lo manda (versione vecchia) non ce l'ha");
+  }
+  r.host.handle(r.phones[0].conn, { type: "addBot", name: "Botto" });
+  r.host.handle(r.phones[0].conn, { type: "start", winScore: 3, custom: { white: [], black: [] } });
+  const g = r.st(1).game;
+  const by = Object.fromEntries(g.players.map((p) => [p.name, p]));
+  assert.equal(by.A.uid, "ABC22K");
+  assert.equal(by.P1.uid, "XYZ345");
+  assert.equal(by.Botto.uid, null, "i bot non hanno un ID");
+});
+
+test("un ID con la forma sbagliata non entra nello stato della stanza", () => {
+  const bad = ["ABC1OK", "AB", "ABC22KK", "ABC·22K", "<img onerror=x>", 123456, {}, ["ABC22K"]];
+  const r = roomUid("UIBB", ["ABC22K", ...bad.slice(0, 4)]);
+  const ps = r.st().players;
+  assert.equal(ps[0].uid, "ABC22K");
+  for (const p of ps.slice(1)) assert.equal(p.uid, null, p.name);
+  for (const v of bad.slice(4)) {
+    const host = __createRoomHostStats({ cards, turnSeconds: 0 }); hosts.push(host);
+    const a = phone(host, "a"), b = phone(host, "b");
+    host.handle(a.conn, { type: "create", name: "A", code: "UICX" });
+    const code = a.last("joined").code;
+    host.handle(b.conn, { type: "join", code, name: "B", uid: v });
+    assert.equal(a.last("state").players[1].uid, null, String(v));
+  }
+});
+
+test("l'ID dei giocatori resta nella fotografia della stanza e al ripristino", () => {
+  const r = roomUid("UIDD", ["ABC22K", "XYZ345", "MNP789"]);
+  const snap = JSON.parse(JSON.stringify(r.host.snapshot("UIDD")));
+  assert.deepEqual(snap.players.map((p) => p.uid), ["ABC22K", "XYZ345", "MNP789"]);
+  const other = __createRoomHostStats({ cards, turnSeconds: 0 }); hosts.push(other);
+  other.restore(snap, () => null);
+  assert.deepEqual(other.rooms.get("UIDD").players.map((p) => p.uid), ["ABC22K", "XYZ345", "MNP789"]);
 });

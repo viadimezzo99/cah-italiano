@@ -10,7 +10,7 @@ const root = new URL("../", import.meta.url);
 const code = ["tools/room.js", "tools/friends.js"].map((f) => readFileSync(new URL(f, root), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "")).join("\n");
 vm.runInThisContext(code + `
 globalThis.__F = { newUserId, newUserSecret, userKey, cleanUserId, formatUserId, cleanPublicProfile, publicProfileRecord, cleanMail, emptyFriends, loadFriendsState,
-  applyMail, friendActions, sortedFriends, USER_ID_CHARS, USER_ID_LEN, FRIENDS_MAX, INCOMING_MAX, MAIL_TTL_MS, INVITE_TTL_MS };`);
+  applyMail, friendActions, sortedFriends, relationOf, lastSeenText, friendSinceText, winRate, splitOnline, USER_ID_CHARS, USER_ID_LEN, FRIENDS_MAX, INCOMING_MAX, MAIL_TTL_MS, INVITE_TTL_MS };`);
 const F = /** @type {any} */ (globalThis).__F;
 
 const ME = "AAAAAA", ANNA = "BBBBBB", BRUNO = "CCCCCC";
@@ -197,4 +197,68 @@ test("ordine degli amici: prima chi è in linea, poi per nome", () => {
   const live = { AAAAAB: { name: "Zeno", on: true } };
   assert.deepEqual(F.sortedFriends(st, live).map((f) => f.name), ["Zeno", "anna", "Bea"]);
   assert.deepEqual(F.sortedFriends(st, {}).map((f) => f.name), ["anna", "Bea", "Zeno"]);
+});
+
+test("relationOf: che rapporto c'è con un ID", () => {
+  const st = { friends: { AAAAAA: {} }, incoming: { BBBBBB: {} }, outgoing: { CCCCCC: {} } };
+  assert.equal(F.relationOf(st, "AAAAAA"), "friend");
+  assert.equal(F.relationOf(st, "BBBBBB"), "incoming");
+  assert.equal(F.relationOf(st, "CCCCCC"), "outgoing");
+  assert.equal(F.relationOf(st, "DDDDDD"), "none");
+  assert.equal(F.relationOf(F.emptyFriends(), "AAAAAA"), "none");
+});
+
+test("lastSeenText: in linea o quando si è visto, a parole", () => {
+  const now = Date.UTC(2026, 5, 10, 12, 0, 0);
+  const ago = (ms) => F.lastSeenText(false, now - ms, now);
+  assert.equal(F.lastSeenText(true, now - 99999999, now), "In linea", "se è in linea conta solo questo");
+  assert.equal(F.lastSeenText(false, 0, now), "Non in linea", "mai visto: non si inventa un orario");
+  assert.equal(F.lastSeenText(false, undefined, now), "Non in linea");
+  assert.equal(F.lastSeenText(false, NaN, now), "Non in linea");
+  assert.equal(ago(20 * 1000), "Visto adesso");
+  assert.equal(ago(-5000), "Visto adesso", "un orologio avanti non dà numeri negativi");
+  assert.equal(ago(5 * 60000), "Visto 5 min fa");
+  assert.equal(ago(59 * 60000), "Visto 59 min fa");
+  assert.equal(ago(60 * 60000), "Visto 1 ora fa");
+  assert.equal(ago(3 * 3600000), "Visto 3 ore fa");
+  assert.equal(ago(24 * 3600000), "Visto ieri");
+  assert.equal(ago(47 * 3600000), "Visto ieri");
+  assert.equal(ago(5 * 86400000), "Visto 5 giorni fa");
+  assert.equal(ago(40 * 86400000), "Visto più di un mese fa");
+});
+
+test("friendSinceText: da quando siete amici", () => {
+  const now = new Date(2026, 5, 10, 15, 0, 0).getTime();
+  assert.equal(F.friendSinceText(0, now), "");
+  assert.equal(F.friendSinceText(undefined, now), "");
+  assert.equal(F.friendSinceText(new Date(2026, 5, 10, 8, 0, 0).getTime(), now), "Amici da oggi");
+  assert.equal(F.friendSinceText(new Date(2026, 4, 3, 8, 0, 0).getTime(), now), "Amici dal 3 maggio", "stesso anno: senza l'anno");
+  assert.equal(F.friendSinceText(new Date(2025, 11, 31, 8, 0, 0).getTime(), now), "Amici dal 31 dicembre 2025");
+});
+
+test("winRate: percentuale di partite vinte, o niente se non ha giocato", () => {
+  assert.equal(F.winRate({ games: 0, wins: 0 }), null);
+  assert.equal(F.winRate(null), null);
+  assert.equal(F.winRate({ games: 12, wins: 5 }), 42);
+  assert.equal(F.winRate({ games: 3, wins: 3 }), 100);
+  assert.equal(F.winRate({ games: 3, wins: 9 }), 100, "dati incoerenti non superano il 100");
+  assert.equal(F.winRate({ games: 4, wins: -2 }), 0);
+});
+
+test("splitOnline separa chi è in linea dagli altri, senza cambiare l'ordine", () => {
+  const list = [{ id: "A", live: { on: true } }, { id: "B", live: { on: false } }, { id: "C", live: null }, { id: "D", live: { on: true } }];
+  const s = F.splitOnline(list);
+  assert.deepEqual(s.online.map((f) => f.id), ["A", "D"]);
+  assert.deepEqual(s.offline.map((f) => f.id), ["B", "C"]);
+});
+
+test("l'app manda il proprio ID quando crea o entra in una stanza, e ogni riga di amico apre la scheda completa", () => {
+  const app = readFileSync(new URL("tools/app.js", root), "utf8");
+  assert.match(app, /type: "create", name, code, avatar: loadProfile\(\)\.avatar, stats: profileStats\(\), uid: myUser\(\)\.id/, "chi crea la stanza manda l'ID");
+  assert.match(app, /type: "join", code, name, avatar: loadProfile\(\)\.avatar, stats: profileStats\(\), uid: myUser\(\)\.id/, "chi entra manda l'ID");
+  // Una sola scheda per ogni profilo: amici, richieste, ricerca, picker degli inviti, sala d'attesa.
+  assert.ok((app.match(/openUserCard\(/g) ?? []).length >= 5, "la scheda completa (definizione + elenco amici, inviti, scheda in partita, sala d'attesa)");
+  assert.ok(!/function openFriendCard/.test(app), "la vecchia scheda (solo record) non c'è più");
+  // Con un foglio aperto un avviso non copre i pulsanti in fondo.
+  assert.match(readFileSync(new URL("tools/design-v2.css", root), "utf8"), /body:has\(\.sheet-bg\) \.toast/);
 });

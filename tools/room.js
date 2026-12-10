@@ -106,7 +106,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       twistKinds: room.twistKinds ?? [...TWISTS],   // e quali: l'elenco delle varianti accese
       visibility: room.visibility === "private" ? "private" : "public",   // pubblica (entra chiunque) o privata (serve la password: qui non c'è, solo se serve)
       title: room.title ?? null,                // il nome della stanza nell'elenco (null = "Stanza di <ospite>")
-      players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null })),
+      players: room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, connected: !!p.conn || !!p.isBot, ready: !!p.isBot || !!p.ready, avatar: p.avatar ?? 0, stats: p.stats ?? null, uid: p.uid ?? null })),
       notices: room.notices ?? [],
       game: g ? withAvatars(room, { ...g.publicState(player.id), winScore: g.opts.winScore, lastWinner: g.lastWinner }) : null,
     };
@@ -116,7 +116,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
   // (toccando il volto di un giocatore si apre la sua scheda). I bot non hanno statistiche.
   function withAvatars(room, pub) {
     const by = new Map(room.players.map((p) => [p.id, p]));
-    return { ...pub, players: pub.players.map((p) => ({ ...p, avatar: by.get(p.id)?.avatar ?? 0, stats: by.get(p.id)?.stats ?? null, isBot: !!by.get(p.id)?.isBot,
+    return { ...pub, players: pub.players.map((p) => ({ ...p, avatar: by.get(p.id)?.avatar ?? 0, stats: by.get(p.id)?.stats ?? null, uid: by.get(p.id)?.uid ?? null, isBot: !!by.get(p.id)?.isBot,
       connected: !!by.get(p.id)?.conn || !!by.get(p.id)?.isBot })) };
   }
 
@@ -125,6 +125,13 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     if (!raw || typeof raw !== "object") return null;
     const n = (v) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), 99999) : 0);
     return { games: n(raw.games), wins: n(raw.wins), rounds: n(raw.rounds), jolly: n(raw.jolly) };
+  }
+
+  // L'ID pubblico di chi entra (quello degli amici): serve agli altri per aggiungerlo dalla sua scheda. Si accetta solo se ha la forma giusta.
+  function cleanUid(raw) {
+    if (typeof raw !== "string") return null;
+    const s = raw.toUpperCase();
+    return /^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/.test(s) ? s : null;
   }
 
   function broadcast(room) {
@@ -274,8 +281,8 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     return room.players.length % ROOM_AVATARS;
   }
 
-  function addPlayer(room, conn, name, avatar, stats) {
-    const player = { id: randomHex(8), name, token: randomHex(16), conn: null, net: null, graceTimer: null, awayAt: null, left: false, ready: false, avatar: pickAvatar(room, avatar), stats: cleanStats(stats) };
+  function addPlayer(room, conn, name, avatar, stats, uid) {
+    const player = { id: randomHex(8), name, token: randomHex(16), conn: null, net: null, graceTimer: null, awayAt: null, left: false, ready: false, avatar: pickAvatar(room, avatar), stats: cleanStats(stats), uid: cleanUid(uid) };
     room.players.push(player);
     if (!room.hostId) room.hostId = player.id;
     attachPlayer(room, player, conn);
@@ -402,7 +409,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         const room = { code, hostId: null, players: [], game: null, timer: null, botTimer: null, cleanup: null, jollyChoice: true, notices: [], noticeSeq: 0, visibility: "public", pw: null, title: null, banned: new Set() };
         applyVisibility(room, msg);   // prima di registrarla: se la password manca la stanza non nasce
         rooms.set(code, room);
-        addPlayer(room, conn, name, msg.avatar, msg.stats);
+        addPlayer(room, conn, name, msg.avatar, msg.stats, msg.uid);
         broadcast(room);
         return;
       }
@@ -415,7 +422,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.game) throw new Error("La partita è già iniziata");
         if (room.visibility === "private" && room.pw && msg.pw !== room.pw) throw new Error("Password sbagliata");
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
-        const joined = addPlayer(room, conn, cleanName(msg.name), msg.avatar, msg.stats);
+        const joined = addPlayer(room, conn, cleanName(msg.name), msg.avatar, msg.stats, msg.uid);
         notice(room, "joined", joined);
         broadcast(room);
         return;
@@ -644,7 +651,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       code: room.code,
       hostId: room.hostId,
       players: room.players.map((p) => ({ id: p.id, name: p.name, token: p.token ?? null, net: p.net ?? null, ready: !!p.ready, isBot: !!p.isBot,
-        avatar: p.avatar ?? 0, stats: p.stats ?? null, awayAt: p.awayAt ?? null, left: !!p.left })),
+        avatar: p.avatar ?? 0, stats: p.stats ?? null, uid: p.uid ?? null, awayAt: p.awayAt ?? null, left: !!p.left })),
       jollyChoice: room.jollyChoice !== false, reshufflesChoice: room.reshufflesChoice ?? null, twistsChoice: room.twistsChoice ?? null, twistKinds: room.twistKinds ?? null,
       winScore: room.winScore ?? null, custom: room.custom ?? null, jolly: room.jolly !== false, base: room.base !== false,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },

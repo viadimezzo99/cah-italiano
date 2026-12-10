@@ -186,3 +186,45 @@ function sortedFriends(st, live) {
   return Object.entries(st.friends).map(([id, e]) => ({ id, ...e, live: live?.[id] ?? null }))
     .sort((a, b) => Number(!!b.live?.on) - Number(!!a.live?.on) || (a.live?.name || a.name).localeCompare(b.live?.name || b.name, "it", { sensitivity: "base" }));
 }
+
+/** Com'è il rapporto con `id`: "friend" (amici), "incoming" (mi ha scritto lui), "outgoing" (ho scritto io), "none". */
+function relationOf(st, id) {
+  return st.friends[id] ? "friend" : st.incoming[id] ? "incoming" : st.outgoing[id] ? "outgoing" : "none";
+}
+
+/** Quando si è visto l'ultima volta, a parole: "In linea", "Visto 5 min fa", "Visto ieri"… `seen` e `now` sono ore del server. */
+function lastSeenText(on, seen, now) {
+  if (on) return "In linea";
+  const t = Number(seen);
+  if (!Number.isFinite(t) || t <= 0) return "Non in linea";
+  const min = Math.floor(Math.max(0, now - t) / 60000);
+  if (min < 1) return "Visto adesso";
+  if (min < 60) return `Visto ${min} min fa`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `Visto ${h} ${h === 1 ? "ora" : "ore"} fa`;
+  const d = Math.floor(h / 24);
+  if (d === 1) return "Visto ieri";
+  if (d < 30) return `Visto ${d} giorni fa`;
+  return "Visto più di un mese fa";
+}
+
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+/** "Amici da oggi", "Amici dal 3 maggio 2026": da quando (ora del telefono o del server) siete amici. "" se non si sa. */
+function friendSinceText(t, now) {
+  const x = Number(t);
+  if (!Number.isFinite(x) || x <= 0) return "";
+  const d = new Date(x), n = new Date(now);
+  if (d.toDateString() === n.toDateString()) return "Amici da oggi";
+  return `Amici dal ${d.getDate()} ${MESI[d.getMonth()]}${d.getFullYear() === n.getFullYear() ? "" : ` ${d.getFullYear()}`}`;
+}
+
+/** Quante partite su cento ha vinto (intero), o null se non ha ancora giocato. */
+function winRate(p) {
+  const g = Number(p?.games), w = Number(p?.wins);
+  return g > 0 ? Math.min(100, Math.round((Math.max(0, w) / g) * 100)) : null;
+}
+
+/** Un elenco di amici in due gruppi: chi è in linea adesso e gli altri (già ordinati da sortedFriends). */
+function splitOnline(list) {
+  return { online: list.filter((f) => f.live?.on), offline: list.filter((f) => !f.live?.on) };
+}

@@ -688,16 +688,48 @@ button.botpick.used .bp-face { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mu
 .fr-badge { display: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; box-sizing: border-box; }
 .fr-badge.on { display: inline-block; }
 .hc-stats .hc-badge { position: absolute; top: 32px; right: 12px; box-shadow: 0 2px 8px #0008; }
-.uid-box { display: flex; align-items: center; gap: 10px; }
-.uid-box .uid { flex: 1 1 auto; font-size: 28px; font-weight: 800; letter-spacing: .14em; font-variant-numeric: tabular-nums; padding: 8px 14px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); text-align: center; }
-button.friends-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.uid-box { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.uid-box .uid { font-size: 28px; font-weight: 800; letter-spacing: .14em; font-variant-numeric: tabular-nums; padding: 8px 14px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); text-align: center; }
+.uid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.uid-btns button { min-width: 0; }
+/* Riga "Amici" (profilo e schermata Online): titolo, riassunto, richieste da guardare e freccia. */
+button.friends-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 14px; min-height: 56px; }
+.fb-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fb-text b { font-size: 16px; }
+.fb-text small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 button.sm, .sheet button.sm { min-height: 38px; height: auto; padding: 6px 12px; font-size: 14px; border-radius: 12px; }
 .fr-list, .fr-result { display: flex; flex-direction: column; gap: 8px; }
-.fr-row { width: 100%; text-align: left; padding: 8px 10px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); min-height: 56px; box-sizing: border-box; }
-.fr-found { padding: 8px 10px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--accent); box-sizing: border-box; }
-.fr-row .dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; }
+/* Una riga di amico: a sinistra volto, nome e stato (tocco = scheda completa), a destra l'azione. */
+.fr-row { display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 100%; padding: 6px 10px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); min-height: 56px; box-sizing: border-box; }
+.fr-found { border-color: var(--accent); }
+.fr-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fr-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+button.fr-main { min-height: 44px; height: auto; padding: 0; border: 0; background: none; border-radius: 10px; box-shadow: none; font-weight: inherit; }
+.fr-main .bot-n { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.fr-main .bot-n b { font-size: 15px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-main .bot-n small { font-size: 12px; font-weight: 500; color: var(--muted); line-height: 1.3; }
+.fr-face { position: relative; flex: 0 0 auto; display: inline-block; line-height: 0; }
+/* In linea = pallino pieno verde, non in linea = pallino vuoto: la differenza non è solo di colore. */
+.fr-dot { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; background: var(--paper); border: 2.5px solid var(--muted); box-shadow: 0 0 0 2px var(--paper); }
+.fr-dot.on { background: var(--ok); border-color: var(--ok); }
+.fr-chev { flex: 0 0 auto; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 4px; }
+.fr-state { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.fr-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fr-pair button { min-width: 0; }
+.fr-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px; border: 2px dashed var(--line); border-radius: var(--r-l); text-align: center; }
+.fr-empty b { font-size: 16px; }
+.fr-id { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 2px 0; font-size: 14px; color: var(--muted); }
+.fr-id b { color: var(--fg); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
 .fr-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.fr-actions:empty { display: none; }
 .fr-card .pcs { margin: 0; }
+/* Scheda completa: chi è il personaggio, che umorismo ha, da quando siete amici. */
+.pcs-persona { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pcs-humor { padding: 2px 9px; border-radius: 999px; background: rgba(0, 0, 0, .42); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.pcs-meta { margin: 0; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .22); font-size: 13px; font-weight: 600; opacity: .92; }
+.pcs-tag.on::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #6cc08c; }
+/* Sala d'attesa: il giocatore con l'ID si tocca per la sua scheda. */
+.plist .pl-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 0; height: auto; padding: 0; border: 0; background: none; border-radius: 0; text-align: left; font-weight: inherit; }
 button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in srgb, var(--danger, #d4563a) 50%, transparent); }
 
 /* Foglio Amici: campo ID e "Cerca" sulla stessa riga */
@@ -733,3 +765,6 @@ button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in 
 .rail-ind.on { opacity: 1; }
 .rail-ind > i { position: absolute; inset: 0 auto 0 0; width: var(--tw, 44px); border-radius: inherit; background: var(--accent); transform: translateX(var(--tx, 0px)); }
 body.no-motion .rail-ind { transition: none; }
+
+/* Con un foglio aperto l'avviso sta sopra la barra dei pulsanti, non sopra "Chiudi". */
+body:has(.sheet-bg) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }

@@ -45,6 +45,22 @@ public class MainActivity extends Activity {
             condividiImmagine(base64);
         }
 
+        // Condivide un testo breve (l'ID per gli amici) con il menu di condivisione del telefono.
+        @JavascriptInterface
+        public void shareText(String testo) {
+            if (testo == null || testo.isEmpty() || testo.length() > 600) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent invio = new Intent(Intent.ACTION_SEND);
+                    invio.setType("text/plain");
+                    invio.putExtra(Intent.EXTRA_TEXT, testo);
+                    startActivity(Intent.createChooser(invio, "Condividi il tuo ID"));
+                } catch (Exception e) {
+                    avvisa("Non riesco ad aprire la condivisione: " + dettaglio(e));
+                }
+            });
+        }
+
         // Vecchio percorso: apre un link con il telefono.
         @JavascriptInterface
         public void openUrl(String url) {
