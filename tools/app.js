@@ -2288,7 +2288,7 @@ function viewerFor() {
 }
 
 function step() {
-  clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null;
+  clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null; cancelVeilStart();
   if (online) return render();   // online: il server decide tutto, la UI segue lo stato
   if (!game) return;
   if (game.phase === "playing") {
@@ -2475,15 +2475,21 @@ function humanConfirmJudge() {
 
 function nextRound() {
   clearTimeout(roundTimer); roundTimer = null;
-  if (shrinkGhost) { shrinkGhost.remove(); shrinkGhost = null; }
-  game.nextRound();
-  selected = [];
-  judgeSel = null;
-  dealPending = true;
-  slamPending = true;
-  roundIntroPending = true;
-  Sound.play("slam");
-  step();
+  if (!game || game.phase !== "roundEnd") return;
+  const go = () => {
+    if (!game || game.phase !== "roundEnd") return;   // un tocco in più mentre il velo si chiude: il round è già partito
+    if (shrinkGhost) { shrinkGhost.remove(); shrinkGhost = null; }
+    game.nextRound();
+    selected = [];
+    judgeSel = null;
+    dealPending = true;
+    slamPending = true;
+    roundIntroPending = !!veil;   // senza velo (senza movimenti, partita di prova) il cambio è subito, come prima
+    if (veil) setTimeout(() => Sound.play("slam"), VEIL_REVEAL_MS); else Sound.play("slam");   // il colpo sulla carta nera arriva quando la carta entra
+    step();
+  };
+  if (!veil) closeRoundVeil(game.round + 1);   // un tocco che salta la pausa, o la pausa finita prima che il velo partisse
+  veilWhenClosed(go);
 }
 
 // Il Re cambia combinazione: la vista va agli altri (online al server, in locale direttamente alla partita).
@@ -2800,7 +2806,7 @@ const WINNER_LINES = [
 let winnerLine = "", winnerKey = "";
 
 function renderWinner() {
-  dropGameOverlays();
+  dropGameOverlays(true);
   const w = game.player(game.winner);
   // Una frase a caso per partita, scelta una volta sola (i render successivi non la cambiano).
   const key = `${game.round}:${game.winner}`;
@@ -2860,47 +2866,91 @@ function syncCurtain(show, id, name) {
   document.body.append(curtainEl);
 }
 
-// Intermezzo tra un round e l'altro: "Turno N" nella casella arancione (come "Against" nel marchio) e chi è il Re, su un velo sopra la partita,
-// mentre sotto il nuovo round si prepara. Poi il velo si alza e la carta nera e la mano entrano. Sta nel body, come il passaggio del telefono.
-const ROUND_INTRO_MS = 1000;           // quanto dura il velo
-const ROUND_INTRO_REVEAL_MS = 560;     // da quando entrano la carta nera e la mano (il velo comincia ad alzarsi poco dopo)
-/** @type {HTMLElement | null} */
-let roundIntroEl = null;
-let roundIntroTimer = 0;
-function dropRoundIntro() {
-  clearTimeout(roundIntroTimer);
-  roundIntroEl?.remove();
-  roundIntroEl = null;
+// Passaggio tra un round e l'altro, in un gesto solo. Il velo sta nel body (come il passaggio del telefono) e ha tre momenti:
+//  1. si chiude sul finale della pausa, quando la carta vincente è già atterrata: compare «Turno N» nella casella arancione (come «Against» nel marchio);
+//  2. mentre copre tutto la partita passa al round nuovo, sotto: il cambio non si vede (niente scatto, niente lampo);
+//  3. si apre: compare il nome del Re, il testo svanisce e il velo si alza mentre entrano la carta nera e la mano.
+const VEIL_CLOSE_MS = 380;     // quanto ci mette a chiudersi
+const VEIL_REVEAL_MS = 620;    // dopo il cambio: da qui entrano la carta nera e la mano (il velo si sta aprendo)
+const VEIL_LIFT_AT = 560;      // dopo il cambio: quando il velo comincia ad aprirsi
+const VEIL_LIFT_MS = 460;      // quanto ci mette ad aprirsi
+const VEIL_FAIL_MS = 7000;     // se il round nuovo non arriva (stanza chiusa, rete) il velo non resta a vita
+/** @type {{ el: HTMLElement, inner: HTMLElement, king: HTMLElement, full: boolean, opening: boolean, waiting: Array<() => void>, fail: number } | null} */
+let veil = null;
+let veilStart = 0;             // timer che chiude il velo poco prima della fine della pausa
+let veilRound = -1;            // round per cui la chiusura è già programmata (online)
+function cancelVeilStart() { clearTimeout(veilStart); veilStart = 0; }
+/** Toglie il velo (con una breve dissolvenza se si vede) e annulla ciò che era programmato. @param {boolean} [fade] */
+function dropRoundIntro(fade = false) {
+  cancelVeilStart();
+  veilRound = -1;
+  const v = veil;
+  veil = null;
+  if (!v) return;
+  clearTimeout(v.fail);
+  v.waiting.length = 0;
+  if (fade && motionOn() && v.el.animate) {
+    const from = +getComputedStyle(v.el).opacity;
+    v.el.animate([{ opacity: from }, { opacity: 0 }], { duration: 200, easing: "ease-out", fill: "forwards" }).onfinish = () => v.el.remove();
+  } else v.el.remove();
 }
 // Tutto ciò che sta sopra la partita fuori dal suo disegno: da togliere quando si esce dalla partita.
-function dropGameOverlays() { dropCurtain(); dropRoundIntro(); }
-/** @param {number} round @param {string} kingName */
-function playRoundIntro(round, kingName) {
-  dropRoundIntro();
-  if (!motionOn()) return;
+/** @param {boolean} [fade] */
+function dropGameOverlays(fade = false) { dropCurtain(); dropRoundIntro(fade); }
+/** Esegue `fn` quando il velo è chiuso del tutto (subito se non c'è un velo che si sta chiudendo). @param {() => void} fn */
+function veilWhenClosed(fn) {
+  if (veil && !veil.full) veil.waiting.push(fn); else fn();
+}
+/** Chiude il velo sulla partita. @param {number} round il turno che sta per cominciare */
+function closeRoundVeil(round) {
+  if (veil || !motionOn() || practice) return;
   const lbl = el("span", { class: "rt-lbl" }, "Turno");
   const box = el("span", { class: "rt-box" });
   const num = el("span", { class: "rt-num" }, String(round));
-  const king = kingName
-    ? el("div", { class: "rt-king" }, svgNode(GAVEL_SVG), kingName === "Tu" ? el("span", {}, "Il Re sei ", el("b", {}, "tu")) : el("span", {}, "Il Re è ", el("b", {}, kingName)))
-    : null;
+  const king = el("div", { class: "rt-king" });
   const inner = el("div", { class: "rt-in" }, lbl, el("span", { class: "rt-slot" }, box, num), king);
   const ov = el("div", { class: "rt", "aria-hidden": "true" }, inner);
   document.body.append(ov);
-  roundIntroEl = ov;
+  /** @type {NonNullable<typeof veil>} */
+  const v = { el: ov, inner, king, full: false, opening: false, waiting: [], fail: 0 };
+  veil = v;
   const ease = "cubic-bezier(.2,.8,.2,1)";
-  // Il testo svanisce per primo, il velo si alza da solo mentre la carta nera entra: la scritta non resta mai sopra la carta.
-  ov.animate([{ opacity: 0 }, { opacity: 1, offset: .16 }, { opacity: 1, offset: .56 }, { opacity: 0 }], { duration: ROUND_INTRO_MS, easing: "linear", fill: "both" });
-  inner.animate([{ opacity: 1 }, { opacity: 1, offset: .42 }, { opacity: 0, offset: .58 }, { opacity: 0 }], { duration: ROUND_INTRO_MS, easing: "linear", fill: "both" });
-  lbl.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 40, easing: ease, fill: "backwards" });
-  box.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 300, delay: 100, easing: ease, fill: "backwards" });
+  ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: VEIL_CLOSE_MS - 60, easing: "ease-out", fill: "forwards" });
+  lbl.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 60, easing: ease, fill: "backwards" });
+  box.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 300, delay: 120, easing: ease, fill: "backwards" });
   num.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "scale(1.12)", offset: .7 }, { opacity: 1, transform: "none" }],
-    { duration: 380, delay: 260, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "backwards" });
-  king?.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 420, easing: ease, fill: "backwards" });
-  roundIntroTimer = window.setTimeout(dropRoundIntro, ROUND_INTRO_MS + 60);
+    { duration: 380, delay: 220, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "backwards" });
+  setTimeout(() => { if (veil !== v) return; v.full = true; v.waiting.splice(0).forEach((f) => f()); }, VEIL_CLOSE_MS);
+  v.fail = window.setTimeout(() => dropRoundIntro(true), VEIL_FAIL_MS);
+}
+/** Il round nuovo è già disegnato sotto il velo: compare il Re, poi il velo si apre. @param {string} kingName */
+function openRoundVeil(kingName) {
+  const v = veil;
+  if (!v) return;
+  clearTimeout(v.fail);
+  v.opening = true;
+  if (kingName) {
+    v.king.replaceChildren(svgNode(GAVEL_SVG), kingName === "Tu" ? el("span", {}, "Il Re sei ", el("b", {}, "tu")) : el("span", {}, "Il Re è ", el("b", {}, kingName)));
+    v.king.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+  }
+  // Il testo svanisce per primo, poi il velo si alza da solo mentre la carta nera entra: la scritta non resta mai sopra la carta.
+  v.inner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: VEIL_REVEAL_MS - 180, easing: "ease-in", fill: "forwards" });
+  v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_LIFT_MS, delay: VEIL_LIFT_AT, easing: "ease-in-out", fill: "forwards" });
+  v.fail = window.setTimeout(() => dropRoundIntro(), VEIL_LIFT_AT + VEIL_LIFT_MS + 80);
+}
+/** Programma la chiusura del velo negli ultimi istanti della pausa di fine round. @param {number} round il turno che comincia @param {number} pauseMs la pausa intera */
+function scheduleRoundVeil(round, pauseMs) {
+  cancelVeilStart();
+  if (!motionOn() || practice) return;
+  veilStart = window.setTimeout(() => {
+    veilStart = 0;
+    if (game && game.phase === "roundEnd" && inGame()) closeRoundVeil(round);
+  }, Math.max(0, pauseMs - VEIL_CLOSE_MS - 60));
 }
 
 function render() {
+  // Il velo si sta chiudendo: il disegno del round nuovo aspetta che copra tutto, così il cambio non si vede.
+  if (veil && !veil.full) { if (!veil.waiting.includes(render)) veil.waiting.push(render); return; }
   if (online && !online.state?.game) { dropGameOverlays(); Sound.setTheme("menu"); return renderLobby(); }
   if (!game) return setup();
   app.classList.remove("still"); paintKey = "game"; // in partita le animazioni restano sempre attive
@@ -2946,8 +2996,10 @@ function render() {
   lastActKey = actKey;
   const showPrivate = !curtain;
   // Intermezzo del nuovo round: non quando il passaggio del telefono copre già lo schermo, né nella partita di prova del tutorial.
-  const rt = roundIntroPending && s.phase === "playing" && !curtain && !practice && motionOn();
+  const rt = roundIntroPending && s.phase === "playing" && !curtain && !practice && motionOn() && !!veil;
   if (s.phase === "playing") roundIntroPending = false;
+  // Il velo serve solo se c'è il round nuovo da scoprire: con il passaggio del telefono o fuori dal giro si toglie (e non resta programmato).
+  if (s.phase !== "roundEnd") { cancelVeilStart(); if (veil && !rt && !veil.opening) dropRoundIntro(true); }   // un altro disegno mentre il velo si apre (un bot risponde, arriva uno stato) non lo interrompe
 
   // La carta vincente vola sotto il nome del vincitore all'inizio della pausa, poi il turno successivo parte.
   const roundPause = online ? 4000 : LOCAL_ROUND_PAUSE_MS;
@@ -3027,8 +3079,9 @@ function render() {
       Sound.play("win");
     }
     note = null;
-    // In locale il round successivo parte da solo; online lo fa il server.
-    if (!online && !roundTimer) roundTimer = setTimeout(nextRound, LOCAL_ROUND_PAUSE_MS);
+    // In locale il round successivo parte da solo; online lo fa il server. In entrambi i casi il velo si chiude negli ultimi istanti della pausa.
+    if (!online && !roundTimer) { roundTimer = setTimeout(nextRound, LOCAL_ROUND_PAUSE_MS); scheduleRoundVeil(s.round + 1, LOCAL_ROUND_PAUSE_MS); }
+    if (online && veilRound !== s.round) { veilRound = s.round; scheduleRoundVeil(s.round + 1, roundPause); }
   } else if (isJudge) {
     // Il Memory esiste solo online: in locale il telefono passa di mano, quindi non avrebbe senso.
     note = (online && s.jolly !== false && s.jollyHolder === null && !(mem && mem.won && mem.round === s.round)) ? memoryBoard(s) : el("p", { class: "hidden-msg" }, "Sei il Re: aspetta che gli altri confermino.");
@@ -3153,11 +3206,11 @@ function render() {
   comboScroll = oldRow ? oldRow.scrollLeft : null;
   const oldLeft = app.querySelector(".reshuffle .rs-badge")?.textContent;
   app.replaceChildren(
-    el("div", { class: "game", onclick: () => { if (twistOpen) closeTwist(); }, ...(rt ? { style: `--rt:${ROUND_INTRO_REVEAL_MS}ms` } : {}) },
+    el("div", { class: "game", onclick: () => { if (twistOpen) closeTwist(); }, ...(rt ? { style: `--rt:${VEIL_REVEAL_MS}ms` } : {}) },
       el("header", { class: "hud" }, boardWrap(board)),
       el("main", { class: "stage" }, mainCard && !mainCard.classList.contains("black-wrap") ? turnTag(s, "turn-top") : null, mainCard, extraRow, note),
       el("footer", { class: "dock" }, twistStrip, actions, railBlock)));
-  if (rt) playRoundIntro(s.round, s.players.find((p) => p.id === s.judgeId)?.name ?? "");
+  if (rt) openRoundVeil(s.players.find((p) => p.id === s.judgeId)?.name ?? "");
   // Il numerino dei cambi che scende fa un piccolo balzo.
   const newLeft = app.querySelector(".reshuffle .rs-badge");
   if (newLeft && oldLeft != null && oldLeft !== newLeft.textContent && motionOn() && newLeft.animate) {

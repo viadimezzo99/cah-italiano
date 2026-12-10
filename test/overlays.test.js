@@ -24,9 +24,9 @@ test("passaggio del telefono: sta nel body, fuori dal disegno della partita", ()
 });
 
 test("uscendo dalla partita le schermate sopra la partita si tolgono", () => {
-  for (const f of ["setup", "cardsScreen", "renderWinner"]) assert.match(funzione(f), /dropGameOverlays\(\)/, `${f} deve togliere le schermate`);
+  for (const f of ["setup", "cardsScreen", "renderWinner"]) assert.match(funzione(f), /dropGameOverlays\((true)?\)/, `${f} deve togliere le schermate`);
   assert.match(funzione("render"), /dropGameOverlays\(\)/);
-  assert.match(funzione("dropGameOverlays"), /dropCurtain\(\)[\s\S]*dropRoundIntro\(\)/);
+  assert.match(funzione("dropGameOverlays"), /dropCurtain\(\)[\s\S]*dropRoundIntro\(/);
 });
 
 test("apertura: nessun tocco passa finché dura, e si sblocca sempre", () => {
@@ -43,13 +43,33 @@ test("apertura: nessun tocco passa finché dura, e si sblocca sempre", () => {
 });
 
 test("intermezzo tra i round: parte a ogni nuovo round, non al primo della partita", () => {
-  assert.match(funzione("nextRound"), /roundIntroPending = true/);
+  assert.match(funzione("nextRound"), /roundIntroPending = !!veil/);
   // Online: solo se c'era già uno stato precedente (il primo round e i rientri non hanno l'intermezzo).
   assert.match(SRC, /roundIntroPending = !!prev;/);
-  assert.doesNotMatch(funzione("start"), /roundIntroPending = true/);
-  // Non copre il passaggio del telefono, né la partita di prova del tutorial, né chi ha tolto i movimenti.
-  assert.match(funzione("render"), /const rt = roundIntroPending && s\.phase === "playing" && !curtain && !practice && motionOn\(\);/);
+  assert.doesNotMatch(funzione("start"), /roundIntroPending = (true|!!veil)/);
+  // Non copre il passaggio del telefono, né la partita di prova del tutorial, né chi ha tolto i movimenti, e serve un velo già chiuso.
+  assert.match(funzione("render"), /const rt = roundIntroPending && s\.phase === "playing" && !curtain && !practice && motionOn\(\) && !!veil;/);
   // Non blocca i tocchi.
   const css = readFileSync(new URL("../tools/web_template.html", import.meta.url), "utf8");
   assert.match(css, /\.rt \{[^}]*pointer-events: none/);
+});
+
+test("intermezzo tra i round: il velo si chiude prima del cambio, il cambio non si vede", () => {
+  // Il nuovo round si disegna solo a velo chiuso: render e nextRound aspettano.
+  assert.match(funzione("render"), /if \(veil && !veil\.full\)[^;]*veil\.waiting\.push\(render\)/);
+  assert.match(funzione("nextRound"), /veilWhenClosed\(go\)/);
+  assert.match(funzione("veilWhenClosed"), /veil\.waiting\.push\(fn\)/);
+  // La chiusura parte prima della fine della pausa (non resta fermo), in locale e online.
+  const programmi = SRC.match(/scheduleRoundVeil\(s\.round \+ 1, (LOCAL_ROUND_PAUSE_MS|roundPause)\)/g) || [];
+  assert.equal(programmi.length, 2, "il velo va programmato in locale e online");
+  // Un disegno in più mentre il velo si apre (un bot risponde, arriva uno stato online) non lo interrompe a metà.
+  assert.match(funzione("render"), /veil && !rt && !veil\.opening\) dropRoundIntro\(true\)/);
+  assert.match(funzione("openRoundVeil"), /v\.opening = true/);
+  // Se qualcosa si inceppa il velo si toglie da solo.
+  assert.match(funzione("closeRoundVeil"), /VEIL_FAIL_MS/);
+  // La scritta sparisce prima che la carta nera entri (la carta parte dopo VEIL_REVEAL_MS).
+  const f = funzione("openRoundVeil");
+  assert.match(f, /delay: VEIL_REVEAL_MS - 180/);
+  const css = readFileSync(new URL("../tools/web_template.html", import.meta.url), "utf8");
+  assert.match(css, /\.black\.slam \{[^}]*animation-delay: var\(--rt, 0ms\)/);
 });
