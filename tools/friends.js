@@ -43,6 +43,7 @@ function formatUserId(id) {
 }
 
 const clampInt = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.floor(Number(v)))) : d);
+// I nomi si accorciano con clipName (tools/room.js, caricato prima): lo stesso limite del profilo e della stanza.
 const cleanText = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** Il profilo pubblico di un ID, ripulito (lo scrive chiunque nel database: si fida solo di numeri e testi corti). */
@@ -50,7 +51,7 @@ function cleanPublicProfile(raw) {
   if (!raw || typeof raw !== "object") return null;
   const r = /** @type {any} */ (raw);
   return {
-    name: cleanText(r.n, 16),
+    name: clipName(r.n),
     avatar: clampInt(r.a, 0, 99),
     games: clampInt(r.g, 0, 99999), wins: clampInt(r.w, 0, 99999), rounds: clampInt(r.r, 0, 99999), jolly: clampInt(r.j, 0, 99999),
     on: r.on === true,                                   // sta usando l'app adesso
@@ -59,7 +60,7 @@ function cleanPublicProfile(raw) {
 }
 /** Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati). */
 function publicProfileRecord(p) {
-  return { n: cleanText(p.name, 16), a: clampInt(p.avatar, 0, 99), g: clampInt(p.games, 0, 99999), w: clampInt(p.wins, 0, 99999), r: clampInt(p.rounds, 0, 99999), j: clampInt(p.jolly, 0, 99999) };
+  return { n: clipName(p.name), a: clampInt(p.avatar, 0, 99), g: clampInt(p.games, 0, 99999), w: clampInt(p.wins, 0, 99999), r: clampInt(p.rounds, 0, 99999), j: clampInt(p.jolly, 0, 99999) };
 }
 
 const MAIL_TYPES = ["req", "acc", "dec", "rm", "inv"];
@@ -72,7 +73,7 @@ function cleanMail(raw, now) {
   if (!MAIL_TYPES.includes(type) || !from) return null;
   const t = Number(r.t);
   if (Number.isFinite(t) && t > 0 && now - t > (type === "inv" ? INVITE_TTL_MS : MAIL_TTL_MS)) return null;
-  const mail = { type, from, name: cleanText(r.n, 16), avatar: clampInt(r.a, 0, 99), t: Number.isFinite(t) ? t : 0 };
+  const mail = { type, from, name: clipName(r.n), avatar: clampInt(r.a, 0, 99), t: Number.isFinite(t) ? t : 0 };
   if (type === "inv") {
     const code = String(r.code ?? "").toUpperCase();
     if (!/^[A-Z2-9]{4}$/.test(code)) return null;
@@ -94,7 +95,7 @@ function loadFriendsState(raw) {
       const cid = cleanUserId(id);
       if (!cid) continue;
       const e = /** @type {any} */ (v || {});
-      st[key][cid] = { name: cleanText(e.name, 16), avatar: clampInt(e.avatar, 0, 99), t: Number.isFinite(Number(e.t)) ? Number(e.t) : 0 };
+      st[key][cid] = { name: clipName(e.name), avatar: clampInt(e.avatar, 0, 99), t: Number.isFinite(Number(e.t)) ? Number(e.t) : 0 };
     }
   }
   return st;

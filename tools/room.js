@@ -10,6 +10,13 @@ const ROOM_AVATARS = 8;
 const ROOM_WIN_SCORES = [3, 5, 8];
 const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // niente I, L, O, 0, 1
 const ROOM_PAUSE_MS = 4000;
+// Lunghezza massima del nome di un giocatore (profilo, partita locale, stanza, amici): lo stesso limite ovunque, così entra sempre nelle schede.
+const PLAYER_NAME_MAX = 12;
+/** Un nome pulito: spazi ridotti, senza spazi ai lati, al massimo PLAYER_NAME_MAX caratteri (le emoji non si spezzano a metà). */
+function clipName(name) {
+  const t = String(name ?? "").replace(/\s+/g, " ").trim();
+  return t.length <= PLAYER_NAME_MAX ? t : Array.from(t).slice(0, PLAYER_NAME_MAX).join("").trim();
+}
 
 function randomHex(bytes) {
   const b = new Uint8Array(bytes);
@@ -83,7 +90,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
   }
 
   function cleanName(name) {
-    const n = String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 20);
+    const n = clipName(name);
     if (!n) throw new Error("Inserisci un nome");
     return n;
   }
@@ -615,7 +622,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
         if (room.players.length >= ROOM_MAX_PLAYERS) throw new Error("Stanza piena (massimo 10 giocatori)");
         // L'ospite sceglie il personaggio (l'avatar): il bot ha il suo nome e il suo umorismo. Se l'avatar manca o è già in stanza, ne tocca il primo libero.
         // (Una versione vecchia dell'app può ancora mandare un nome: vale se non è quello di un personaggio.)
-        const chosen = String(msg.name ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
+        const chosen = clipName(msg.name);
         const avatar = pickAvatar(room, Number.isInteger(msg.avatar) ? msg.avatar : null);
         const name = uniqueName(chosen && !isPersonaName(chosen) ? chosen : personaFor(avatar).breve, new Set(room.players.map((p) => p.name)));
         room.players.push({ id: `bot-${randomHex(4)}`, name, token: null, conn: null, ready: true, isBot: true, avatar });

@@ -386,6 +386,7 @@ function loadProfile() {
   // Gli avatar disegnati in vettoriale (della 0.2.48) sono stati tolti: chi ne aveva scelto uno riparte dal primo.
   if (!p.av3) { if (p.avatar > 3) p.avatar = 0; p.av2 = 1; p.av3 = 1; saveProfile(p); }
   p.avatar = Math.min(Math.max(0, p.avatar | 0), Math.max(0, AVATARS.length - 1));
+  p.name = clipName(p.name); // un nome salvato da una versione che ne ammetteva di più si accorcia
   return p;
 }
 function saveProfile(p) {
@@ -397,7 +398,7 @@ function profileStats() { const p = loadProfile(); return { games: p.games, wins
 // Se il profilo non ha ancora un nome, quello scelto per giocare (in locale o in stanza) diventa anche il suo: si sceglie una volta sola.
 function rememberName(name) {
   const p = loadProfile();
-  if (name && !p.name) { saveProfile({ ...p, name: name.slice(0, 16) }); refreshStatCard(); }
+  if (name && !p.name) { saveProfile({ ...p, name: clipName(name) }); refreshStatCard(); }
 }
 function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); }
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
@@ -437,15 +438,41 @@ function applyTint(card, avatar) {
   };
   src.src = av.bg;
 }
+// Un nome sta sempre su una riga sola: se a questa larghezza non entra, il carattere si rimpicciolisce (non sotto `min` px) invece di uscire dalla scheda;
+// sotto il minimo (nomi di sole W su un telefono stretto) l'ultimo caso è il troncamento con i puntini (classe .fit-clip). La misura si rifà da sola
+// quando cambia la larghezza della scheda (rotazione, tastiera, foglio che si apre) o quando arrivano i caratteri del gioco.
+const nameFitRO = typeof ResizeObserver === "function"
+  ? new ResizeObserver((list) => requestAnimationFrame(() => list.forEach((e) => fitName(/** @type {HTMLElement} */ (e.target)))))
+  : null;
+function fitName(/** @type {HTMLElement|null} */ node, min = 0) {
+  if (!node || !node.isConnected) return;
+  if (min) node.dataset.fitMin = String(min);
+  const floor = Number(node.dataset.fitMin) || 14;
+  node.style.fontSize = "";
+  node.classList.remove("fit-clip");
+  const room = node.clientWidth, need = node.scrollWidth;
+  if (!room || need <= room + 0.5) return;
+  const base = parseFloat(getComputedStyle(node).fontSize) || 24;
+  const px = Math.max(floor, Math.floor((base * room / need) * 10) / 10);
+  node.style.fontSize = `${px}px`;
+  if (node.scrollWidth > node.clientWidth + 0.5) node.classList.add("fit-clip");
+}
+function fitNameLive(/** @type {HTMLElement} */ node, min = 14) {
+  node.dataset.fitMin = String(min);
+  nameFitRO?.observe(node);
+  fitName(node);
+  return node;
+}
+if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll("[data-fit-min]").forEach((n) => fitName(/** @type {HTMLElement} */ (n))));
+
 function statCard(p) {
   const nums = [["Partite", p.games], ["Vittorie", p.wins], ["Round", p.rounds], ["Memory", p.jolly]];
   const av = AVATARS[p.avatar];
   const img = av ? el("img", { class: "hc-avatar", src: av.cut, alt: "", draggable: "false" }) : null;
   const card = el("button", { type: "button", class: "hcard hc-stats", "aria-label": "Profilo e statistiche", onclick: openProfile },
     img ? el("span", { class: "hc-art" }, img) : null,
-    el("span", { class: "hc-uid", "aria-hidden": "true" }, `ID ${formatUserId(myUser().id)}`),
     el("span", { class: "hc-badge fr-badge" + (pendingRequests() ? " on" : ""), "aria-label": "Richieste di amicizia" }, String(pendingRequests())),
-    el("span", { class: "hc-title display" }, p.name || "Il tuo nome"),
+    fitNameLive(el("span", { class: "hc-title display" }, p.name || "Il tuo nome")),
     el("span", { class: "hc-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l)))));
   applyTint(card, p.avatar);
   card.dataset.avatar = String(p.avatar);
@@ -458,7 +485,7 @@ function refreshStatCard() {
   const p = loadProfile();
   const title = card.querySelector(".hc-title");
   const text = p.name || "Il tuo nome";
-  if (title && title.textContent !== text) title.textContent = text;
+  if (title && title.textContent !== text) { title.textContent = text; fitName(/** @type {HTMLElement} */ (title)); }
   if (card.dataset.avatar !== String(p.avatar)) {
     const av = AVATARS[p.avatar];
     const img = /** @type {HTMLImageElement|null} */ (card.querySelector(".hc-avatar"));
@@ -474,8 +501,8 @@ function openProfile() {
   const close = () => { closeSheet(bg); refreshStatCard(); };
   const p = loadProfile();
   // Nome: si aggiorna mentre si scrive; sulla carta compare alla chiusura del foglio.
-  const name = el("input", { type: "text", maxlength: "16", value: p.name || "", placeholder: "Il tuo nome", "aria-label": "Il tuo nome",
-    oninput: (e) => { saveProfile({ ...loadProfile(), name: e.target.value.replace(/\s+/g, " ").trim() }); refreshStatCard(); } });
+  const name = el("input", { type: "text", maxlength: String(PLAYER_NAME_MAX), value: p.name || "", placeholder: "Il tuo nome", "aria-label": "Il tuo nome",
+    oninput: (e) => { saveProfile({ ...loadProfile(), name: clipName(e.target.value) }); refreshStatCard(); } });
   // Avatar: si scorrono le carte del Memory con le frecce, senza elenchi.
   const pv = el("img", { class: "prof-img", src: AVATARS[p.avatar]?.cut ?? "", alt: "", draggable: "false" });
   const step = (d) => () => {
@@ -557,7 +584,7 @@ function openPlayerCard(p, s) {
       el("div", { class: "pcs-top" },
         av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
         allTags.length ? el("div", { class: "pcs-tags" }, allTags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
-        el("div", { class: "pcs-name display" }, p.name),
+        fitNameLive(el("div", { class: "pcs-name display" }, p.name), 17),
         el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
       below);
     applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
@@ -674,7 +701,7 @@ function sendMail(/** @type {string} */ to, /** @type {string} */ type, extra = 
   if (!fbDb) return false;
   const p = loadProfile();
   try {
-    fbDb.ref(`${BOX_PATH}/${to}`).push(fbPlain({ type, from: myUser().id, n: String(p.name || "").slice(0, 16), a: p.avatar, t: awayStamp(), ...extra }));
+    fbDb.ref(`${BOX_PATH}/${to}`).push(fbPlain({ type, from: myUser().id, n: clipName(p.name), a: p.avatar, t: awayStamp(), ...extra }));
     return true;
   } catch { return false; }
 }
@@ -726,7 +753,6 @@ function unwatchLive() {
 function refreshFriendsBadge() {
   const n = pendingRequests();
   document.querySelectorAll(".fr-badge").forEach((b) => { b.textContent = String(n); b.classList.toggle("on", n > 0); });
-  document.querySelectorAll(".hc-uid").forEach((u) => { u.textContent = `ID ${formatUserId(myUser().id)}`; });
 }
 
 // --- Amici: interfaccia -------------------------------------------------------------------------------------------------------
@@ -838,7 +864,7 @@ function openUserCard(/** @type {string} */ id, /** @type {{name?: string, avata
         el("div", { class: "pcs-tags" },
           el("span", { class: "pcs-tag" + (live?.on ? " on" : "") }, status),
           relTag ? el("span", { class: "pcs-tag" }, relTag) : null),
-        el("div", { class: "pcs-name display" }, name)),
+        fitNameLive(el("div", { class: "pcs-name display" }, name), 17)),
       el("div", { class: "pcs-bio" },
         el("p", { class: "pcs-persona" }, persona.nome, el("span", { class: "pcs-humor" }, `Umorismo ${humor.nome.toLowerCase()}`)),
         el("p", {}, persona.testo)),
@@ -1160,7 +1186,7 @@ function localPanel() {
   });
 
   const nameRows = () => cfg.names.map((n, i) => el("div", { class: "nrow" },
-    el("input", { type: "text", value: n, maxlength: "16", placeholder: i === 0 ? "Il tuo nome" : `Giocatore ${i + 1}`, "aria-label": `Nome giocatore ${i + 1}`,
+    el("input", { type: "text", value: n, maxlength: String(PLAYER_NAME_MAX), placeholder: i === 0 ? "Il tuo nome" : `Giocatore ${i + 1}`, "aria-label": `Nome giocatore ${i + 1}`,
       oninput: (e) => { cfg.names[i] = e.target.value; refresh(); } }),
     cfg.names.length > 1 ? el("button", { type: "button", class: "ghost", "aria-label": "Rimuovi", onclick: () => { cfg.names.splice(i, 1); setup(); } }, "✕") : null));
 
@@ -1227,7 +1253,7 @@ function start(over = null) {
   unlocked = true;
   applySettings();
   const c = over ?? cfg;
-  const names = c.names.map((n, i) => (n || "").trim().slice(0, 16) || `Giocatore ${i + 1}`);
+  const names = c.names.map((n, i) => clipName(n) || `Giocatore ${i + 1}`);
   if (!over && names[0] !== "Tu" && !names[0].startsWith("Giocatore ")) rememberName(names[0]);   // il profilo non ha ancora un nome: questo diventa il suo
   /** @type {import("../types/cah.js").PlayerInput[]} */
   const players = [...names.map((name, i) => ({ id: `h${i}`, name })), ...c.bots.map((n, i) => ({ id: `b${i}`, name: n.trim(), isBot: true }))];
@@ -4143,7 +4169,7 @@ function askRoomPassword(/** @type {string} */ code, /** @type {string} */ name,
   joinFrom = from;
   let bg;
   const close = () => closeSheet(bg);
-  const nameIn = name ? null : el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome" });
+  const nameIn = name ? null : el("input", { type: "text", maxlength: String(PLAYER_NAME_MAX), placeholder: "Il tuo nome", "aria-label": "Il tuo nome" });
   const pwIn = el("input", { type: "text", maxlength: String(ROOM_PW_MAX), placeholder: "Password", "aria-label": "Password della stanza", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
   const msg = el("p", { class: "hidden-msg err" }, err);
   const go = () => {
@@ -4189,7 +4215,7 @@ function cleanLobby(/** @type {any} */ raw, now = serverNow()) {
     rows.push({
       code,
       title: String(e.title ?? "").replace(/\s+/g, " ").trim().slice(0, ROOM_TITLE_MAX) || "Stanza",
-      host: String(e.host ?? "").replace(/\s+/g, " ").trim().slice(0, 20),
+      host: clipName(e.host),
       avatar: n(e.avatar, 0, 0, 99),
       players: n(e.players, 1, 0, 10),
       max: n(e.max, 10, 1, 10),
@@ -4235,7 +4261,7 @@ function roomRow(/** @type {any} */ r) {
 function askNameThenJoin(/** @type {string} */ code) {
   let bg;
   const close = () => closeSheet(bg);
-  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome" });
+  const nameIn = el("input", { type: "text", maxlength: String(PLAYER_NAME_MAX), placeholder: "Il tuo nome", "aria-label": "Il tuo nome" });
   const msg = el("p", { class: "hidden-msg err" });
   const go = () => { const nm = nameIn.value.trim(); if (!nm) { msg.textContent = "Scrivi il tuo nome."; return; } close(); startJoin(code, nm, "", "rooms"); };
   nameIn.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
@@ -4301,7 +4327,7 @@ function friendsEntry(/** @type {() => void} */ before = () => {}) {
 }
 
 function onlinePanel() {
-  const nameIn = el("input", { type: "text", maxlength: "20", placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: currentOnlineName(),
+  const nameIn = el("input", { type: "text", maxlength: String(PLAYER_NAME_MAX), placeholder: "Il tuo nome", "aria-label": "Il tuo nome", value: currentOnlineName(),
     oninput: (e) => { onlineName = e.target.value; onlineNameFor = loadProfile().name; } });
   const codeIn = el("input", { type: "text", maxlength: "4", placeholder: "Codice", "aria-label": "Codice stanza",
     style: "text-transform:uppercase", oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } });
@@ -4541,8 +4567,10 @@ function renderLobby() {
           // Una persona con l'ID degli amici (lo manda entrando) si tocca per aprirne la scheda completa e aggiungerla.
           const uid = !p.isBot && p.id !== online.you && p.uid ? String(p.uid) : "";
           const friendTag = uid && getFriends().friends[uid] ? " · amico" : "";
-          const label = `${p.name}${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${friendTag}${p.ready ? " · pronto" : ""}`;
-          const who = [faceNode(p.avatar, "av-s"), el("span", { class: "dot" + (p.connected ? " on" : "") }), el("span", { class: "pl-n" }, label)];
+          const tail = `${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${friendTag}${p.ready ? " · pronto" : ""}`;
+          // Il nome sta su una riga (con i puntini se serve); host / tu / amico / pronto lo seguono, o vanno sotto se non c'è posto: la riga resta alta 52 px.
+          const who = [faceNode(p.avatar, "av-s"), el("span", { class: "dot" + (p.connected ? " on" : "") }),
+            el("span", { class: "pl-n" }, el("span", { class: "pl-nm" }, p.name), tail ? el("span", { class: "pl-tag" }, tail.trim()) : null)];
           return el("li", {},
             uid ? el("button", { type: "button", class: "pl-main", "aria-label": `Scheda di ${p.name}`, onclick: () => { Sound.play("tap"); openUserCard(uid, { name: p.name, avatar: p.avatar, stats: p.stats }); } },
               ...who, el("span", { class: "fr-chev", "aria-hidden": "true" }, "›")) : who,

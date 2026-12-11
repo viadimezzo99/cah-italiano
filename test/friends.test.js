@@ -10,7 +10,7 @@ const root = new URL("../", import.meta.url);
 const code = ["tools/room.js", "tools/friends.js"].map((f) => readFileSync(new URL(f, root), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "")).join("\n");
 vm.runInThisContext(code + `
 globalThis.__F = { newUserId, newUserSecret, userKey, cleanUserId, formatUserId, cleanPublicProfile, publicProfileRecord, cleanMail, emptyFriends, loadFriendsState,
-  applyMail, friendActions, sortedFriends, relationOf, lastSeenText, friendSinceText, winRate, splitOnline, USER_ID_CHARS, USER_ID_LEN, FRIENDS_MAX, INCOMING_MAX, MAIL_TTL_MS, INVITE_TTL_MS };`);
+  applyMail, friendActions, sortedFriends, relationOf, lastSeenText, friendSinceText, winRate, splitOnline, clipName, PLAYER_NAME_MAX, USER_ID_CHARS, USER_ID_LEN, FRIENDS_MAX, INCOMING_MAX, MAIL_TTL_MS, INVITE_TTL_MS };`);
 const F = /** @type {any} */ (globalThis).__F;
 
 const ME = "AAAAAA", ANNA = "BBBBBB", BRUNO = "CCCCCC";
@@ -49,7 +49,7 @@ test("l'impronta del segreto è SHA-256 e non svela il segreto", () => {
 
 test("il profilo pubblico si ripulisce: testi corti, numeri nei limiti, 'in linea' solo se è vero", () => {
   const p = F.cleanPublicProfile({ n: "  Giulia   Rossi  Bianchi  Verdi ", a: 99999, g: -5, w: "x", r: 7.9, j: 1e12, on: "true", t: 5 });
-  assert.equal(p.name, "Giulia Rossi Bia");
+  assert.equal(p.name, "Giulia Rossi");
   assert.equal(p.avatar, 99);
   assert.deepEqual([p.games, p.wins, p.rounds, p.jolly], [0, 0, 7, 99999]);
   assert.equal(p.on, false, "solo true vero conta");
@@ -261,4 +261,46 @@ test("l'app manda il proprio ID quando crea o entra in una stanza, e ogni riga d
   assert.ok(!/function openFriendCard/.test(app), "la vecchia scheda (solo record) non c'è più");
   // Con un foglio aperto un avviso non copre i pulsanti in fondo.
   assert.match(readFileSync(new URL("tools/design-v2.css", root), "utf8"), /body:has\(\.sheet-bg\) \.toast/);
+});
+
+test("nomi: al massimo 12 caratteri ovunque, spazi ripuliti, emoji intere", () => {
+  assert.equal(F.PLAYER_NAME_MAX, 12);
+  assert.equal(F.clipName("  Anna   Maria  "), "Anna Maria", "spazi ridotti e tolti ai lati");
+  assert.equal(F.clipName("Massimiliano"), "Massimiliano", "12 caratteri esatti restano interi");
+  assert.equal(F.clipName("Massimiliano Rossi"), "Massimiliano");
+  assert.equal(F.clipName("Anna Maria Teresa"), "Anna Maria T", "tagliato a 12 caratteri");
+  assert.equal(F.clipName("Anna Maria Ro"), "Anna Maria R", "se il taglio cade su uno spazio, lo spazio non resta");
+  assert.equal(F.clipName("WWWWWWWWWWWWWWWWWWWW").length, 12);
+  assert.equal(F.clipName(null), "");
+  assert.equal(F.clipName(undefined), "");
+  assert.equal(F.clipName(42), "42");
+  // Le emoji non si spezzano a metà (una emoji è 2 unità di testo: niente metà coppia).
+  const e = F.clipName("😀".repeat(20));
+  assert.equal(Array.from(e).length, 12);
+  assert.ok(!/[\ud800-\udbff]$/.test(e) && !/^[\udc00-\udfff]/.test(e), "nessuna metà di emoji");
+});
+
+test("nomi lunghi che arrivano dalla rete o dalla memoria (versioni vecchie) si accorciano a 12", () => {
+  const long = "Massimiliano Rossi";
+  assert.equal(F.cleanPublicProfile({ n: long, a: 1 }).name, "Massimiliano");
+  assert.equal(F.publicProfileRecord({ name: long, avatar: 1, games: 0, wins: 0, rounds: 0, jolly: 0 }).n, "Massimiliano");
+  assert.equal(F.cleanMail({ type: "req", from: "ABC22K", n: long, a: 1, t: 5 }, 10).name, "Massimiliano");
+  const st = F.loadFriendsState(JSON.stringify({ friends: { ABC22K: { name: long, avatar: 1, t: 1 } }, incoming: { DEF34M: { name: long } }, outgoing: {} }));
+  assert.equal(st.friends.ABC22K.name, "Massimiliano");
+  assert.equal(st.incoming.DEF34M.name, "Massimiliano");
+});
+
+test("l'app usa un solo limite per i nomi e la scheda in home non mostra più l'ID", () => {
+  const app = readFileSync(new URL("tools/app.js", root), "utf8");
+  const css = readFileSync(new URL("tools/design-v2.css", root), "utf8");
+  // Nessun campo nome con un limite scritto a mano: tutti passano da PLAYER_NAME_MAX.
+  const nameInputs = app.match(/el\("input",\s*\{[^}]*aria-label": "(?:Il tuo nome|Nome giocatore[^"]*)"|el\("input",\s*\{[^}]*"aria-label": `Nome giocatore[^`]*`/g) ?? [];
+  assert.ok(nameInputs.length >= 3, "campi nome trovati: " + nameInputs.length);
+  for (const i of nameInputs) assert.ok(/maxlength: String\(PLAYER_NAME_MAX\)/.test(i), "campo nome senza PLAYER_NAME_MAX: " + i.slice(0, 80));
+  assert.ok(!/name\.slice\(0, 1[0-9]\)|\.slice\(0, 20\)\s*\|\| "Altro"/.test(app.replace(/slice\(0, 20\) \|\| "Altro"/g, "")), "niente tagli a mano dei nomi");
+  assert.ok(!/hc-uid/.test(app) && !/hc-uid/.test(css), "l'ID non sta sulla scheda in home");
+  // Il nome si adatta alla scheda: una riga, carattere che si riduce.
+  assert.match(app, /function fitName\(/);
+  assert.match(app, /fitNameLive\(el\("span", \{ class: "hc-title display" \}/, "il nome sulla scheda in home si adatta");
+  assert.match(app, /fitNameLive\(el\("div", \{ class: "pcs-name display" \}/, "il nome sulla scheda giocatore si adatta");
 });

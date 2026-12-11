@@ -25,7 +25,7 @@ export function createApp({ cards, pageHtml, turnSeconds = 60, reconnectMs = 10 
   }
 
   function cleanName(name) {
-    const n = String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 20);
+    const n = Array.from(String(name ?? "").replace(/\s+/g, " ").trim()).slice(0, 12).join("").trim();   // stesso limite dell'app (PLAYER_NAME_MAX in tools/room.js)
     if (!n) throw new Error("Inserisci un nome");
     return n;
   }

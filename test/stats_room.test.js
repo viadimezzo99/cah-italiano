@@ -126,3 +126,15 @@ test("l'ID dei giocatori resta nella fotografia della stanza e al ripristino", (
   other.restore(snap, () => null);
   assert.deepEqual(other.rooms.get("UIDD").players.map((p) => p.uid), ["ABC22K", "XYZ345", "MNP789"]);
 });
+
+test("nomi in stanza: al massimo 12 caratteri (persone e bot), con spazi ripuliti", () => {
+  const host = __createRoomHostStats({ cards, turnSeconds: 0 }); hosts.push(host);
+  const a = phone(host, "a"), b = phone(host, "b");
+  host.handle(a.conn, { type: "create", name: "  Massimiliano   Rossi  ", code: "NAME" });
+  host.handle(b.conn, { type: "join", code: "NAME", name: "WWWWWWWWWWWWWWWWWWWW" });
+  const names = a.last("state").players.map((p) => p.name);
+  assert.deepEqual(names, ["Massimiliano", "WWWWWWWWWWWW"]);
+  host.handle(a.conn, { type: "addBot", name: "Un nome da bot molto lungo", avatar: 0 });
+  const bots = a.last("state").players.filter((p) => p.isBot).map((p) => p.name);
+  assert.ok(bots.every((n) => Array.from(n).length <= 12), "il nome del bot: " + bots.join(","));
+});

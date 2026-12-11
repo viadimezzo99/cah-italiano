@@ -250,8 +250,10 @@ filtra per codice, nome della stanza o nome dell'ospite, e "Entra con un codice"
 
 ## ID utente e amici
 
-Ogni telefono ha un **ID** di 6 caratteri (lettere e cifre senza I, L, O, 0, 1: per esempio `K7M·4TX`). Si vede sulla scheda del profilo in home e, in grande con i tasti "Copia" e "Condividi"
-(il menu di condivisione di Android o del browser; altrimenti il testo si copia), nel profilo e in testa al foglio Amici.
+Ogni telefono ha un **ID** di 6 caratteri (lettere e cifre senza I, L, O, 0, 1: per esempio `K7M·4TX`). Non compare sulla scheda in home (lì ci sono solo nome, personaggio, statistiche e il segnalino delle richieste): si vede in grande, con i tasti "Copia" e "Condividi"
+(il menu di condivisione di Android o del browser; altrimenti il testo si copia), nel profilo e in testa al foglio Amici, e in piccolo sotto la scheda completa di ogni profilo.
+
+**Nomi: al massimo 12 caratteri**, ovunque (`PLAYER_NAME_MAX` e `clipName` in `tools/room.js`: profilo, partita locale, stanza online, richieste e amici, bot, elenco delle stanze; anche `server/index.js`). Un nome salvato da una versione che ne ammetteva di più si accorcia da solo al caricamento, e le emoji non si spezzano a metà. Così il nome sta sempre intero nelle schede (home, giocatore, amico, posti, sala d'attesa).
 
 Con l'ID si cerca un altro giocatore e lo si aggiunge agli **amici**. Il foglio "Amici" si apre dal profilo e dalla schermata **Online** (riga "Amici" con il riassunto e il segnalino delle richieste;
 un segnalino arancione sta anche sulla scheda in home). Ha la ricerca per ID, le richieste ricevute (Accetta / Rifiuta), quelle inviate (Annulla) e la lista: ogni amico ha il volto con il pallino
