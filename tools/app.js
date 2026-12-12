@@ -678,6 +678,7 @@ function openProfile() {
   };
   paintLook();
   const goalsBtn = el("button", { type: "button", class: "goals-btn", onclick: () => { close(); openGoals(); } },
+    el("span", { class: "goal-ic mini done", "aria-hidden": "true" }, goalIcon("trophy")),
     el("span", { class: "fb-text" }, el("b", {}, "Obiettivi"), el("small", {}, `${goalsDone(p)} di ${GOALS.length} sbloccati · premi per la tua scheda`)),
     el("span", { class: "fr-chev", "aria-hidden": "true" }, "›"));
   bg = openSheet({
@@ -699,22 +700,62 @@ function openProfile() {
   });
 }
 
-// Gli obiettivi: avanzamento e premio di ciascuno. I premi sono solo estetici (titolo, cornice o sfondo della propria scheda).
+// I disegni degli obiettivi (stessa mano delle icone di categoria: linea, 24x24). La chiave è `icon` di ciascun obiettivo in tools/goals.js.
+const GOAL_ICONS = {
+  flag: '<path d="M5.5 21.5v-18"/><path d="M5.5 4h12.2l-2.7 4.2 2.7 4.2H5.5"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.4 5.6 3.6-5.6 3.6z"/>',
+  shield: '<path d="M12 2.8 19.5 6v5.6c0 4.7-3.1 7.9-7.5 9.6-4.4-1.7-7.5-4.9-7.5-9.6V6z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/>',
+  trophy: '<path d="M8 3.5h8v5.6a4 4 0 0 1-8 0z"/><path d="M8 5.5H4.8a3 3 0 0 0 3.4 4.2M16 5.5h3.2a3 3 0 0 1-3.4 4.2"/><path d="M12 13.2v4M8.2 20.5h7.6M9.6 17.2h4.8"/>',
+  podium: '<path d="M3 21h18"/><rect x="9" y="9" width="6" height="12" rx="1"/><rect x="3" y="14" width="6" height="7" rx="1"/><rect x="15" y="16.5" width="6" height="4.5" rx="1"/><path d="m12 3.4.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z"/>',
+  crown: '<path d="M3.2 8.2 7.6 12 12 5l4.4 7 4.4-3.8-1.8 11H5z"/><path d="M5.6 20.4h12.8"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m7.8 12.3 2.9 2.9 5.5-6"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  gavel: '<path d="m9 6.2 3.1-3.1 6.2 6.2-3.1 3.1z"/><path d="m11.6 10.8-7 7"/><path d="M13.5 20.5h7"/>',
+  grid: '<rect x="3.8" y="3.8" width="7" height="7" rx="1.6"/><rect x="13.2" y="3.8" width="7" height="7" rx="1.6" fill="currentColor" fill-opacity=".22"/><rect x="3.8" y="13.2" width="7" height="7" rx="1.6" fill="currentColor" fill-opacity=".22"/><rect x="13.2" y="13.2" width="7" height="7" rx="1.6"/>',
+  pen: '<path d="m4.2 20 1-4.4L16.4 4.4a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8z"/><path d="m14.4 6.4 3.2 3.2"/>',
+  bolt: '<path d="M13.2 2.5 5 13.3h6.2l-.8 8.2L19 10.4h-6.1z"/>',
+  layers: '<path d="m12 3.4 9 4.8-9 4.8-9-4.8z"/><path d="m3 12.4 9 4.8 9-4.8"/><path d="m3 16.6 9 4.8 9-4.8" opacity=".55"/>',
+  hat: '<path d="M7.2 14.2V6.4a1.6 1.6 0 0 1 1.6-1.6h6.4a1.6 1.6 0 0 1 1.6 1.6v7.8"/><path d="M7.2 11.2h9.6"/><path d="M3 18c0-2.2 3.2-3.8 9-3.8s9 1.6 9 3.8-3.2 2.8-9 2.8S3 20.2 3 18z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>',
+  people: '<circle cx="9" cy="8.2" r="3.2"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6"/><circle cx="17.2" cy="9" r="2.4"/><path d="M16.6 14.2c2.6.2 4.4 2.3 4.4 5.6"/>',
+  flame: '<path d="M12 2.8c.9 3.6 5.4 5.4 5.4 10.4a5.4 5.4 0 0 1-10.8 0c0-2.2 1-3.5 2.1-4.6 0 1.7.8 2.5 1.7 2.7C10 8.4 10.8 5.4 12 2.8z"/>',
+  books: '<rect x="3.6" y="4" width="4.6" height="16.4" rx="1.1"/><rect x="9.8" y="4" width="4.6" height="16.4" rx="1.1"/><path d="m16.2 6.2 4-1 3.2 12.6-4 1z" transform="translate(-1.4 0)"/>',
+  plus: '<rect x="5" y="3" width="14" height="18" rx="2.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',
+};
+/** Il disegno di un obiettivo come nodo SVG. @param {string} name */
+function goalIcon(name) {
+  const n = svgNode(`<svg ${CAT_ICON_ATTRS}>${GOAL_ICONS[name] ?? GOAL_ICONS.star}</svg>`);
+  n.setAttribute("class", "goal-svg");
+  return n;
+}
+/** L'anteprima di un premio: un quadratino con il colore della cornice, lo sfondo o il titolo. @param {{kind: string, id: string}} r */
+const prizeSwatch = (r) => el("span", { class: "prize-sw", "data-kind": r.kind, "data-id": r.id, "aria-hidden": "true" }, r.kind === "title" ? "Aa" : "");
+
+// Gli obiettivi: un disegno, l'avanzamento e il premio di ciascuno. I premi sono solo estetici (titolo, cornice o sfondo della propria scheda).
 function openGoals() {
   let bg;
   const back = () => { closeSheet(bg); openProfile(); };
   const p = loadProfile();
   const states = goalStates(p, goalExtra());
   const done = states.filter((x) => x.unlocked).length;
+  const bar = (/** @type {number} */ value, /** @type {number} */ need, /** @type {string} */ label) =>
+    el("div", { class: "goal-bar", role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": String(need), "aria-valuenow": String(value) },
+      el("i", { style: `width:${Math.round((100 * value) / need)}%` }));
+  const summary = el("div", { class: "goals-sum" },
+    el("span", { class: "goal-ic big done", "aria-hidden": "true" }, goalIcon("trophy")),
+    el("div", { class: "goals-sum-t" },
+      el("b", {}, `${done} di ${GOALS.length}`), el("small", {}, done === GOALS.length ? "Hai sbloccato tutto!" : "obiettivi sbloccati"),
+      bar(done, GOALS.length, "Obiettivi sbloccati")));
   const rows = states.map((x) => el("div", { class: "goal" + (x.unlocked ? " done" : "") },
-    el("div", { class: "goal-top" }, el("b", {}, x.goal.name), el("span", { class: "goal-state" }, x.unlocked ? "✓ Sbloccato" : `${x.value} / ${x.need}`)),
-    el("p", { class: "goal-text" }, x.goal.text),
-    el("div", { class: "goal-bar", role: "progressbar", "aria-label": x.goal.name, "aria-valuemin": "0", "aria-valuemax": String(x.need), "aria-valuenow": String(x.value) },
-      el("i", { style: `width:${Math.round((100 * x.value) / x.need)}%` })),
-    el("p", { class: "goal-prize" }, "Premio: ", el("b", {}, rewardText(x.goal.reward)))));
+    el("span", { class: "goal-ic", "aria-hidden": "true" }, goalIcon(x.goal.icon), x.unlocked ? el("i", { class: "goal-tick" }, "✓") : null),
+    el("div", { class: "goal-body" },
+      el("div", { class: "goal-top" }, el("b", {}, x.goal.name), el("span", { class: "goal-state" }, x.unlocked ? "Sbloccato" : `${x.value} / ${x.need}`)),
+      el("p", { class: "goal-text" }, x.goal.text),
+      x.unlocked ? null : bar(x.value, x.need, x.goal.name),
+      el("p", { class: "goal-prize" }, prizeSwatch(x.goal.reward), el("span", {}, "Premio: ", el("b", {}, rewardText(x.goal.reward)))))));
   bg = openSheet({
-    title: `Obiettivi · ${done} di ${GOALS.length}`,
-    body: [el("p", { class: "hidden-msg" }, "Contano anche le partite già giocate. I premi cambiano solo l'aspetto della tua scheda: si scelgono dal profilo."), el("div", { class: "goals" }, rows)],
+    title: "Obiettivi",
+    body: [summary, el("p", { class: "hidden-msg" }, "Contano anche le partite già giocate. I premi cambiano solo l'aspetto della tua scheda: si scelgono dal profilo."), el("div", { class: "goals" }, rows)],
     actions: [primaryBtn("Torna al profilo", back)],
   });
 }

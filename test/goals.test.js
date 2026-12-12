@@ -132,3 +132,13 @@ test("in rete: i totali sommano locale e online; le voci in più viaggiano solo 
   assert.deepEqual([evil.og, evil.ng], [0, 99]);
   assert.deepEqual(G.cleanPublicProfile({ n: "Vecchio", a: 1, g: 3 }).look, { ti: "", fr: "", bg: "" }, "una versione vecchia non manda la scheda");
 });
+
+test("ogni obiettivo ha un disegno, diverso dagli altri, e app.js lo sa disegnare", () => {
+  const app = readFileSync(new URL("tools/app.js", root), "utf8");
+  const block = app.slice(app.indexOf("const GOAL_ICONS = {"), app.indexOf("/** Il disegno di un obiettivo come nodo SVG."));
+  const drawn = new Set([...block.matchAll(/^\s{2}([a-z]+): '/gm)].map((m) => m[1]));
+  const keys = G.GOALS.map((g) => g.icon);
+  assert.ok(keys.every((k) => typeof k === "string" && /^[a-z]{2,12}$/.test(k)), "ogni obiettivo ha il nome di un disegno");
+  assert.equal(new Set(keys).size, keys.length, "nessun disegno si ripete");
+  for (const k of keys) assert.ok(drawn.has(k), `app.js disegna «${k}»`);
+});

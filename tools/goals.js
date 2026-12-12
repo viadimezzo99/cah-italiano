@@ -50,29 +50,29 @@ const LOOK_KINDS = { title: LOOK_TITLES, frame: LOOK_FRAMES, bg: LOOK_BGS };
 const LOOK_KIND_LABEL = { title: "Titolo", frame: "Cornice", bg: "Sfondo" };
 
 /**
- * Gli obiettivi. `stat`: il numero che si conta (vedi goalValue), `need`: la soglia, `reward`: cosa si sblocca.
- * @type {{id: string, name: string, text: string, stat: string, need: number, reward: {kind: "title"|"frame"|"bg", id: string}}[]}
+ * Gli obiettivi. `icon`: il nome del disegno (lo disegna app.js), `stat`: il numero che si conta (vedi goalValue), `need`: la soglia, `reward`: cosa si sblocca.
+ * @type {{id: string, icon: string, name: string, text: string, stat: string, need: number, reward: {kind: "title"|"frame"|"bg", id: string}}[]}
  */
 const GOALS = [
-  { id: "esordio", name: "Si comincia", text: "Gioca la tua prima partita", stat: "tg", need: 1, reward: { kind: "title", id: "esordiente" } },
-  { id: "habitue", name: "Habitué", text: "Gioca 10 partite", stat: "tg", need: 10, reward: { kind: "frame", id: "bronzo" } },
-  { id: "veterano", name: "Veterano", text: "Gioca 50 partite", stat: "tg", need: 50, reward: { kind: "title", id: "veterano" } },
-  { id: "vittoria1", name: "Prima vittoria", text: "Vinci una partita", stat: "tw", need: 1, reward: { kind: "title", id: "vincitore" } },
-  { id: "vittoria10", name: "Sul podio", text: "Vinci 10 partite", stat: "tw", need: 10, reward: { kind: "frame", id: "argento" } },
-  { id: "vittoria50", name: "Leggenda", text: "Vinci 50 partite", stat: "tw", need: 50, reward: { kind: "frame", id: "oro" } },
-  { id: "round25", name: "Round in tasca", text: "Vinci 25 round", stat: "tr", need: 25, reward: { kind: "bg", id: "brace" } },
-  { id: "round100", name: "Re dei round", text: "Vinci 100 round", stat: "tr", need: 100, reward: { kind: "title", id: "redeiround" } },
-  { id: "re20", name: "Giudice severo", text: "Scegli la risposta migliore da Re 20 volte", stat: "jd", need: 20, reward: { kind: "title", id: "giudice" } },
-  { id: "memory3", name: "Memoria di ferro", text: "Vinci il jolly con il Memory 3 volte", stat: "jolly", need: 3, reward: { kind: "bg", id: "notte" } },
-  { id: "penna3", name: "Penna libera", text: "Gioca il jolly 3 volte", stat: "jp", need: 3, reward: { kind: "title", id: "penna" } },
-  { id: "lampo3", name: "Fulmine", text: "Vinci 3 round con il bonus Lampo", stat: "fw", need: 3, reward: { kind: "frame", id: "fulmine" } },
-  { id: "doppio3", name: "Doppio colpo", text: "Vinci 3 round a punti doppi", stat: "dw", need: 3, reward: { kind: "title", id: "doppio" } },
-  { id: "ladro3", name: "Ladro gentiluomo", text: "Rubi 3 punti con il round «Ruba punto»", stat: "sw", need: 3, reward: { kind: "title", id: "ladro" } },
-  { id: "online5", name: "Giocatore di rete", text: "Gioca 5 partite online", stat: "og", need: 5, reward: { kind: "frame", id: "rete" } },
-  { id: "online3w", name: "Re del tavolo", text: "Vinci 3 partite online", stat: "ow", need: 3, reward: { kind: "bg", id: "aurora" } },
-  { id: "serie3", name: "In serie", text: "Vinci 3 partite di fila", stat: "bs", need: 3, reward: { kind: "bg", id: "fuoco" } },
-  { id: "mazzi3", name: "Collezionista", text: "Gioca con 3 mazzi diversi", stat: "dp", need: 3, reward: { kind: "title", id: "collez" } },
-  { id: "autore1", name: "Autore", text: "Crea o importa un mazzo tuo", stat: "dc", need: 1, reward: { kind: "title", id: "autore" } },
+  { id: "esordio", icon: "flag", name: "Si comincia", text: "Gioca la tua prima partita", stat: "tg", need: 1, reward: { kind: "title", id: "esordiente" } },
+  { id: "habitue", icon: "play", name: "Habitué", text: "Gioca 10 partite", stat: "tg", need: 10, reward: { kind: "frame", id: "bronzo" } },
+  { id: "veterano", icon: "shield", name: "Veterano", text: "Gioca 50 partite", stat: "tg", need: 50, reward: { kind: "title", id: "veterano" } },
+  { id: "vittoria1", icon: "trophy", name: "Prima vittoria", text: "Vinci una partita", stat: "tw", need: 1, reward: { kind: "title", id: "vincitore" } },
+  { id: "vittoria10", icon: "podium", name: "Sul podio", text: "Vinci 10 partite", stat: "tw", need: 10, reward: { kind: "frame", id: "argento" } },
+  { id: "vittoria50", icon: "crown", name: "Leggenda", text: "Vinci 50 partite", stat: "tw", need: 50, reward: { kind: "frame", id: "oro" } },
+  { id: "round25", icon: "check", name: "Round in tasca", text: "Vinci 25 round", stat: "tr", need: 25, reward: { kind: "bg", id: "brace" } },
+  { id: "round100", icon: "star", name: "Re dei round", text: "Vinci 100 round", stat: "tr", need: 100, reward: { kind: "title", id: "redeiround" } },
+  { id: "re20", icon: "gavel", name: "Giudice severo", text: "Scegli la risposta migliore da Re 20 volte", stat: "jd", need: 20, reward: { kind: "title", id: "giudice" } },
+  { id: "memory3", icon: "grid", name: "Memoria di ferro", text: "Vinci il jolly con il Memory 3 volte", stat: "jolly", need: 3, reward: { kind: "bg", id: "notte" } },
+  { id: "penna3", icon: "pen", name: "Penna libera", text: "Gioca il jolly 3 volte", stat: "jp", need: 3, reward: { kind: "title", id: "penna" } },
+  { id: "lampo3", icon: "bolt", name: "Fulmine", text: "Vinci 3 round con il bonus Lampo", stat: "fw", need: 3, reward: { kind: "frame", id: "fulmine" } },
+  { id: "doppio3", icon: "layers", name: "Doppio colpo", text: "Vinci 3 round a punti doppi", stat: "dw", need: 3, reward: { kind: "title", id: "doppio" } },
+  { id: "ladro3", icon: "hat", name: "Ladro gentiluomo", text: "Rubi 3 punti con il round «Ruba punto»", stat: "sw", need: 3, reward: { kind: "title", id: "ladro" } },
+  { id: "online5", icon: "globe", name: "Giocatore di rete", text: "Gioca 5 partite online", stat: "og", need: 5, reward: { kind: "frame", id: "rete" } },
+  { id: "online3w", icon: "people", name: "Re del tavolo", text: "Vinci 3 partite online", stat: "ow", need: 3, reward: { kind: "bg", id: "aurora" } },
+  { id: "serie3", icon: "flame", name: "In serie", text: "Vinci 3 partite di fila", stat: "bs", need: 3, reward: { kind: "bg", id: "fuoco" } },
+  { id: "mazzi3", icon: "books", name: "Collezionista", text: "Gioca con 3 mazzi diversi", stat: "dp", need: 3, reward: { kind: "title", id: "collez" } },
+  { id: "autore1", icon: "plus", name: "Autore", text: "Crea o importa un mazzo tuo", stat: "dc", need: 1, reward: { kind: "title", id: "autore" } },
 ];
 
 const _int = (/** @type {any} */ v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);

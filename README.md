@@ -330,7 +330,7 @@ con più amici in linea, ha "Invita tutti quelli in linea".
 
 **Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 19, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
 all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio («🏆 Obiettivo sbloccato: …» o «N obiettivi sbloccati»).
-Il profilo (menu → scheda in home → «Obiettivi») mostra avanzamento e premio di ciascuno; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
+Il profilo (menu → scheda in home → «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 19» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
 
 | Obiettivo | Conta | Premio |
 | --- | --- | --- |
