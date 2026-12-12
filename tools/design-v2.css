@@ -514,12 +514,6 @@ body.no-motion .fs { transition: none; }
 .card-cats .chip[data-n]::before { content: attr(data-n); display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; margin-right: 7px;
   border-radius: 999px; background: var(--bg); color: var(--fg); font-size: .78em; font-weight: 800; }
 
-/* Profilo: sotto il selettore del personaggio, chi è e cosa lo fa ridere. */
-.prof-bio { display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
-.prof-bio p { margin: 0; text-wrap: pretty; }
-.prof-persona { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-weight: 800; font-size: 15px; }
-.prof-humor { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: 12px; font-weight: 700; }
-
 /* Niente zoom nell'app: né a due dita né con il doppio tocco. La pagina scorre soltanto (il pizzico che cambia le colonne dei mazzi è dell'app). */
 html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
@@ -662,7 +656,7 @@ body.no-motion .ntf { animation: none; transition: none; }
 .ntf[data-k="err"] { --ntf: #cf3d36; }
 .ntf[data-k="net"], .ntf[data-k="exit"] { --ntf: #1f8f84; }
 .ntf[data-k="lock"] { --ntf: #6b6560; }
-.ntf[data-k="goal"], .ntf[data-k="fast"], .ntf[data-k="friend"] { --ntf: var(--accent); --ntf-ink: var(--on-accent); }
+.ntf[data-k="fast"], .ntf[data-k="friend"] { --ntf: var(--accent); --ntf-ink: var(--on-accent); }
 
 /* --- Aggiungi un bot: griglia di tondi, uno per personaggio ------------------------------------------------------------ */
 .bot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; margin: 6px 0 4px; }
@@ -713,7 +707,7 @@ button.botpick.used .bp-face { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mu
 .uid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .uid-btns button { min-width: 0; }
 /* Riga "Amici" (profilo e schermata Online): titolo, riassunto, richieste da guardare e freccia. */
-button.friends-btn, button.goals-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 14px; min-height: 56px; }
+button.friends-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 14px; min-height: 56px; }
 .fb-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .fb-text b { font-size: 16px; }
 .fb-text small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
@@ -854,95 +848,18 @@ body.no-motion .rg-chev { transition: none; }
 .rg-body > .seg.time > button:first-child { grid-column: 1 / -1; }
 .rg-body > .seg.time > button { white-space: nowrap; }
 
-/* ===== Scheda allenatore: titolo, righe in più, sfondi e cornici dei premi (gli id sono quelli di tools/goals.js) ===== */
-.pcs-title { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.4; max-width: 54%; }
-.pcs-top.short { min-height: 150px; }
-.pcs-mini .pcs-art { width: 34%; max-width: 118px; }
-.pcs-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .14); }
-.pcs-more .hc-num .n { font-size: 16px; text-shadow: 0 1px 6px #000c; }
-.pcs-more .hc-num .l { font-size: 10.5px; }
-/* Sfondi: scuri, perché il testo della scheda è chiaro. Al posto del colore del personaggio. */
-.pcs[data-bg="brace"], .hc-stats[data-bg="brace"] { background: linear-gradient(155deg, #2a1310 0%, #6e2a12 58%, #b8501d 135%); }
-.pcs[data-bg="notte"], .hc-stats[data-bg="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
-.pcs[data-bg="aurora"], .hc-stats[data-bg="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
-.pcs[data-bg="fuoco"], .hc-stats[data-bg="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
-.pcs[data-bg="tramonto"], .hc-stats[data-bg="tramonto"] { background: linear-gradient(155deg, #1d0f2e 0%, #7a2c5e 58%, #e0662b 140%); }
-.pcs[data-bg="ciliegia"], .hc-stats[data-bg="ciliegia"] { background: linear-gradient(155deg, #2a0714 0%, #8a1538 58%, #d6456a 140%); }
-.pcs[data-bg="abisso"], .hc-stats[data-bg="abisso"] { background: linear-gradient(155deg, #02060f 0%, #0a2a4a 60%, #1c6b86 140%); }
-.pcs[data-bg="giungla"], .hc-stats[data-bg="giungla"] { background: linear-gradient(155deg, #04160b 0%, #14532d 58%, #6b8f2a 140%); }
-.hc-stats[data-bg] { border-color: transparent; }
-/* Cornici: il bordo della scheda (mai la cornice dell'avatar). Più forti della regola dei temi, che mette l'ombra di base. */
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr] { position: relative; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="bronzo"] { box-shadow: inset 0 0 0 3px #b8742f, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #b8742f; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="argento"] { box-shadow: inset 0 0 0 3px #cfd5dc, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #cfd5dc; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="oro"] { box-shadow: inset 0 0 0 3px #f0c24a, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(240, 194, 74, .55); border-color: #f0c24a; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="fulmine"] { box-shadow: inset 0 0 0 3px #ffd23a, inset 0 0 26px rgba(255, 170, 0, .45); border-color: #ffd23a; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rete"] { box-shadow: inset 0 0 0 3px #46c2b0, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #46c2b0; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="diamante"] { box-shadow: inset 0 0 0 3px #8fe8ff, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(143, 232, 255, .55); border-color: #8fe8ff; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rovi"] { box-shadow: inset 0 0 0 3px #5aa04a, inset 0 0 0 5px rgba(0, 0, 0, .4); border-color: #5aa04a; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="neon"] { box-shadow: inset 0 0 0 3px #ff4ff0, inset 0 0 22px rgba(255, 79, 240, .4), 0 0 20px -2px rgba(255, 79, 240, .6); border-color: #ff4ff0; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="ghiaccio"] { box-shadow: inset 0 0 0 3px #aee3ff, inset 0 0 0 5px rgba(0, 0, 0, .3), inset 0 0 28px rgba(174, 227, 255, .28); border-color: #aee3ff; }
-:is(.pcs, .hc-stats)[data-fr="fulmine"]::after, :is(.pcs, .hc-stats)[data-fr="rete"]::after, :is(.pcs, .hc-stats)[data-fr="diamante"]::after, :is(.pcs, .hc-stats)[data-fr="rovi"]::after, :is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
-:is(.pcs, .hc-stats)[data-fr="fulmine"]::after { background: linear-gradient(115deg, transparent 38%, rgba(255, 230, 120, .2) 50%, transparent 62%); }
-:is(.pcs, .hc-stats)[data-fr="diamante"]::after { background: linear-gradient(115deg, transparent 30%, rgba(200, 245, 255, .26) 46%, transparent 58%, rgba(200, 245, 255, .16) 74%, transparent 86%); }
-:is(.pcs, .hc-stats)[data-fr="rovi"]::after { background: repeating-linear-gradient(135deg, rgba(90, 160, 74, .13) 0 3px, transparent 3px 14px); }
-:is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { background: radial-gradient(circle at 0 0, rgba(255, 255, 255, .3), transparent 38%), radial-gradient(circle at 100% 100%, rgba(255, 255, 255, .24), transparent 36%); }
-:is(.pcs, .hc-stats)[data-fr="rete"]::after { background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px), repeating-linear-gradient(-45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px); }
-/* Profilo: anteprima della scheda e scelte (quelle bloccate dicono come si sbloccano). */
-.look-box { display: flex; flex-direction: column; gap: 6px; }
-.look-box .pcs-mini { margin-bottom: 4px; }
-.look-row { display: grid; gap: 6px; margin-top: 6px; }
-.look-lab { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.look-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.look-chips .chip.locked { opacity: .55; }
-/* Obiettivi: a sinistra il disegno (a colori quando è sbloccato, spento altrimenti), a destra nome, regola, avanzamento e anteprima del premio. */
-.goals { display: flex; flex-direction: column; gap: 10px; }
-.goal-ic { position: relative; flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--line); color: var(--muted); }
-.goal-ic .goal-svg { width: 24px; height: 24px; }
-.goal-ic.done, .goal.done .goal-ic { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
-.goal-ic.mini { width: 38px; height: 38px; }
-.goal-ic.mini .goal-svg { width: 21px; height: 21px; }
-.goal-ic.big { width: 56px; height: 56px; }
-.goal-ic.big .goal-svg { width: 30px; height: 30px; }
-.goal-tick { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; line-height: 1; font-style: normal; background: var(--fg); color: var(--bg); border: 2px solid var(--bg); }
-.goal { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-l, 14px); }
-.goal:not(.done) .goal-svg { opacity: .8; }
-.goal.done { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.goal-body { display: grid; gap: 6px; min-width: 0; }
-.goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.goal-top b { font-size: 15.5px; min-width: 0; overflow-wrap: anywhere; }
-.goal-state { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.goal.done .goal-state { color: var(--accent-ink, var(--accent)); }
-.goal-text, .goal-prize { margin: 0; font-size: 13.5px; line-height: 1.35; }
-.goal-prize { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.goal-prize b { color: var(--fg); }
-.goal-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.goal-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.goals-sum { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 4px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: var(--r-l, 14px); background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.goals-sum-t { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; }
-.goals-sum-t b { font-size: 22px; line-height: 1.1; }
-.goals-sum-t small { font-size: 13px; color: var(--muted); }
-/* Anteprima di un premio: colore della cornice, sfondo vero o la scritta del titolo. */
-.prize-sw { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: 10px; font-weight: 800; letter-spacing: 0; }
-.prize-sw[data-kind="title"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink, var(--accent)); }
-.prize-sw[data-kind="frame"] { background: var(--paper); border: 3px solid var(--line); }
-.prize-sw[data-kind="frame"][data-id="bronzo"] { border-color: #b8742f; }
-.prize-sw[data-kind="frame"][data-id="argento"] { border-color: #cfd5dc; }
-.prize-sw[data-kind="frame"][data-id="oro"] { border-color: #f0c24a; box-shadow: 0 0 8px -1px rgba(240, 194, 74, .6); }
-.prize-sw[data-kind="frame"][data-id="fulmine"] { border-color: #ffd23a; box-shadow: inset 0 0 8px rgba(255, 170, 0, .55); }
-.prize-sw[data-kind="frame"][data-id="diamante"] { border-color: #8fe8ff; box-shadow: 0 0 8px -1px rgba(143, 232, 255, .7); }
-.prize-sw[data-kind="frame"][data-id="rovi"] { border-color: #5aa04a; background: repeating-linear-gradient(135deg, rgba(90, 160, 74, .35) 0 1.5px, transparent 1.5px 5px); }
-.prize-sw[data-kind="frame"][data-id="neon"] { border-color: #ff4ff0; box-shadow: 0 0 8px -1px rgba(255, 79, 240, .75), inset 0 0 6px rgba(255, 79, 240, .45); }
-.prize-sw[data-kind="frame"][data-id="ghiaccio"] { border-color: #aee3ff; box-shadow: inset 0 0 7px rgba(174, 227, 255, .55); }
-.prize-sw[data-kind="frame"][data-id="rete"] { border-color: #46c2b0; background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .3) 0 1.5px, transparent 1.5px 5px); }
-.prize-sw[data-kind="bg"][data-id="brace"] { background: linear-gradient(155deg, #2a1310 0%, #6e2a12 58%, #b8501d 135%); }
-.prize-sw[data-kind="bg"][data-id="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
-.prize-sw[data-kind="bg"][data-id="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
-.prize-sw[data-kind="bg"][data-id="tramonto"] { background: linear-gradient(155deg, #1d0f2e 0%, #7a2c5e 58%, #e0662b 140%); }
-.prize-sw[data-kind="bg"][data-id="ciliegia"] { background: linear-gradient(155deg, #2a0714 0%, #8a1538 58%, #d6456a 140%); }
-.prize-sw[data-kind="bg"][data-id="abisso"] { background: linear-gradient(155deg, #02060f 0%, #0a2a4a 60%, #1c6b86 140%); }
-.prize-sw[data-kind="bg"][data-id="giungla"] { background: linear-gradient(155deg, #04160b 0%, #14532d 58%, #6b8f2a 140%); }
-.prize-sw[data-kind="bg"][data-id="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
+/* ===== Profilo: la scheda con il personaggio al centro, il nome, chi è e i numeri ===== */
+.pcs-me { align-items: center; text-align: center; gap: 8px; padding: 18px 16px 16px; }
+.pcs-me .pcs-face { display: block; line-height: 0; }
+.pcs-me .pcs-face img { display: block; width: auto; max-width: 100%; height: clamp(150px, 26vh, 210px); margin: 0 auto; object-fit: contain; border: 0; }
+.pcs-me .pcs-name { width: 100%; margin: 0; }
+.pcs-me .pcs-persona { justify-content: center; margin: 0; }
+.pcs-me .pcs-nums { width: 100%; box-sizing: border-box; }
+.pcs-me .pcs-nums .hc-num { align-items: center; }
+/* Selettore del personaggio (profilo): quello in uso ha il cerchio doppio e il nome in arancione. */
+button.botpick.on .bp-face { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
+button.botpick.on b { color: var(--accent-ink, var(--accent)); }
+button.botpick.on b::before { content: "✓ "; }
 /* Mazzi: quante volte si è giocato. */
 .dpk-use { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--accent-ink, var(--accent)); }
 /* Mazzi condivisi dall'ospite, in sala d'attesa. */

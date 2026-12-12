@@ -31,26 +31,26 @@ let game = null;
 let cfg = { names: ["Tu"], nameFor: null, bots: [], botAv: [], winScore: 5, reshuffles: 3, twists: 1, twistKinds: [...TWISTS] }; // partita locale: persone e bot, mazzo scelto prima (niente jolly: vale solo online)
 
 /**
- * Foglio "Aggiungi un bot": una griglia di tondi, uno per personaggio. Il bot ha il nome e l'umorismo del suo personaggio, quindi non si scrive nulla:
- * si tocca il volto. Chi è già in partita (`taken`: indici degli avatar) resta spento.
- * @param {Set<number>} taken @param {(avatar: number) => void} onPick
+ * Foglio con una griglia di tondi, uno per personaggio: si tocca il volto. Lo usano "Aggiungi un bot" (i personaggi già in partita restano spenti:
+ * `taken`, indici degli avatar) e il profilo (il personaggio in uso ha il cerchio doppio: `current`).
+ * @param {{title: string, hint: string, taken?: Set<number>, current?: number, onPick: (avatar: number) => void}} o
  */
-function pickBot(taken, onPick) {
+function avatarSheet({ title, hint, taken = new Set(), current = -1, onPick }) {
   /** @type {HTMLElement} */ let bg;
   const close = () => closeSheet(bg);
   const tiles = Array.from({ length: Math.max(AVATARS.length, 1) }, (_, i) => {
     const persona = personaFor(i), humor = HUMORS[persona.humor];
-    const used = taken.has(i);
-    return el("button", { type: "button", class: "botpick" + (used ? " used" : ""), disabled: used,
-      "aria-label": `${persona.breve}, umorismo ${humor.nome.toLowerCase()}${used ? ", già in partita" : ""}`,
+    const used = taken.has(i), on = i === current;
+    return el("button", { type: "button", class: "botpick" + (used ? " used" : "") + (on ? " on" : ""), disabled: used, "aria-pressed": current < 0 ? null : String(on),
+      "aria-label": `${persona.breve}, umorismo ${humor.nome.toLowerCase()}${used ? ", già in partita" : ""}${on ? ", scelto" : ""}`,
       onclick: () => { close(); onPick(i); } },
       el("span", { class: "bp-face" }, faceNode(i, "bp-img")),
       el("b", {}, persona.breve), el("small", {}, humor.nome));
   });
-  bg = openSheet({ title: "Aggiungi un bot",
-    body: [el("p", { class: "hidden-msg" }, "Tocca un personaggio: ha il suo nome e il suo tipo di umorismo."), el("div", { class: "bot-grid" }, tiles)],
-    actions: [cancelBtn(close)] });
+  bg = openSheet({ title, body: [el("p", { class: "hidden-msg" }, hint), el("div", { class: "bot-grid" }, tiles)], actions: [cancelBtn(close)] });
 }
+/** Foglio "Aggiungi un bot": il bot ha il nome e l'umorismo del suo personaggio, quindi non si scrive nulla. @param {Set<number>} taken @param {(avatar: number) => void} onPick */
+const pickBot = (taken, onPick) => avatarSheet({ title: "Aggiungi un bot", hint: "Tocca un personaggio: ha il suo nome e il suo tipo di umorismo.", taken, onPick });
 /** @type {Record<string, number>} */
 let localAvatars = {};  // partita locale: l'avatar di ogni giocatore (id -> posizione in AVATARS)
 let viewer = null;      // chi sta guardando lo schermo in questo momento
@@ -378,7 +378,9 @@ function dealHome(cards, delay0) {
 
 // Profilo: avatar scelto tra le carte del Memory e statistiche di questo telefono.
 const PROFILE_KEY = "cah-profile";
-const EMPTY_PROFILE = { name: "", avatar: 0, games: 0, wins: 0, rounds: 0, jolly: 0, ...PROFILE_COUNTERS };
+// og, ow e or sono partite, vittorie e round giocati online: i totali mostrati sommano locale e online.
+const ONLINE_COUNTERS = { og: 0, ow: 0, or: 0 };
+const EMPTY_PROFILE = { name: "", avatar: 0, games: 0, wins: 0, rounds: 0, jolly: 0, ...ONLINE_COUNTERS };
 function loadProfile() {
   let p;
   try { p = { ...EMPTY_PROFILE, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}") }; } catch { p = { ...EMPTY_PROFILE }; }
@@ -387,9 +389,6 @@ function loadProfile() {
   if (!p.av3) { if (p.avatar > 3) p.avatar = 0; p.av2 = 1; p.av3 = 1; saveProfile(p); }
   p.avatar = Math.min(Math.max(0, p.avatar | 0), Math.max(0, AVATARS.length - 1));
   p.name = clipName(p.name); // un nome salvato da una versione che ne ammetteva di più si accorcia
-  // Obiettivi sbloccati (id → quando) e scheda scelta: oggetti nuovi a ogni lettura, e una scelta non più valida torna a quella di partenza.
-  p.goals = p.goals && typeof p.goals === "object" && !Array.isArray(p.goals) ? { ...p.goals } : {};
-  p.look = cleanLook(p.look, p);
   return p;
 }
 function saveProfile(p) {
@@ -397,71 +396,38 @@ function saveProfile(p) {
   try { syncUserSoon(); } catch { /* la rete non è ancora pronta: si aggiorna alla prima connessione */ }
 }
 // Le statistiche del profilo: viaggiano con l'ingresso in stanza, così gli altri le vedono sulla scheda del giocatore.
-// Partite, vittorie e round sono i totali (locali + online); le voci in più (vedi tools/goals.js) ci sono solo se hanno un valore.
+// Partite, vittorie e round sono i totali (locali + online).
 function profileStats() {
   const p = loadProfile();
-  /** @type {Record<string, any>} */
-  const out = { games: p.games + p.og, wins: p.wins + p.ow, rounds: p.rounds + p.or, jolly: p.jolly };
-  for (const k of ["og", "ow", "fw", "bs"]) if (p[k]) out[k] = p[k];
-  const ng = goalsDone(p);
-  if (ng) out.ng = ng;
-  const look = lookRecord(p);
-  if (look) out.look = { ti: "", fr: "", bg: "", ...look };
-  return out;
+  return { games: p.games + p.og, wins: p.wins + p.ow, rounds: p.rounds + p.or, jolly: p.jolly };
 }
 // Se il profilo non ha ancora un nome, quello scelto per giocare (in locale o in stanza) diventa anche il suo: si sceglie una volta sola.
 function rememberName(name) {
   const p = loadProfile();
   if (name && !p.name) { saveProfile({ ...p, name: clipName(name) }); refreshStatCard(); }
 }
-function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); checkGoals(); }
+function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); }
 
-// Una partita finita: i contatori (locali o online) e la serie di vittorie; poi si guardano gli obiettivi.
+// Una partita finita: i contatori, locali o online.
 let countedOnlineGame = "";                 // l'ultima partita online già contata (stanza + seme della vittoria): un rientro non la conta due volte
 let jollyMine = /** @type {boolean|null} */ (null);   // online: il jolly è mio? (null = non lo so ancora, così un rientro non lo conta di nuovo)
 function countGame(/** @type {boolean} */ isOnline, /** @type {boolean} */ won) {
   const p = loadProfile();
   const [g, w] = isOnline ? ["og", "ow"] : ["games", "wins"];
-  saveProfile(afterGame({ ...p, [g]: p[g] + 1, [w]: p[w] + (won ? 1 : 0) }, won));
-  checkGoals();
+  saveProfile({ ...p, [g]: p[g] + 1, [w]: p[w] + (won ? 1 : 0) });
 }
-// Un round finito: round vinti, round a punti doppi, punti rubati, bonus Lampo e round giudicati da Re. In locale contano le persone (il telefono passa di mano),
-// online solo io.
-function countRound(/** @type {any} */ s, /** @type {any} */ last) {
+// Un round finito: se l'ho vinto lo conto (in locale contano le persone, il telefono passa di mano; online solo io) e conto il round per il mazzo.
+function countRound(/** @type {any} */ last) {
   if (practice) return;
-  const me = online ? online.you : null;
-  const q = { ...loadProfile() };
-  const mine = online ? last.id === me : !last.isBot;
+  const mine = online ? last.id === online.you : !last.isBot;
   if (mine) {
+    const q = { ...loadProfile() };
     q[online ? "or" : "rounds"] += 1;
-    if (s.twist === "double") q.dw += 1;
-    if (s.twist === "steal" && s.steal && s.steal.toId === last.id) q.sw += 1;
-    if (online && s.fast && s.fastResult?.won && s.fastResult.id === me) q.fw += 1;
+    saveProfile(q);
   }
-  if (online ? s.judgeId === me : !game.player(s.judgeId)?.isBot) q.jd += 1;
-  saveProfile(q);
   deckRound();
-  checkGoals();
 }
 
-// ===== Obiettivi =====
-// Dopo ogni cambiamento dei numeri si guarda se ne è stato raggiunto uno nuovo: il premio si registra nel profilo e compare un avviso.
-// All'avvio si guarda anche per chi aveva già giocato: gli obiettivi sono retroattivi.
-const goalExtra = () => { const c = loadCustom(); return { dc: c.decks.filter((x) => x.id !== "senza").length, dp: deckPlayedCount(), cc: c.white.length + c.black.length }; };
-function checkGoals(quiet = false) {
-  const p = loadProfile();
-  const fresh = newGoals(p, goalExtra());
-  if (!fresh.length) return;
-  const now = Date.now();
-  saveProfile({ ...p, goals: { ...p.goals, ...Object.fromEntries(fresh.map((g) => [g.id, now])) } });
-  if (!quiet) announceGoals(fresh);
-}
-function announceGoals(/** @type {typeof GOALS} */ list) {
-  const title = list.length === 1 ? "Obiettivo sbloccato" : `${list.length} obiettivi sbloccati`;
-  const text = list.length === 1 ? `${list[0].name} · ${rewardText(list[0].reward)}` : "I premi sono nel tuo profilo";
-  // Dopo gli avvisi della partita (fine round, Lampo), che prendono lo stesso posto.
-  setTimeout(() => { Sound.play("pair"); toast(text, "goal", title); }, 1500);
-}
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
 function tintFrom(img, card) {
   try {
@@ -526,27 +492,9 @@ function fitNameLive(/** @type {HTMLElement} */ node, min = 14) {
 }
 if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll("[data-fit-min]").forEach((n) => fitName(/** @type {HTMLElement} */ (n))));
 
-// La scheda allenatore: titolo, cornice e sfondo scelti dal proprietario (si sbloccano con gli obiettivi, vedi tools/goals.js) e le voci in più dei suoi numeri.
-const LOOK_KEY = { title: "ti", frame: "fr", bg: "bg" };
-function applyLook(/** @type {HTMLElement} */ card, /** @type {{ti: string, fr: string, bg: string}} */ look) {
-  if (look.fr) card.dataset.fr = look.fr; else delete card.dataset.fr;
-  if (look.bg) card.dataset.bg = look.bg; else delete card.dataset.bg;
-}
-const lookTitle = (/** @type {{ti: string}} */ look) => (look.ti ? el("div", { class: "pcs-title" }, rewardName("title", look.ti)) : null);
 /** Le quattro voci principali di una scheda (partite, vittorie, round, Memory), dai numeri di un profilo. */
 const mainNums = (/** @type {any} */ st) => [["Partite", st.games], ["Vittorie", st.wins], ["Round", st.rounds], ["Memory", st.jolly]];
 const numSpan = (/** @type {string} */ l, /** @type {any} */ v) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l));
-/** Le voci in più: partite online (vinte/giocate), Lampo, serie migliore, obiettivi. Solo quelle che hanno un valore (le versioni vecchie non le mandano). */
-function moreNums(/** @type {any} */ st) {
-  if (!st) return null;
-  /** @type {[string, string][]} */
-  const rows = [];
-  if (st.og) rows.push(["Online", `${st.ow ?? 0}/${st.og}`]);
-  if (st.fw) rows.push(["Lampo", String(st.fw)]);
-  if (st.bs) rows.push(["Serie", String(st.bs)]);
-  if (st.ng) rows.push(["Obiettivi", `${st.ng}/${GOALS.length}`]);
-  return rows.length ? el("div", { class: "pcs-more", "aria-label": "Altri risultati" }, rows.map(([l, v]) => numSpan(l, v))) : null;
-}
 
 function statCard(p) {
   const st = profileStats();
@@ -559,11 +507,10 @@ function statCard(p) {
     fitNameLive(el("span", { class: "hc-title display" }, p.name || "Il tuo nome")),
     el("span", { class: "hc-nums" }, nums.map(([l, v]) => numSpan(l, v))));
   applyTint(card, p.avatar);
-  applyLook(card, cleanLook(st.look));
   card.dataset.avatar = String(p.avatar);
   return card;
 }
-// La scheda in home segue il profilo mentre lo si cambia (nome, avatar, statistiche, cornice e sfondo), senza ricostruirla.
+// La scheda in home segue il profilo mentre lo si cambia (nome, avatar, statistiche), senza ricostruirla.
 function refreshStatCard() {
   const card = /** @type {HTMLElement|null} */ (document.querySelector(".hc-stats"));
   if (!card) return;
@@ -581,105 +528,43 @@ function refreshStatCard() {
   const st = profileStats();
   const vals = mainNums(st).map(([, v]) => v);
   card.querySelectorAll(".hc-num .n").forEach((n, i) => { const v = String(vals[i] ?? 0); if (n.textContent !== v) n.textContent = v; });
-  applyLook(card, cleanLook(st.look));
 }
 function openProfile() {
   let bg;
   const close = () => { closeSheet(bg); refreshStatCard(); };
   const p = loadProfile();
-  // Nome: si aggiorna mentre si scrive; sulla carta compare alla chiusura del foglio.
+  // Nome: si aggiorna mentre si scrive; sulla scheda in home compare alla chiusura del foglio.
   const name = el("input", { type: "text", maxlength: String(PLAYER_NAME_MAX), value: p.name || "", placeholder: "Il tuo nome", "aria-label": "Il tuo nome",
     oninput: (e) => {
       saveProfile({ ...loadProfile(), name: clipName(e.target.value) });
       refreshStatCard();
-      const pn = lookBox.querySelector(".pcs-name");   // l'anteprima della scheda segue il nome mentre si scrive
+      const pn = cardBox.querySelector(".pcs-name");   // la scheda segue il nome mentre si scrive
       if (pn) { pn.textContent = clipName(e.target.value) || "Il tuo nome"; fitName(/** @type {HTMLElement} */ (pn)); }
     } });
-  // Avatar: si scorrono le carte del Memory con le frecce, senza elenchi.
-  const pv = el("img", { class: "prof-img", src: AVATARS[p.avatar]?.cut ?? "", alt: "", draggable: "false" });
-  const step = (d) => () => {
+  // La scheda: il personaggio al centro, il nome, chi è e i numeri. Il personaggio si cambia dal foglio a tondi, come per i bot.
+  const cardBox = el("div", { class: "me-box" });
+  const paintCard = () => {
     const q = loadProfile();
-    const n = AVATARS.length;
-    const a = (q.avatar + d + n) % n;
-    saveProfile({ ...q, avatar: a });
-    pv.src = AVATARS[a].cut;
-    paintBio(a);
-    paintLook();
-    refreshStatCard();
+    const stats = profileStats();
+    const art = AVATARS[q.avatar];
+    const persona = personaFor(q.avatar);
+    const card = el("div", { class: "pcs pcs-me", role: "group", "aria-label": "La tua scheda" },
+      art ? el("span", { class: "pcs-face" }, el("img", { src: art.cut, alt: "", draggable: "false" })) : null,
+      fitNameLive(el("div", { class: "pcs-name display" }, q.name || "Il tuo nome"), 17),
+      el("p", { class: "pcs-persona" }, persona.nome, el("span", { class: "pcs-humor" }, `Umorismo ${HUMORS[persona.humor].nome.toLowerCase()}`)),
+      el("div", { class: "pcs-nums" }, mainNums(stats).map(([l, v]) => numSpan(l, v))));
+    applyTint(card, q.avatar);
+    cardBox.replaceChildren(card);
   };
-  // Il personaggio scelto: chi è, che umorismo ha e una descrizione (sono gli stessi dei bot).
-  const bio = el("div", { class: "prof-bio", "aria-live": "polite" });
-  const paintBio = (a) => {
-    const persona = personaFor(a);
-    bio.replaceChildren(
-      el("p", { class: "prof-persona" }, persona.nome, el("span", { class: "prof-humor" }, `Umorismo ${HUMORS[persona.humor].nome.toLowerCase()}`)),
-      el("p", {}, persona.testo));
-  };
-  paintBio(p.avatar);
-  const stepper = el("div", { class: "prof-av" },
-    el("button", { type: "button", class: "ghost round", "aria-label": "Avatar precedente", onclick: step(-1) }, "‹"),
-    pv,
-    el("button", { type: "button", class: "ghost round", "aria-label": "Avatar successivo", onclick: step(1) }, "›"));
-  const reset = () => askConfirm("Azzerare le statistiche di questo telefono? Gli obiettivi sbloccati e i premi restano tuoi.", () => {
-    const q = loadProfile();
-    saveProfile({ ...q, games: 0, wins: 0, rounds: 0, jolly: 0, ...PROFILE_COUNTERS });
+  paintCard();
+  const change = () => avatarSheet({ title: "Il tuo personaggio", hint: "Tocca un personaggio: è il volto della tua scheda.", current: loadProfile().avatar,
+    onPick: (a) => { saveProfile({ ...loadProfile(), avatar: a }); Sound.play("tap"); paintCard(); refreshStatCard(); } });
+  const reset = () => askConfirm("Azzerare le statistiche di questo telefono?", () => {
+    saveProfile({ ...loadProfile(), games: 0, wins: 0, rounds: 0, jolly: 0, ...ONLINE_COUNTERS });
     saveDeckStats({});
     close();
   }, "Azzera");
-  // Le statistiche: le quattro di sempre (totali, locali + online) e, se hanno un valore, quelle in più.
-  const st = profileStats();
   const mostPlayed = Object.entries(loadDeckStats()).filter(([id, e]) => e.g > 0 && decksList().some((d) => d.id === id)).sort((a, b) => b[1].g - a[1].g)[0];
-  /** @type {[string, string|number][]} */
-  const statRows = [["Partite giocate", st.games], ["Partite vinte", st.wins], ["Round vinti", st.rounds], ["Memory vinti", st.jolly]];
-  if (p.og) statRows.push(["Online: vinte su giocate", `${p.ow} su ${p.og}`]);
-  if (p.fw) statRows.push(["Round Lampo vinti", p.fw]);
-  if (p.dw) statRows.push(["Round a punti doppi", p.dw]);
-  if (p.sw) statRows.push(["Punti rubati", p.sw]);
-  if (p.jp) statRows.push(["Jolly giocati", p.jp]);
-  if (p.jd) statRows.push(["Round giudicati da Re", p.jd]);
-  if (p.bs) statRows.push(["Serie di vittorie più lunga", p.bs]);
-  if (mostPlayed) statRows.push(["Mazzo più giocato", `${decksList().find((d) => d.id === mostPlayed[0])?.name} (${mostPlayed[1].g})`]);
-  const rows = statRows.map(([l, v]) => el("div", { class: "srow" }, el("span", {}, l), el("strong", {}, String(v))));
-  // La scheda: anteprima viva e, sotto, titolo, cornice e sfondo. Si può scegliere solo ciò che si è sbloccato; il resto dice come si ottiene.
-  const lookBox = el("div", { class: "look-box" });
-  const paintLook = () => {
-    const q = loadProfile();
-    const stats = profileStats();
-    const look = cleanLook(stats.look);
-    const art = AVATARS[q.avatar];
-    const card = el("div", { class: "pcs pcs-mini", role: "img", "aria-label": "Anteprima della tua scheda" },
-      el("div", { class: "pcs-top short" },
-        art ? el("span", { class: "pcs-art" }, el("img", { src: art.cut, alt: "", draggable: "false" })) : null,
-        fitNameLive(el("div", { class: "pcs-name display" }, q.name || "Il tuo nome"), 17),
-        lookTitle(look)),
-      el("div", { class: "pcs-nums" }, mainNums(stats).map(([l, v]) => numSpan(l, v))),
-      moreNums(stats));
-    applyTint(card, q.avatar);
-    applyLook(card, look);
-    const open = unlockedRewards(q);
-    const pickers = /** @type {("title"|"frame"|"bg")[]} */ (["title", "frame", "bg"]).map((kind) => el("div", { class: "look-row" },
-      el("span", { class: "look-lab" }, LOOK_KIND_LABEL[kind]),
-      el("div", { class: "look-chips", role: "group", "aria-label": LOOK_KIND_LABEL[kind] }, LOOK_KINDS[kind].map((r) => {
-        const ok = open[kind].has(r.id);
-        const goal = GOALS.find((g) => g.reward.kind === kind && g.reward.id === r.id);
-        return el("button", { type: "button", class: "chip" + (ok ? "" : " locked"), "aria-pressed": String(look[LOOK_KEY[kind]] === r.id),
-          ...(ok ? {} : { "aria-disabled": "true", "aria-label": `${r.name}, bloccato` }),
-          onclick: () => {
-            if (!ok) { toast(goal ? `${goal.text} (obiettivo «${goal.name}»)` : "", "lock", `Ancora bloccato: ${r.name}`); return; }
-            const z = loadProfile();
-            saveProfile({ ...z, look: { ...z.look, [LOOK_KEY[kind]]: r.id } });
-            Sound.play("tap");
-            paintLook();
-            refreshStatCard();
-          } }, ok ? r.name : `🔒 ${r.name}`);
-      }))));
-    lookBox.replaceChildren(card, ...pickers);
-  };
-  paintLook();
-  const goalsBtn = el("button", { type: "button", class: "goals-btn", onclick: () => { close(); openGoals(); } },
-    el("span", { class: "goal-ic mini done", "aria-hidden": "true" }, goalIcon("trophy")),
-    el("span", { class: "fb-text" }, el("b", {}, "Obiettivi"), el("small", {}, `${goalsDone(p)} di ${GOALS.length} sbloccati · premi per la tua scheda`)),
-    el("span", { class: "fr-chev", "aria-hidden": "true" }, "›"));
   bg = openSheet({
     title: "Il tuo profilo",
     body: [
@@ -688,94 +573,13 @@ function openProfile() {
       friendsEntry(close),
       el("span", { class: "label" }, "Il tuo ID per gli amici"), idBox(),
       el("p", { class: "hidden-msg" }, "Dallo a chi vuoi come amico: lo cerca con questo ID. Resta sempre lo stesso su questo telefono."),
-      el("span", { class: "label" }, "Avatar"), stepper, bio,
-      el("span", { class: "label" }, "La tua scheda"), lookBox,
-      goalsBtn,
-      el("span", { class: "label" }, "Statistiche"), el("div", { class: "slist" }, rows),
-      el("p", { class: "hidden-msg" }, "Contano le partite locali e online giocate su questo telefono."),
+      el("span", { class: "label" }, "La tua scheda"), cardBox,
+      el("button", { type: "button", class: "ghost", onclick: change }, "Cambia personaggio"),
+      el("p", { class: "hidden-msg" }, "Contano le partite locali e online giocate su questo telefono."
+        + (mostPlayed ? ` Mazzo più giocato: ${decksList().find((d) => d.id === mostPlayed[0])?.name} (${mostPlayed[1].g}).` : "")),
       el("div", { class: "actions" }, el("button", { type: "button", class: "ghost", onclick: reset }, "Azzera statistiche")),
     ],
     actions: [primaryBtn("Chiudi", close)],
-  });
-}
-
-// I disegni degli obiettivi (stessa mano delle icone di categoria: linea, 24x24). La chiave è `icon` di ciascun obiettivo in tools/goals.js.
-const GOAL_ICONS = {
-  flag: '<path d="M5.5 21.5v-18"/><path d="M5.5 4h12.2l-2.7 4.2 2.7 4.2H5.5"/>',
-  play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.4 5.6 3.6-5.6 3.6z"/>',
-  shield: '<path d="M12 2.8 19.5 6v5.6c0 4.7-3.1 7.9-7.5 9.6-4.4-1.7-7.5-4.9-7.5-9.6V6z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/>',
-  trophy: '<path d="M8 3.5h8v5.6a4 4 0 0 1-8 0z"/><path d="M8 5.5H4.8a3 3 0 0 0 3.4 4.2M16 5.5h3.2a3 3 0 0 1-3.4 4.2"/><path d="M12 13.2v4M8.2 20.5h7.6M9.6 17.2h4.8"/>',
-  podium: '<path d="M3 21h18"/><rect x="9" y="9" width="6" height="12" rx="1"/><rect x="3" y="14" width="6" height="7" rx="1"/><rect x="15" y="16.5" width="6" height="4.5" rx="1"/><path d="m12 3.4.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z"/>',
-  crown: '<path d="M3.2 8.2 7.6 12 12 5l4.4 7 4.4-3.8-1.8 11H5z"/><path d="M5.6 20.4h12.8"/>',
-  check: '<circle cx="12" cy="12" r="9"/><path d="m7.8 12.3 2.9 2.9 5.5-6"/>',
-  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  gavel: '<path d="m9 6.2 3.1-3.1 6.2 6.2-3.1 3.1z"/><path d="m11.6 10.8-7 7"/><path d="M13.5 20.5h7"/>',
-  grid: '<rect x="3.8" y="3.8" width="7" height="7" rx="1.6"/><rect x="13.2" y="3.8" width="7" height="7" rx="1.6" fill="currentColor" fill-opacity=".22"/><rect x="3.8" y="13.2" width="7" height="7" rx="1.6" fill="currentColor" fill-opacity=".22"/><rect x="13.2" y="13.2" width="7" height="7" rx="1.6"/>',
-  pen: '<path d="m4.2 20 1-4.4L16.4 4.4a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8z"/><path d="m14.4 6.4 3.2 3.2"/>',
-  bolt: '<path d="M13.2 2.5 5 13.3h6.2l-.8 8.2L19 10.4h-6.1z"/>',
-  layers: '<path d="m12 3.4 9 4.8-9 4.8-9-4.8z"/><path d="m3 12.4 9 4.8 9-4.8"/><path d="m3 16.6 9 4.8 9-4.8" opacity=".55"/>',
-  hat: '<path d="M7.2 14.2V6.4a1.6 1.6 0 0 1 1.6-1.6h6.4a1.6 1.6 0 0 1 1.6 1.6v7.8"/><path d="M7.2 11.2h9.6"/><path d="M3 18c0-2.2 3.2-3.8 9-3.8s9 1.6 9 3.8-3.2 2.8-9 2.8S3 20.2 3 18z"/>',
-  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>',
-  people: '<circle cx="9" cy="8.2" r="3.2"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6"/><circle cx="17.2" cy="9" r="2.4"/><path d="M16.6 14.2c2.6.2 4.4 2.3 4.4 5.6"/>',
-  flame: '<path d="M12 2.8c.9 3.6 5.4 5.4 5.4 10.4a5.4 5.4 0 0 1-10.8 0c0-2.2 1-3.5 2.1-4.6 0 1.7.8 2.5 1.7 2.7C10 8.4 10.8 5.4 12 2.8z"/>',
-  books: '<rect x="3.6" y="4" width="4.6" height="16.4" rx="1.1"/><rect x="9.8" y="4" width="4.6" height="16.4" rx="1.1"/><path d="m16.2 6.2 4-1 3.2 12.6-4 1z" transform="translate(-1.4 0)"/>',
-  plus: '<rect x="5" y="3" width="14" height="18" rx="2.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',
-  hourglass: '<path d="M6 3h12M6 21h12"/><path d="M7 3v3.5c0 2.2 2.2 3.4 5 5.5-2.8 2.1-5 3.3-5 5.5V21M17 3v3.5c0 2.2-2.2 3.4-5 5.5 2.8 2.1 5 3.3 5 5.5V21"/>',
-  gem: '<path d="M6.5 4h11l4 5.2L12 20.5 2.5 9.2z"/><path d="M2.5 9.2h19M9 4l-1.5 5.2L12 20.5M15 4l1.5 5.2L12 20.5"/>',
-  roller: '<path d="M4 5.5h13a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2H4z"/><path d="M19 8.7h2v5H12V12"/><path d="M12 13.7v6.8"/>',
-  scales: '<path d="M12 3.5v17M7.5 20.5h9"/><path d="M5 7h14"/><path d="m5 7-3 6.2a3.2 3.2 0 0 0 6 0zM19 7l-3 6.2a3.2 3.2 0 0 0 6 0z"/>',
-  siren: '<path d="M6 17v-5a6 6 0 0 1 12 0v5"/><path d="M4 20.5h16V17H4z"/><path d="M12 3v1.6M3.8 6.6l1.2 1.1M20.2 6.6 19 7.7"/>',
-  fork: '<path d="M7 3v6a2.5 2.5 0 0 0 5 0V3M9.5 3v18"/><path d="M17.5 3c-2.2 2-3.2 4.6-3.2 7.8h3.2V21"/>',
-  mask: '<path d="M3 8.5c0-1.4 2-2 4-2h10c2 0 4 .6 4 2v3c0 3-2.5 4.5-5 4.5-1.8 0-2.5-1.2-3.5-1.2S10.3 16 8.5 16C5.5 16 3 14.5 3 11.5z"/><circle cx="8.5" cy="11" r="1.3"/><circle cx="15.5" cy="11" r="1.3"/>',
-  house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
-  fish: '<path d="M3 12c3-5 8-6 13-3l5-3v12l-5-3c-5 3-10 2-13-3z"/><circle cx="8" cy="11" r=".6"/>',
-  skull: '<path d="M5 11a7 7 0 0 1 14 0c0 2.5-1 4-2.5 5V19h-9v-3C6 15 5 13.5 5 11z"/><circle cx="9.5" cy="11" r="1.5"/><circle cx="14.5" cy="11" r="1.5"/><path d="M10.5 19v-2.5M13.5 19v-2.5"/>',
-  devil: '<path d="M6.2 9C3.6 8.4 3 5 3.6 3c2 .5 4 1.8 5 3.5"/><path d="M17.8 9c2.6-.6 3.2-4 2.6-6-2 .5-4 1.8-5 3.5"/><circle cx="12" cy="13.5" r="6.5"/><path d="M9 12.3h.01M15 12.3h.01" stroke-width="2.6"/><path d="M9.5 16.2c1.5 1.2 3.5 1.2 5 0"/>',
-  note: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-  thumbdown: '<path d="M7 14V4H4v10z"/><path d="M7 14l4 7a2.5 2.5 0 0 0 2.2-3.2L12.5 15H19a2 2 0 0 0 2-2.3l-1.3-7A2 2 0 0 0 17.7 4H7"/>',
-  bandage: '<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M10 10h.01M14 14h.01M12 12h.01" stroke-width="2.4"/>',
-  factory: '<path d="M3 21V10l6 3.5V10l6 3.5V7h4v14z"/><path d="M3 21h18"/><path d="M8 17h.01M12 17h.01M16 17h.01" stroke-width="2.4"/>',
-  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
-  door: '<path d="M14 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h7"/><path d="M11 12h9M17 8.5l3.5 3.5-3.5 3.5"/>',
-  share: '<path d="M12 15V4M8 7.5l4-4 4 4"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/>',
-};
-/** Il disegno di un obiettivo come nodo SVG. @param {string} name */
-function goalIcon(name) {
-  const n = svgNode(`<svg ${CAT_ICON_ATTRS}>${GOAL_ICONS[name] ?? GOAL_ICONS.star}</svg>`);
-  n.setAttribute("class", "goal-svg");
-  return n;
-}
-/** L'anteprima di un premio: un quadratino con il colore della cornice, lo sfondo o il titolo. @param {{kind: string, id: string}} r */
-const prizeSwatch = (r) => el("span", { class: "prize-sw", "data-kind": r.kind, "data-id": r.id, "aria-hidden": "true" }, r.kind === "title" ? "Aa" : "");
-
-// Gli obiettivi: un disegno, l'avanzamento e il premio di ciascuno. I premi sono solo estetici (titolo, cornice o sfondo della propria scheda).
-function openGoals() {
-  let bg;
-  const back = () => { closeSheet(bg); openProfile(); };
-  const p = loadProfile();
-  const states = goalStates(p, goalExtra());
-  const done = states.filter((x) => x.unlocked).length;
-  const bar = (/** @type {number} */ value, /** @type {number} */ need, /** @type {string} */ label) =>
-    el("div", { class: "goal-bar", role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": String(need), "aria-valuenow": String(value) },
-      el("i", { style: `width:${Math.round((100 * value) / need)}%` }));
-  const summary = el("div", { class: "goals-sum" },
-    el("span", { class: "goal-ic big done", "aria-hidden": "true" }, goalIcon("trophy")),
-    el("div", { class: "goals-sum-t" },
-      el("b", {}, `${done} di ${GOALS.length}`), el("small", {}, done === GOALS.length ? "Hai sbloccato tutto!" : "obiettivi sbloccati"),
-      bar(done, GOALS.length, "Obiettivi sbloccati")));
-  const rows = states.map((x) => el("div", { class: "goal" + (x.unlocked ? " done" : "") },
-    el("span", { class: "goal-ic", "aria-hidden": "true" }, goalIcon(x.goal.icon), x.unlocked ? el("i", { class: "goal-tick" }, "✓") : null),
-    el("div", { class: "goal-body" },
-      el("div", { class: "goal-top" }, el("b", {}, x.goal.name), el("span", { class: "goal-state" }, x.unlocked ? "Sbloccato" : `${x.value} / ${x.need}`)),
-      el("p", { class: "goal-text" }, x.goal.text),
-      x.unlocked ? null : bar(x.value, x.need, x.goal.name),
-      el("p", { class: "goal-prize" }, prizeSwatch(x.goal.reward), el("span", {}, "Premio: ", el("b", {}, rewardText(x.goal.reward)))))));
-  bg = openSheet({
-    title: "Obiettivi",
-    body: [summary, el("p", { class: "hidden-msg" }, "Contano anche le partite già giocate. I premi cambiano solo l'aspetto della tua scheda: si scelgono dal profilo."), el("div", { class: "goals" }, rows)],
-    actions: [primaryBtn("Torna al profilo", back)],
   });
 }
 
@@ -793,7 +597,6 @@ function openPlayerCard(p, s) {
     p.isBot ? "Bot" : "", humor ? `Umorismo ${humor.nome.toLowerCase()}` : ""].filter(Boolean);
   const winScore = game?.opts?.winScore;
   const nums = !p.isBot && stats ? mainNums(stats) : null;
-  const look = cleanLook(!p.isBot ? stats?.look : null);
   // In basso: per un bot la descrizione del personaggio, per una persona le statistiche. L'avatar non le copre mai.
   const below = persona
     ? el("div", { class: "pcs-bio" },
@@ -801,7 +604,7 @@ function openPlayerCard(p, s) {
       el("p", {}, persona.testo),
       humor ? el("p", { class: "pcs-taste" }, el("strong", {}, "Gli piace: "), humor.gusti, ". ", el("strong", {}, "Storce il naso davanti a: "), humor.storce, ".") : null)
     : nums
-      ? [el("div", { class: "pcs-nums" }, nums.map(([l, v]) => numSpan(l, v))), moreNums(stats)]
+      ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => numSpan(l, v)))
       : el("p", { class: "pcs-none" }, "Statistiche non disponibili.");
   // Una persona che ha mandato il suo ID (entrando in stanza): dalla sua scheda la si aggiunge agli amici o se ne apre la scheda completa.
   const uid = !p.isBot && !mine && p.uid ? String(p.uid) : "";
@@ -818,11 +621,9 @@ function openPlayerCard(p, s) {
         av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
         allTags.length ? el("div", { class: "pcs-tags" }, allTags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
         fitNameLive(el("div", { class: "pcs-name display" }, p.name), 17),
-        lookTitle(look),
         el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
       below);
     applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
-    applyLook(card, look);
     box.replaceChildren(...[card,
       nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite giocate sul suo telefono.") : null,
       uid ? el("div", { class: "fr-actions" }, ...relationButtons(uid, { name: p.name, avatar: idx }, { done: paint }),
@@ -902,10 +703,8 @@ async function syncUser() {
         ref = fbDb.ref(`${USERS_PATH}/${me.id}`);
       }
     }
-    // `update` lascia le voci che non si scrivono: quelle in più (online, Lampo, serie, obiettivi, scheda) che non ci sono più si tolgono con null.
-    const pr = loadProfile();
-    const rec = /** @type {Record<string, any>} */ (publicProfileRecord({ ...pr, ng: goalsDone(pr), look: lookRecord(pr) }));
-    for (const k of ["og", "ow", "fw", "bs", "ng", "lk"]) if (!(k in rec)) rec[k] = null;
+    // `update` lascia le voci che non si scrivono: quelle delle versioni precedenti (online, Lampo, serie, obiettivi, scheda) si tolgono con null.
+    const rec = /** @type {Record<string, any>} */ ({ ...publicProfileRecord(loadProfile()), og: null, ow: null, fw: null, bs: null, ng: null, lk: null });
     await ref.update(fbPlain({ ...rec, k: key, on: true, t: awayStamp() }));
     ref.onDisconnect().update({ on: false, t: awayStamp() });
     if (!me.reg) { me.reg = true; saveUser(); }
@@ -1099,25 +898,21 @@ function openUserCard(/** @type {string} */ id, /** @type {{name?: string, avata
     const rate = stats ? winRate(stats) : null;
     const since = rel === "friend" ? friendSinceText(stored?.t, serverNow()) : "";
     const meta = [rate === null ? "" : `Vince il ${rate}% delle partite`, since].filter(Boolean).join(" · ");
-    const look = cleanLook(stats?.look);
     const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${name}` },
       el("div", { class: "pcs-top" },
         av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
         el("div", { class: "pcs-tags" },
           el("span", { class: "pcs-tag" + (live?.on ? " on" : "") }, status),
           relTag ? el("span", { class: "pcs-tag" }, relTag) : null),
-        fitNameLive(el("div", { class: "pcs-name display" }, name), 17),
-        lookTitle(look)),
+        fitNameLive(el("div", { class: "pcs-name display" }, name), 17)),
       el("div", { class: "pcs-bio" },
         el("p", { class: "pcs-persona" }, persona.nome, el("span", { class: "pcs-humor" }, `Umorismo ${humor.nome.toLowerCase()}`)),
         el("p", {}, persona.testo)),
       stats
         ? el("div", { class: "pcs-nums" }, mainNums(stats).map(([l, v]) => numSpan(l, v)))
         : el("p", { class: "pcs-none" }, loading ? "Carico le statistiche…" : "Statistiche non disponibili (serve la connessione)."),
-      moreNums(stats),
       meta ? el("p", { class: "pcs-meta" }, meta) : null);
     applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
-    applyLook(card, look);
     box.replaceChildren(card,
       el("div", { class: "fr-id" }, el("span", {}, "ID ", el("b", {}, formatUserId(id))),
         el("button", { type: "button", class: "ghost sm", onclick: () => { copyText(id, "ID copiato"); } }, "Copia")));
@@ -1869,8 +1664,6 @@ function loadDeckStats() {
   return out;
 }
 function saveDeckStats(/** @type {any} */ o) { try { localStorage.setItem(DECKSTATS_KEY, JSON.stringify(o)); } catch { /* niente memoria: si perde solo il conteggio */ } }
-/** Con quanti mazzi diversi si è giocato almeno una partita. */
-const deckPlayedCount = () => Object.values(loadDeckStats()).filter((x) => x.g > 0).length;
 // I mazzi della partita in corso su questo telefono (con la partita a cui appartengono: se è un'altra, non si contano).
 let gameDecks = /** @type {{key: string, ids: string[]}} */ ({ key: "", ids: [] });
 const deckGameKey = () => (online ? `o:${online.code}` : `l:${localGameSeq}`);
@@ -3036,10 +2829,8 @@ function memoryBoard(s) {
 function humanPlay() {
   if (selected.length !== game.currentBlack.blanks) return;
   if (selected.includes(JOLLY) && !jollyDraft.trim()) return;
-  const usedJolly = selected.includes(JOLLY);
   try {
     game.play(viewer, selected, jollyDraft.trim());
-    if (usedJolly && !practice) bumpStat("jp");
     selected = [];
     jollyDraft = "";
     Sound.play("confirm");
@@ -3700,7 +3491,7 @@ function render() {
     const last = game.lastWinner ? game.player(game.lastWinner) : null;
     if (wonRound !== s.round && last) {
       wonRound = s.round;
-      countRound(s, last);
+      countRound(last);
       recordWin(s, last.name);
       Sound.play("win");
       fastResultToast(s, me.id);
@@ -4051,17 +3842,15 @@ const NTF_ICONS = {
   friend: '<circle cx="9.5" cy="8.2" r="3.4"/><path d="M3 20c0-3.5 2.8-6 6.5-6"/><path d="M17 10.5v6M14 13.5h6"/>',
   net: '<path d="M3 9.2a13 13 0 0 1 18 0M6 12.6a8.6 8.6 0 0 1 12 0M9 16a4.2 4.2 0 0 1 6 0"/><path d="M12 19.4h.01" stroke-width="2.8"/>',
   exit: '<path d="M14 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h7"/><path d="M11 12h9M17 8.5l3.5 3.5-3.5 3.5"/>',
+  fast: '<path d="M13.2 2.5 5 13.3h6.2l-.8 8.2L19 10.4h-6.1z"/>',
 };
-/** Il tipo di avviso → il nome del suo disegno (quelli che mancano qui usano il disegno omonimo di NTF_ICONS o di GOAL_ICONS). */
-const NTF_ICON_OF = { goal: "trophy", fast: "bolt" };
 /** Mette un avviso in cima allo schermo. `cls` è "toast" o "notice"; `title` è una riga in grassetto sopra il testo. */
 function showNtf(/** @type {string} */ cls, /** @type {string} */ kind, /** @type {string} */ text, title = "") {
   let box = document.getElementById("notices");
   if (!box) { box = el("div", { id: "notices", class: "notices", "aria-live": "polite" }); document.body.append(box); }
-  const name = NTF_ICON_OF[kind] ?? kind;
-  const path = NTF_ICONS[name] ?? GOAL_ICONS[name] ?? NTF_ICONS.info;
+  const path = NTF_ICONS[kind] ?? NTF_ICONS.info;
   const icon = svgNode(`<svg ${CAT_ICON_ATTRS}>${path}</svg>`);
-  const n = el("div", { class: `${cls} ntf`, role: "status", "data-k": NTF_ICONS[name] || GOAL_ICONS[name] ? kind : "info" },
+  const n = el("div", { class: `${cls} ntf`, role: "status", "data-k": NTF_ICONS[kind] ? kind : "info" },
     el("span", { class: "ntf-ic", "aria-hidden": "true" }, icon),
     el("span", { class: "ntf-t" }, title ? el("b", {}, title) : null, el("span", {}, text)));
   box.append(n);
@@ -4071,7 +3860,7 @@ function showNtf(/** @type {string} */ cls, /** @type {string} */ kind, /** @typ
   setTimeout(() => { n.classList.add("out"); setTimeout(() => n.remove(), 300); }, ms);
   return n;
 }
-/** Un avviso: `kind` = ok | info | warn | err | lock | friend | net | goal | fast. Uno alla volta: l'ultimo prende il posto del precedente. */
+/** Un avviso: `kind` = ok | info | warn | err | lock | friend | net | exit | fast. Uno alla volta: l'ultimo prende il posto del precedente. */
 function toast(/** @type {string} */ msg, kind = "info", title = "") {
   for (const old of document.querySelectorAll("#notices .toast")) old.remove();
   showNtf("toast", kind, msg, title);
@@ -4438,7 +4227,6 @@ function onMessage(m) {
     return;
   }
   if (m.type === "kicked") {
-    bumpStat("ke");
     saveSession(null);
     leaveNet();
     online = null; game = null;
@@ -4974,7 +4762,7 @@ function askKick(/** @type {{id: string, name: string}} */ p) {
   const close = () => closeSheet(bg);
   bg = openSheet({ title: `Espellere ${p.name}?`,
     body: [el("p", { class: "hidden-msg" }, "Perde il posto e non può rientrare in questa stanza.")],
-    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); bumpStat("kx"); } }, "Espelli")] });
+    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, "Espelli")] });
 }
 // Come sopra, ma a partita in corso: dice che cosa succede alle carte e al turno.
 function askKickInGame(/** @type {any} */ p, /** @type {any} */ s) {
@@ -4991,7 +4779,7 @@ function askKickInGame(/** @type {any} */ p, /** @type {any} */ s) {
   const close = () => closeSheet(bg);
   bg = openSheet({ title: p.isBot ? `Togliere ${p.name}?` : `Espellere ${p.name}?`,
     body: lines.map((t) => el("p", { class: "hidden-msg" }, t)),
-    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); if (!p.isBot) bumpStat("kx"); } }, p.isBot ? "Togli" : "Espelli")] });
+    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, p.isBot ? "Togli" : "Espelli")] });
 }
 // "Espelli un giocatore…" dal menu della partita: l'elenco di chi è al tavolo (tranne l'ospite).
 function pickKickInGame() {
@@ -5259,9 +5047,6 @@ body:has(.home) { overflow: hidden; }
 .hc-white { background: #fbf8f0; color: #111; }
 .hc-accent { background: var(--accent); color: #fff; border-color: #111; }
 .hc-accent .hc-sub { color: #fff; }
-.prof-av { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.prof-img { width: 150px; height: auto; object-fit: contain; }
-.round { width: 46px; flex: 0 0 46px; padding: 0; font-size: 24px; }
 .slist { display: flex; flex-direction: column; }
 .srow { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .srow strong { font-size: 18px; }
@@ -5377,8 +5162,6 @@ document.head.append(el("style", {}, `
 
 applySettings();
 boot();
-// Gli obiettivi sono retroattivi: chi aveva già giocato li trova sbloccati al primo avvio dopo l'aggiornamento.
-setTimeout(() => { try { checkGoals(); } catch { /* pagina non pronta: si riprova alla prossima partita */ } }, 1000);
 
 document.head.append(el("style", {}, `
 /* Transizioni e feedback: brevi, con il rispetto dell'impostazione "Movimento". */

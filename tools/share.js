@@ -234,7 +234,6 @@ async function shareCombo(combo) {
   try {
     const cv = await shareRender(combo);
     const how = await shareDeliver(cv, `cah-combinazione-${combo.round}.png`);
-    if (how !== "cancel") bumpStat("sh");   // conta per l'obiettivo «Esibizionista»
     if (how === "download") toast("Immagine salvata nei download.", "ok");
   } catch {
     toast("Non riesco a creare l'immagine.", "err");
