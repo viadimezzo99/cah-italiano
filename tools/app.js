@@ -3704,7 +3704,7 @@ function unpublishLobby(code) {
 async function startHosting(code, snap = null) {
   hostCode = code;
   lobbySig = "";
-  hostRoom = createRoomHost({ cards: withOverrides(CARDS), turnSeconds: 60, onRoomGone: () => {}, onChange: () => { saveHostSoon(); publishLobbySoon(); } });
+  hostRoom = createRoomHost({ cards: withOverrides(CARDS), turnSeconds: 60, answerSeconds: 0, onRoomGone: () => {}, onChange: () => { saveHostSoon(); publishLobbySoon(); } });
   clearInterval(lobbyBeat);
   lobbyBeat = window.setInterval(() => publishLobby(true), LOBBY_BEAT_MS);
   hostSelf = hostRoom.connection(netId(), (raw) => { try { onMessage(JSON.parse(raw)); } catch { /* ignorato */ } });

@@ -52,6 +52,64 @@ test("il turno scade dopo il tempo previsto, anche se qualcuno ha già giocato",
   assert.equal(room.game.phase, "judging", "allo scadere il turno passa al Re");
 });
 
+// Nessun limite per rispondere (answerSeconds: 0, come nell'app): nessuno gioca al posto di chi è lento; resta solo la pausa tra i round.
+test("senza limite per rispondere: né risposte automatiche né scelta automatica, anche dopo ore", (t) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+  const host = __createRoomHost({ cards, turnSeconds: 60, answerSeconds: 0 });
+  const a = phone(host, "a"), b = phone(host, "b"), c = phone(host, "c");
+  host.handle(a.conn, { type: "create", name: "Alice", code: "FREE" });
+  host.handle(b.conn, { type: "join", code: "FREE", name: "Bruno" });
+  host.handle(c.conn, { type: "join", code: "FREE", name: "Carla" });
+  host.handle(a.conn, { type: "start", winScore: 5 });
+  const room = host.rooms.get("FREE");
+  assert.equal(a.last("state").turnSeconds, 0, "i telefoni sanno che non c'è un limite");
+  const seats = [a, b, c].map((ph) => ({ ph, id: ph.last("joined").playerId }));
+  const g = room.game;
+  const players = seats.filter((x) => x.id !== g.judge.id);
+  mock.timers.tick(3 * 60 * 60 * 1000);                       // tre ore senza che nessuno risponda
+  assert.equal(g.phase, "playing", "nessuna risposta automatica");
+  assert.equal(g.submissions.size, 0);
+  playOne(host, room, players[0]);
+  mock.timers.tick(3 * 60 * 60 * 1000);
+  assert.equal(g.phase, "playing", "se manca ancora uno, si aspetta");
+  assert.equal(g.submissions.size, 1);
+  playOne(host, room, players[1]);
+  assert.equal(g.phase, "judging", "risposto l'ultimo, tocca al Re");
+  mock.timers.tick(3 * 60 * 60 * 1000);
+  assert.equal(g.phase, "judging", "il Re non viene scelto a caso: ha tutto il tempo");
+  assert.equal(g.selected ?? null, null);
+});
+
+test("senza limite per rispondere la pausa tra i round resta (4 secondi)", (t) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => mock.timers.reset());
+  const host = __createRoomHost({ cards, turnSeconds: 60, answerSeconds: 0 });
+  const a = phone(host, "a"), b = phone(host, "b"), c = phone(host, "c");
+  host.handle(a.conn, { type: "create", name: "Alice", code: "PAUS" });
+  host.handle(b.conn, { type: "join", code: "PAUS", name: "Bruno" });
+  host.handle(c.conn, { type: "join", code: "PAUS", name: "Carla" });
+  host.handle(a.conn, { type: "start", winScore: 5 });
+  const room = host.rooms.get("PAUS");
+  const g = room.game;
+  const seats = [a, b, c].map((ph) => ({ ph, id: ph.last("joined").playerId }));
+  for (const seat of seats.filter((x) => x.id !== g.judge.id)) playOne(host, room, seat);
+  assert.equal(g.phase, "judging");
+  const judge = seats.find((x) => x.id === g.judge.id);
+  host.handle(judge.ph.conn, { type: "pick", index: 0 });
+  assert.equal(g.phase, "roundEnd");
+  const round = g.round;
+  mock.timers.tick(3_900);
+  assert.equal(g.phase, "roundEnd", "la pausa non è ancora finita");
+  mock.timers.tick(200);
+  assert.ok(g.phase !== "roundEnd" || g.round !== round, "dopo la pausa parte il round successivo");
+});
+
+test("l'app online ha tolto il limite per rispondere", () => {
+  const src = (f) => readFileSync(new URL(f, root), "utf8");
+  assert.match(src("tools/app.js"), /createRoomHost\(\{ cards: withOverrides\(CARDS\), turnSeconds: 60, answerSeconds: 0,/, "l'ospite crea la stanza senza limite per rispondere");
+});
+
 test("riconnettersi non fa ripartire il conto alla rovescia", (t) => {
   mock.timers.enable({ apis: ["setTimeout"] });
   t.after(() => mock.timers.reset());

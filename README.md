@@ -305,7 +305,9 @@ Per avere il percorso pulito si può aggiungere, accanto alla regola di `rooms` 
 ## Decisioni aperte
 
 - Punteggio per la vittoria: le regole non lo fissano; ora è 8 di default, configurabile.
-- Timeout e scelta casuale: implementati come `autoPlay` e `autoPick`; i tempi li decide la stanza.
+- Timeout e scelta casuale: implementati come `autoPlay` e `autoPick` e disponibili nella stanza (`turnSeconds` / `answerSeconds` di `createRoomHost`), ma **l'app online non li usa**: nessun limite di tempo
+  per rispondere o per scegliere (`answerSeconds: 0` in `startHosting`), nessuno gioca al posto di chi è lento. Resta solo la pausa di 4 secondi tra un round e l'altro. Se qualcuno non torna, l'ospite può
+  interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Per rimettere un limite basta `answerSeconds: 60`.
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
 

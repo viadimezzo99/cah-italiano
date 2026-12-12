@@ -75,10 +75,11 @@ function randomCode() {
   return code;
 }
 
-// cards: il mazzo ufficiale. turnSeconds: 0 = nessun tempo. reconnectMs: quanto resta la stanza senza nessuno.
+// cards: il mazzo ufficiale. turnSeconds: 0 = nessun timer (nemmeno la pausa tra i round). answerSeconds: il tempo per rispondere o per scegliere
+// (di solito uguale a turnSeconds); 0 = senza limite, resta solo la pausa tra un round e l'altro. reconnectMs: quanto resta la stanza senza nessuno.
 // lobbyGraceMs: in sala d'attesa, per quanto resta il posto di chi perde la connessione (in partita il posto resta sempre).
 // onChange: chiamata a ogni cambiamento della stanza (serve a salvarla, per riprenderla se l'app dell'ospite viene chiusa).
-function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000, lobbyGraceMs = 2 * 60 * 1000, onRoomGone, onChange }) {
+function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, reconnectMs = 10 * 60 * 1000, lobbyGraceMs = 2 * 60 * 1000, onRoomGone, onChange }) {
   const rooms = new Map();
   const NOTICE_KEEP = 8;
 
@@ -106,7 +107,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
       code: room.code,
       you: player.id,
       hostId: room.hostId,
-      turnSeconds,
+      turnSeconds: answerSeconds,   // 0 = nessun limite per rispondere
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
       twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
@@ -156,7 +157,7 @@ function createRoomHost({ cards, turnSeconds = 60, reconnectMs = 10 * 60 * 1000,
     room.timer = null;
     room.timerFor = null;
     if (!g || !turnSeconds) return;
-    const ms = { playing: turnSeconds * 1000, judging: turnSeconds * 1000, roundEnd: ROOM_PAUSE_MS }[g.phase];
+    const ms = { playing: answerSeconds * 1000, judging: answerSeconds * 1000, roundEnd: ROOM_PAUSE_MS }[g.phase];   // senza limite per rispondere (0) resta la pausa tra i round
     if (!ms) return;
     const { phase, round } = g;
     room.timerFor = { game: g, phase, round };
