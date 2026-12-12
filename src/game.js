@@ -159,6 +159,8 @@ export class Game {
     this.jollyHolder = null;   // id del giocatore che tiene il jolly (o null)
     /** @type {Map<string, string>} */
     this.jollyTexts = new Map(); // playerId -> testo scritto a mano per il jolly giocato in questo turno
+    /** @type {Set<string>} */
+    this.leaving = new Set();    // espulsi a turno concluso: escono all'inizio del turno dopo (vedi removePlayer)
   }
 
   /** Testo di una carta per un giocatore: il jolly ha il testo scritto da chi l'ha giocato. */
@@ -452,8 +454,14 @@ export class Game {
     this.submissions.set(playerId, cardIds.slice());
     events.push({ type: "played", playerId, cardIds: cardIds.slice() });
 
+    this.startJudgingIfComplete(events);
+    return events;
+  }
+
+  /** Quando hanno risposto tutti (tranne il Re) si passa al giudizio. */
+  startJudgingIfComplete(events) {
     const expected = this.players.length - 1;
-    if (this.submissions.size === expected) {
+    if (this.phase === "playing" && expected > 0 && this.submissions.size === expected) {
       this.phase = "judging";
       this.revealOrder = shuffle([...this.submissions.keys()], this.rng);
       this.pickedIndex = null;
@@ -463,7 +471,6 @@ export class Game {
       this.peek = 0;
       events.push({ type: "judging", count: this.revealOrder.length });
     }
-    return events;
   }
 
   /** Versione per il giudice: le risposte senza nome. */
@@ -575,10 +582,84 @@ export class Game {
   nextRound() {
     if (this.phase !== "roundEnd") throw new Error("Il round non è ancora concluso");
     const events = [];
+    this.applyLeaving(events);
     this.judgeIndex = (this.judgeIndex + 1) % this.players.length;
     for (const p of this.dealOrder()) this.fill(p, events);
     this.beginRound(events);
     return events;
+  }
+
+  // ------------------------------------------------ uscite dalla partita (espulsione)
+
+  /**
+   * Un giocatore esce dalla partita (l'ospite lo espelle). Le sue carte vanno negli scarti, il jolly resta libero.
+   * - turno in corso (si risponde o si sceglie): esce subito; se era il Re il turno salta (le risposte restano scartate) e ne comincia uno nuovo con il Re dopo di lui;
+   *   se gli altri avevano già risposto tutti, si passa al giudizio;
+   * - turno appena concluso: esce all'inizio del turno dopo, per non togliere il vincitore dalla schermata che tutti stanno guardando.
+   * Con meno di 3 giocatori la partita non può continuare: errore, lo decide chi chiama (la stanza la interrompe).
+   * @param {string} playerId
+   */
+  removePlayer(playerId) {
+    if (this.phase === "lobby" || this.phase === "over") throw new Error("Nessun turno in corso");
+    const p = this.player(playerId);
+    const remaining = this.players.length - this.leaving.size - (this.leaving.has(playerId) ? 0 : 1);
+    if (remaining < 3) throw new Error("Servono almeno 3 giocatori");
+    if (this.phase === "roundEnd") {
+      this.leaving.add(playerId);
+      return [{ type: "leaving", playerId }];
+    }
+    /** @type {import("../types/cah.js").GameEvent[]} */
+    const events = [{ type: "left", playerId }];
+    const idx = this.players.indexOf(p);
+    const wasJudge = idx === this.judgeIndex;
+    this.discardPlayer(p);
+    if (idx < this.judgeIndex) this.judgeIndex -= 1;
+    if (wasJudge) {
+      // Senza il Re il turno non si può chiudere: le risposte restano scartate e si riparte con il Re dopo di lui (ora nella stessa posizione).
+      this.judgeIndex %= this.players.length;
+      for (const q of this.dealOrder()) this.fill(q, events);
+      this.beginRound(events);
+      return events;
+    }
+    if (this.phase === "judging") {
+      // La sua combinazione sparisce dal giudizio: la vista del Re si riallinea.
+      this.revealOrder = this.revealOrder.filter((id) => id !== playerId);
+      this.selected = null;
+      this.peek = this.compare ? this.revealOrder.length - 1 : Math.min(this.peek, this.revealOrder.length - 1);
+    } else {
+      this.startJudgingIfComplete(events);
+    }
+    return events;
+  }
+
+  /** Toglie dal tavolo chi era stato espulso a turno concluso (all'inizio del turno dopo). */
+  applyLeaving(events) {
+    if (!this.leaving.size) return;
+    const prev = this.judgeIndex;
+    // Il prossimo Re è il primo, dopo quello di adesso, che resta.
+    let next = null;
+    for (let k = 1; k <= this.players.length && !next; k++) {
+      const q = this.players[(prev + k) % this.players.length];
+      if (!this.leaving.has(q.id)) next = q;
+    }
+    for (const id of this.leaving) {
+      const p = this.players.find((x) => x.id === id);
+      if (p) { this.discardPlayer(p); events.push({ type: "left", playerId: id }); }
+    }
+    this.leaving.clear();
+    const at = next ? this.players.indexOf(next) : 0;
+    this.judgeIndex = (at - 1 + this.players.length) % this.players.length;   // nextRound avanza di uno
+  }
+
+  /** Le carte di chi esce tornano negli scarti; il jolly, la risposta e il Lampo di quel giocatore non contano più. */
+  discardPlayer(p) {
+    this.discard.push(...p.hand.filter((id) => id !== JOLLY));
+    if (this.jollyHolder === p.id) this.jollyHolder = null;
+    this.submissions.delete(p.id);
+    this.jollyTexts.delete(p.id);
+    if (this.fastId === p.id) this.fastId = null;
+    this.leaving.delete(p.id);
+    this.players = this.players.filter((x) => x !== p);
   }
 
   // ------------------------------------------------ fallback per timeout / bot
@@ -668,7 +749,7 @@ export class Game {
       peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner, winnerSeed: this.winnerSeed,
       twist: this.twist, twistDry: this.twistDry, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
       fastId: this.fastId, lastFast: this.lastFast ? { ...this.lastFast } : null,
-      jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
+      jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts], leaving: [...this.leaving],
     };
   }
 
@@ -702,7 +783,7 @@ export class Game {
     g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null; g.winnerSeed = typeof snap.winnerSeed === "number" ? snap.winnerSeed : null;
     g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.fastId = snap.fastId ?? null; g.lastFast = snap.lastFast ?? null;
-    g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
+    g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts); g.leaving = new Set(Array.isArray(snap.leaving) ? snap.leaving : []);
     return g;
   }
 

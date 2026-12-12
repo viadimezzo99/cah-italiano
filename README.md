@@ -282,7 +282,11 @@ filtra per codice, nome della stanza o nome dell'ospite, e "Entra con un codice"
   l'impronta nei messaggi in transito o ascoltare il canale di un giocatore. Per una protezione vera servirebbero l'accesso anonimo di Firebase e regole che lo usino.
 - **Espellere**: in sala d'attesa l'ospite ha una ✕ accanto a ogni persona (con conferma). `kick` libera il posto, avvisa gli altri ("<nome> è stato espulso dalla stanza"), manda
   all'espulso `kicked` (torna alla home e lo legge) e ne ricorda il telefono: non rientra in quella stanza nemmeno con la password giusta (l'elenco degli esclusi sta nella fotografia della stanza).
-  In partita non si espelle; i bot si tolgono con la loro ✕.
+  **Anche in partita**: l'ospite tocca il volto di un giocatore (o di un bot) e preme «Espelli» («Togli il bot»), oppure dal menu della partita sceglie «Espelli un giocatore…»; chiede conferma e dice che
+  cosa succede. Lo fa `Game.removePlayer` (`src/game.js`): le carte dell'espulso vanno negli scarti, il jolly torna libero, la sua risposta e il suo Lampo non contano più. Se si stava rispondendo e
+  mancava solo lui, si passa al giudizio; se si stava giudicando, la sua combinazione sparisce e la vista del Re si riallinea; se era il **Re**, il turno salta (le risposte restano scartate) e ne comincia
+  uno nuovo con chi veniva dopo di lui; a turno già concluso esce **all'inizio del turno dopo** (`leaving`, anche nella fotografia), per non togliere il vincitore dalla schermata che tutti guardano.
+  Con meno di 3 giocatori la partita si interrompe e si torna alla sala d'attesa ("Restano meno di 3 giocatori"). A partita finita si espelle dalla sala d'attesa. Prove: `test/room_kick.test.js`.
 - **Prove**: `test/room_visibility.test.js` (password, ingresso a partita iniziata, espulsione, fotografia JSON, SHA-256) e la prova a più telefoni con il finto Firebase condiviso
   (creazione, elenco, ricerca, lucchetto, password sbagliata/giusta, espulsione, partita iniziata, riga che sparisce se l'ospite cade).
 

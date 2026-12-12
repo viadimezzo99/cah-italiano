@@ -967,6 +967,8 @@ export class Game {
     this.jollyHolder = null;   // id del giocatore che tiene il jolly (o null)
     /** @type {Map<string, string>} */
     this.jollyTexts = new Map(); // playerId -> testo scritto a mano per il jolly giocato in questo turno
+    /** @type {Set<string>} */
+    this.leaving = new Set();    // espulsi a turno concluso: escono all'inizio del turno dopo (vedi removePlayer)
   }
 
   /** Testo di una carta per un giocatore: il jolly ha il testo scritto da chi l'ha giocato. */
@@ -1260,8 +1262,14 @@ export class Game {
     this.submissions.set(playerId, cardIds.slice());
     events.push({ type: "played", playerId, cardIds: cardIds.slice() });
 
+    this.startJudgingIfComplete(events);
+    return events;
+  }
+
+  /** Quando hanno risposto tutti (tranne il Re) si passa al giudizio. */
+  startJudgingIfComplete(events) {
     const expected = this.players.length - 1;
-    if (this.submissions.size === expected) {
+    if (this.phase === "playing" && expected > 0 && this.submissions.size === expected) {
       this.phase = "judging";
       this.revealOrder = shuffle([...this.submissions.keys()], this.rng);
       this.pickedIndex = null;
@@ -1271,7 +1279,6 @@ export class Game {
       this.peek = 0;
       events.push({ type: "judging", count: this.revealOrder.length });
     }
-    return events;
   }
 
   /** Versione per il giudice: le risposte senza nome. */
@@ -1383,10 +1390,84 @@ export class Game {
   nextRound() {
     if (this.phase !== "roundEnd") throw new Error("Il round non è ancora concluso");
     const events = [];
+    this.applyLeaving(events);
     this.judgeIndex = (this.judgeIndex + 1) % this.players.length;
     for (const p of this.dealOrder()) this.fill(p, events);
     this.beginRound(events);
     return events;
+  }
+
+  // ------------------------------------------------ uscite dalla partita (espulsione)
+
+  /**
+   * Un giocatore esce dalla partita (l'ospite lo espelle). Le sue carte vanno negli scarti, il jolly resta libero.
+   * - turno in corso (si risponde o si sceglie): esce subito; se era il Re il turno salta (le risposte restano scartate) e ne comincia uno nuovo con il Re dopo di lui;
+   *   se gli altri avevano già risposto tutti, si passa al giudizio;
+   * - turno appena concluso: esce all'inizio del turno dopo, per non togliere il vincitore dalla schermata che tutti stanno guardando.
+   * Con meno di 3 giocatori la partita non può continuare: errore, lo decide chi chiama (la stanza la interrompe).
+   * @param {string} playerId
+   */
+  removePlayer(playerId) {
+    if (this.phase === "lobby" || this.phase === "over") throw new Error("Nessun turno in corso");
+    const p = this.player(playerId);
+    const remaining = this.players.length - this.leaving.size - (this.leaving.has(playerId) ? 0 : 1);
+    if (remaining < 3) throw new Error("Servono almeno 3 giocatori");
+    if (this.phase === "roundEnd") {
+      this.leaving.add(playerId);
+      return [{ type: "leaving", playerId }];
+    }
+    /** @type {import("../types/cah.js").GameEvent[]} */
+    const events = [{ type: "left", playerId }];
+    const idx = this.players.indexOf(p);
+    const wasJudge = idx === this.judgeIndex;
+    this.discardPlayer(p);
+    if (idx < this.judgeIndex) this.judgeIndex -= 1;
+    if (wasJudge) {
+      // Senza il Re il turno non si può chiudere: le risposte restano scartate e si riparte con il Re dopo di lui (ora nella stessa posizione).
+      this.judgeIndex %= this.players.length;
+      for (const q of this.dealOrder()) this.fill(q, events);
+      this.beginRound(events);
+      return events;
+    }
+    if (this.phase === "judging") {
+      // La sua combinazione sparisce dal giudizio: la vista del Re si riallinea.
+      this.revealOrder = this.revealOrder.filter((id) => id !== playerId);
+      this.selected = null;
+      this.peek = this.compare ? this.revealOrder.length - 1 : Math.min(this.peek, this.revealOrder.length - 1);
+    } else {
+      this.startJudgingIfComplete(events);
+    }
+    return events;
+  }
+
+  /** Toglie dal tavolo chi era stato espulso a turno concluso (all'inizio del turno dopo). */
+  applyLeaving(events) {
+    if (!this.leaving.size) return;
+    const prev = this.judgeIndex;
+    // Il prossimo Re è il primo, dopo quello di adesso, che resta.
+    let next = null;
+    for (let k = 1; k <= this.players.length && !next; k++) {
+      const q = this.players[(prev + k) % this.players.length];
+      if (!this.leaving.has(q.id)) next = q;
+    }
+    for (const id of this.leaving) {
+      const p = this.players.find((x) => x.id === id);
+      if (p) { this.discardPlayer(p); events.push({ type: "left", playerId: id }); }
+    }
+    this.leaving.clear();
+    const at = next ? this.players.indexOf(next) : 0;
+    this.judgeIndex = (at - 1 + this.players.length) % this.players.length;   // nextRound avanza di uno
+  }
+
+  /** Le carte di chi esce tornano negli scarti; il jolly, la risposta e il Lampo di quel giocatore non contano più. */
+  discardPlayer(p) {
+    this.discard.push(...p.hand.filter((id) => id !== JOLLY));
+    if (this.jollyHolder === p.id) this.jollyHolder = null;
+    this.submissions.delete(p.id);
+    this.jollyTexts.delete(p.id);
+    if (this.fastId === p.id) this.fastId = null;
+    this.leaving.delete(p.id);
+    this.players = this.players.filter((x) => x !== p);
   }
 
   // ------------------------------------------------ fallback per timeout / bot
@@ -1476,7 +1557,7 @@ export class Game {
       peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner, winnerSeed: this.winnerSeed,
       twist: this.twist, twistDry: this.twistDry, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
       fastId: this.fastId, lastFast: this.lastFast ? { ...this.lastFast } : null,
-      jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
+      jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts], leaving: [...this.leaving],
     };
   }
 
@@ -1510,7 +1591,7 @@ export class Game {
     g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null; g.winnerSeed = typeof snap.winnerSeed === "number" ? snap.winnerSeed : null;
     g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.fastId = snap.fastId ?? null; g.lastFast = snap.lastFast ?? null;
-    g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
+    g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts); g.leaving = new Set(Array.isArray(snap.leaving) ? snap.leaving : []);
     return g;
   }
 
@@ -3869,6 +3950,30 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     }
   }
 
+  // Espulsione durante la partita. Se restano meno di 3 giocatori la partita si interrompe e si torna alla sala d'attesa (le regole si cambiano lì);
+  // altrimenti il motore toglie il giocatore e il turno prosegue.
+  function kickInGame(room, g, target) {
+    const left = g.players.length - g.leaving.size - (g.leaving.has(target.id) ? 0 : 1);
+    if (left < ROOM_MIN_PLAYERS) {
+      clearTimeout(room.timer);
+      stopBots(room);
+      room.timer = null;
+      room.timerFor = null;
+      room.game = null;
+      room.players = room.players.filter((p) => p !== target);
+      for (const p of room.players) p.ready = false;
+      clearTimeout(target.graceTimer);
+      notice(room, "short", target);
+      for (const p of room.players) if (!p.isBot && !p.conn) startGrace(room, p);
+      afterChange(room);
+      return;
+    }
+    g.removePlayer(target.id);
+    clearTimeout(target.graceTimer);
+    room.players = room.players.filter((p) => p !== target);
+    afterChange(room);
+  }
+
   function dispatch(conn, msg) {
     switch (msg.type) {
       case "create": {
@@ -4102,11 +4207,13 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         return;
       }
       case "kick": {
-        // L'ospite espelle una persona dalla sala d'attesa: il suo posto si libera e da quel telefono non si rientra più in questa stanza.
+        // L'ospite espelle una persona: il suo posto si libera e da quel telefono non si rientra più in questa stanza.
+        // Anche in partita (con il motore: carte negli scarti, turno che prosegue); in partita si può togliere pure un bot.
         const { room, player } = requireRoom(conn);
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può espellere");
-        if (room.game) throw new Error("Si può espellere solo nella sala d'attesa");
-        const target = room.players.find((p) => p.id === msg.id && !p.isBot);
+        const g = room.game;
+        if (g && g.phase === "over") throw new Error("La partita è finita: espelli dalla sala d'attesa");
+        const target = room.players.find((p) => p.id === msg.id && (g ? true : !p.isBot));
         if (!target) throw new Error("Giocatore non trovato");
         if (target.id === player.id) throw new Error("Non puoi espellere te stesso");
         if (target.net) (room.banned ??= new Set()).add(target.net);
@@ -4114,7 +4221,8 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         target.conn = null;
         if (tc) { send(tc, { type: "kicked" }); tc.room = null; tc.playerId = null; }
         notice(room, "kicked", target);
-        removeFromRoom(room, target);
+        if (!g) { removeFromRoom(room, target); return; }
+        kickInGame(room, g, target);
         return;
       }
       case "addBot": {
@@ -5589,10 +5697,12 @@ function openPlayerCard(p, s) {
   };
   userCardUIs.add(paint);
   paint();
+  // L'ospite può espellere un giocatore (o togliere un bot) anche a partita in corso.
+  const canKick = !!online && !!hostRoom && !mine && !!game && game.phase !== "over";
   bg = openSheet({
     title: p.isBot ? "Scheda del bot" : "Scheda del giocatore",
     body: [box],
-    actions: [primaryBtn("Chiudi", close)],
+    actions: [canKick ? el("button", { type: "button", class: "ghost danger", onclick: () => { close(); askKickInGame(p, s); } }, p.isBot ? "Togli il bot" : "Espelli") : null, primaryBtn("Chiudi", close)].filter(Boolean),
   });
 }
 
@@ -8954,6 +9064,7 @@ const NOTICE_TEXT = {
   back: (n) => `${n} è rientrato`,
   stopped: (n) => `${n} ha interrotto la partita`,
   kicked: (n) => `${n} è stato espulso dalla stanza`,
+  short: () => "Restano meno di 3 giocatori: la partita è interrotta",
 };
 function showNotices(/** @type {any} */ m, first) {
   const list = Array.isArray(m.notices) ? m.notices : [];
@@ -9036,6 +9147,8 @@ function onMessage(m) {
       } else if (reshuffleSent) {
         dealPending = true;   // la mano appena cambiata arriva con questo stato
         selected = [];
+      } else if (prev.phase === "judging" && (prev.reveal?.length ?? 0) !== (m.game.reveal?.length ?? 0)) {
+        judgeSel = null;      // una combinazione è sparita (giocatore espulso): la scelta del Re si riallinea
       }
       reshuffleSent = false;
       game = makeAdapter(m);
@@ -9104,6 +9217,7 @@ function openGameMenu() {
     body: [actionList([
       wins.length ? { label: "Combinazioni vincenti", run: openWinners } : null,
       { label: "Impostazioni", run: openSettings },
+      online && hostRoom && game && game.phase !== "over" ? { label: "Espelli un giocatore…", run: pickKickInGame } : null,
       online && hostRoom && game && game.phase !== "over" ? { label: "Interrompi la partita", run: askStopGame } : null,
       { label: online && hostRoom ? "Chiudi la stanza" : "Esci dalla partita", danger: true, run: () => { homeTab = "home"; leaveOnline(); } },
     ], close)],
@@ -9537,6 +9651,30 @@ function askKick(/** @type {{id: string, name: string}} */ p) {
   bg = openSheet({ title: `Espellere ${p.name}?`,
     body: [el("p", { class: "hidden-msg" }, "Perde il posto e non può rientrare in questa stanza.")],
     actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, "Espelli")] });
+}
+// Come sopra, ma a partita in corso: dice che cosa succede alle carte e al turno.
+function askKickInGame(/** @type {any} */ p, /** @type {any} */ s) {
+  const alive = (s?.players ?? []).length;
+  const tooFew = alive - 1 < 3;
+  const isRe = s?.judgeId === p.id;
+  const lines = [
+    p.isBot ? "Il bot esce dalla partita." : "Perde il posto, non può rientrare in questa stanza e le sue carte tornano nel mazzo.",
+    tooFew ? "Restano meno di 3 giocatori: la partita si interrompe e si torna alla sala d'attesa." : null,
+    !tooFew && isRe && s?.phase !== "roundEnd" ? "È il Re di questo turno: il turno salta e ricomincia con il Re dopo di lui." : null,
+    !tooFew && s?.phase === "roundEnd" ? "Esce all'inizio del turno dopo." : null,
+  ].filter(Boolean);
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: p.isBot ? `Togliere ${p.name}?` : `Espellere ${p.name}?`,
+    body: lines.map((t) => el("p", { class: "hidden-msg" }, t)),
+    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, p.isBot ? "Togli" : "Espelli")] });
+}
+// "Espelli un giocatore…" dal menu della partita: l'elenco di chi è al tavolo (tranne l'ospite).
+function pickKickInGame() {
+  const s = online?.state?.game;
+  if (!s) return;
+  const others = s.players.filter((x) => x.id !== online.you);
+  openMenu("Chi vuoi espellere?", others.map((x) => ({ label: x.isBot ? `${x.name} (bot)` : x.name, danger: true, run: () => askKickInGame(x, s) })));
 }
 let lobbyPrivPending = false;   // l'ospite ha toccato "Privata" ma non ha ancora scritto la password: la stanza resta com'era
 // Nome della stanza e pubblica/privata: li cambia l'ospite (valgono per chi entra dopo), gli altri li leggono.

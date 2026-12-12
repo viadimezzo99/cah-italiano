@@ -595,10 +595,12 @@ function openPlayerCard(p, s) {
   };
   userCardUIs.add(paint);
   paint();
+  // L'ospite può espellere un giocatore (o togliere un bot) anche a partita in corso.
+  const canKick = !!online && !!hostRoom && !mine && !!game && game.phase !== "over";
   bg = openSheet({
     title: p.isBot ? "Scheda del bot" : "Scheda del giocatore",
     body: [box],
-    actions: [primaryBtn("Chiudi", close)],
+    actions: [canKick ? el("button", { type: "button", class: "ghost danger", onclick: () => { close(); askKickInGame(p, s); } }, p.isBot ? "Togli il bot" : "Espelli") : null, primaryBtn("Chiudi", close)].filter(Boolean),
   });
 }
 
@@ -3960,6 +3962,7 @@ const NOTICE_TEXT = {
   back: (n) => `${n} è rientrato`,
   stopped: (n) => `${n} ha interrotto la partita`,
   kicked: (n) => `${n} è stato espulso dalla stanza`,
+  short: () => "Restano meno di 3 giocatori: la partita è interrotta",
 };
 function showNotices(/** @type {any} */ m, first) {
   const list = Array.isArray(m.notices) ? m.notices : [];
@@ -4042,6 +4045,8 @@ function onMessage(m) {
       } else if (reshuffleSent) {
         dealPending = true;   // la mano appena cambiata arriva con questo stato
         selected = [];
+      } else if (prev.phase === "judging" && (prev.reveal?.length ?? 0) !== (m.game.reveal?.length ?? 0)) {
+        judgeSel = null;      // una combinazione è sparita (giocatore espulso): la scelta del Re si riallinea
       }
       reshuffleSent = false;
       game = makeAdapter(m);
@@ -4110,6 +4115,7 @@ function openGameMenu() {
     body: [actionList([
       wins.length ? { label: "Combinazioni vincenti", run: openWinners } : null,
       { label: "Impostazioni", run: openSettings },
+      online && hostRoom && game && game.phase !== "over" ? { label: "Espelli un giocatore…", run: pickKickInGame } : null,
       online && hostRoom && game && game.phase !== "over" ? { label: "Interrompi la partita", run: askStopGame } : null,
       { label: online && hostRoom ? "Chiudi la stanza" : "Esci dalla partita", danger: true, run: () => { homeTab = "home"; leaveOnline(); } },
     ], close)],
@@ -4543,6 +4549,30 @@ function askKick(/** @type {{id: string, name: string}} */ p) {
   bg = openSheet({ title: `Espellere ${p.name}?`,
     body: [el("p", { class: "hidden-msg" }, "Perde il posto e non può rientrare in questa stanza.")],
     actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, "Espelli")] });
+}
+// Come sopra, ma a partita in corso: dice che cosa succede alle carte e al turno.
+function askKickInGame(/** @type {any} */ p, /** @type {any} */ s) {
+  const alive = (s?.players ?? []).length;
+  const tooFew = alive - 1 < 3;
+  const isRe = s?.judgeId === p.id;
+  const lines = [
+    p.isBot ? "Il bot esce dalla partita." : "Perde il posto, non può rientrare in questa stanza e le sue carte tornano nel mazzo.",
+    tooFew ? "Restano meno di 3 giocatori: la partita si interrompe e si torna alla sala d'attesa." : null,
+    !tooFew && isRe && s?.phase !== "roundEnd" ? "È il Re di questo turno: il turno salta e ricomincia con il Re dopo di lui." : null,
+    !tooFew && s?.phase === "roundEnd" ? "Esce all'inizio del turno dopo." : null,
+  ].filter(Boolean);
+  let bg;
+  const close = () => closeSheet(bg);
+  bg = openSheet({ title: p.isBot ? `Togliere ${p.name}?` : `Espellere ${p.name}?`,
+    body: lines.map((t) => el("p", { class: "hidden-msg" }, t)),
+    actions: [cancelBtn(close), el("button", { type: "button", class: "primary", onclick: () => { close(); netSend({ type: "kick", id: p.id }); } }, p.isBot ? "Togli" : "Espelli")] });
+}
+// "Espelli un giocatore…" dal menu della partita: l'elenco di chi è al tavolo (tranne l'ospite).
+function pickKickInGame() {
+  const s = online?.state?.game;
+  if (!s) return;
+  const others = s.players.filter((x) => x.id !== online.you);
+  openMenu("Chi vuoi espellere?", others.map((x) => ({ label: x.isBot ? `${x.name} (bot)` : x.name, danger: true, run: () => askKickInGame(x, s) })));
 }
 let lobbyPrivPending = false;   // l'ospite ha toccato "Privata" ma non ha ancora scritto la password: la stanza resta com'era
 // Nome della stanza e pubblica/privata: li cambia l'ospite (valgono per chi entra dopo), gli altri li leggono.

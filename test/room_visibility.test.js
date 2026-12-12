@@ -160,7 +160,7 @@ test("espulsione: solo l'ospite, solo in sala d'attesa; chi è espulso lo sa, pe
   assert.equal(d.last("joined").type, "joined");
 });
 
-test("non si espelle in partita, e i bot non si espellono (si tolgono)", () => {
+test("in sala d'attesa i bot non si espellono (si tolgono); in partita sì, e con 3 giocatori la partita si interrompe", () => {
   const { host, a, code } = lobby({}, "VISH");
   const b = phone(host, "net-b");
   host.handle(b.conn, { type: "join", code, name: "Bruno" });
@@ -170,8 +170,9 @@ test("non si espelle in partita, e i bot non si espellono (si tolgono)", () => {
   assert.match(a.last("error").message, /non trovato/);
   host.handle(a.conn, { type: "start", winScore: 3 });
   host.handle(a.conn, { type: "kick", id: b.last("joined").playerId });
-  assert.match(a.last("error").message, /sala d'attesa/);
-  assert.equal(host.rooms.get(code).players.length, 3);
+  assert.equal(b.last("kicked")?.type, "kicked");
+  assert.equal(host.rooms.get(code).players.length, 2, "Bruno è fuori");
+  assert.equal(host.rooms.get(code).game, null, "restano in 2: la partita si interrompe (vedi room_kick.test.js)");
 });
 
 test("la fotografia (JSON) conserva privata, password, nome e chi è stato escluso", () => {

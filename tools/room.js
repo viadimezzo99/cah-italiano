@@ -415,6 +415,30 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     }
   }
 
+  // Espulsione durante la partita. Se restano meno di 3 giocatori la partita si interrompe e si torna alla sala d'attesa (le regole si cambiano lì);
+  // altrimenti il motore toglie il giocatore e il turno prosegue.
+  function kickInGame(room, g, target) {
+    const left = g.players.length - g.leaving.size - (g.leaving.has(target.id) ? 0 : 1);
+    if (left < ROOM_MIN_PLAYERS) {
+      clearTimeout(room.timer);
+      stopBots(room);
+      room.timer = null;
+      room.timerFor = null;
+      room.game = null;
+      room.players = room.players.filter((p) => p !== target);
+      for (const p of room.players) p.ready = false;
+      clearTimeout(target.graceTimer);
+      notice(room, "short", target);
+      for (const p of room.players) if (!p.isBot && !p.conn) startGrace(room, p);
+      afterChange(room);
+      return;
+    }
+    g.removePlayer(target.id);
+    clearTimeout(target.graceTimer);
+    room.players = room.players.filter((p) => p !== target);
+    afterChange(room);
+  }
+
   function dispatch(conn, msg) {
     switch (msg.type) {
       case "create": {
@@ -648,11 +672,13 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         return;
       }
       case "kick": {
-        // L'ospite espelle una persona dalla sala d'attesa: il suo posto si libera e da quel telefono non si rientra più in questa stanza.
+        // L'ospite espelle una persona: il suo posto si libera e da quel telefono non si rientra più in questa stanza.
+        // Anche in partita (con il motore: carte negli scarti, turno che prosegue); in partita si può togliere pure un bot.
         const { room, player } = requireRoom(conn);
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può espellere");
-        if (room.game) throw new Error("Si può espellere solo nella sala d'attesa");
-        const target = room.players.find((p) => p.id === msg.id && !p.isBot);
+        const g = room.game;
+        if (g && g.phase === "over") throw new Error("La partita è finita: espelli dalla sala d'attesa");
+        const target = room.players.find((p) => p.id === msg.id && (g ? true : !p.isBot));
         if (!target) throw new Error("Giocatore non trovato");
         if (target.id === player.id) throw new Error("Non puoi espellere te stesso");
         if (target.net) (room.banned ??= new Set()).add(target.net);
@@ -660,7 +686,8 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         target.conn = null;
         if (tc) { send(tc, { type: "kicked" }); tc.room = null; tc.playerId = null; }
         notice(room, "kicked", target);
-        removeFromRoom(room, target);
+        if (!g) { removeFromRoom(room, target); return; }
+        kickInGame(room, g, target);
         return;
       }
       case "addBot": {
