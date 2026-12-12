@@ -249,6 +249,18 @@ Chi gioca il jolly scrive il testo in una **barra fissa in cima allo schermo** (
 campo nascosto: la tastiera del telefono non può coprirla e il testo si vede mentre lo si scrive, anche sulla carta nera (che finché è vuota mostra un riquadro tratteggiato "scrivi qui"). La barra sta
 fuori dall'albero che si ridisegna a ogni stato, quindi non perde il fuoco né la bozza (`jollyDraft`), e si chiude da sola se il jolly non serve più. Prove: `test/jolly_input.test.js`.
 
+- **Il jolly è la prima carta della mano**: `awardJolly` lo mette in testa (`unshift`), il cambio mano lo conserva e la mano a schermo lo ordina sempre per primo (`catRank` in `tools/app.js`), così chi lo
+  riceve lo vede subito senza scorrere. Sopra la mano una riga (`.rail-tip`) dice "Hai il jolly: toccalo e scrivi quello che vuoi" finché non lo si tocca.
+- **Spiegazione**: quando lo si vince (finestra con la carta e Memory) compare "È la prima carta della tua mano: toccala e scrivi quello che vuoi" e che dopo il turno il jolly torna in palio; nella barra di
+  scrittura c'è una riga sola ("Vale come una carta bianca scritta da te", `JOLLY_BAR`), così non copre la carta nera nemmeno con la tastiera aperta. Prove: `test/jolly.test.js`.
+
+## Schermata di vittoria uguale per tutti
+
+La frase dopo «grazie» non la sceglie più ogni telefono per conto suo: a fine partita il motore estrae **un solo numero a caso** (`Game.winnerSeed`, tra 0 e 1, nello stato pubblico e nello snapshot)
+e il client lo trasforma nella frase (`winnerLineFor` in `tools/app.js`). Tutti i giocatori della stanza vedono quindi la stessa schermata, la stessa frase e la stessa animazione; il numero distingue
+anche una partita dall'altra (prima, con lo stesso turno e lo stesso vincitore, la seconda partita poteva non animarsi). Con una stanza di una versione più vecchia, che non manda il numero, la frase
+si ricava dal turno e dal vincitore, che sono uguali per tutti. Prove: `test/winner_line.test.js`.
+
 ## Stanze pubbliche e private
 
 Chi crea una stanza sceglie se è **Pubblica** (entra chiunque la veda) o **Privata** (serve la password). Entrambe compaiono nell'elenco "Stanze pubbliche e private" della

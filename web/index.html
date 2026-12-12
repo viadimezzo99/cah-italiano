@@ -953,6 +953,7 @@ export class Game {
     this.pickedIndex = null;
     /** @type {string|null} */
     this.winner = null;
+    this.winnerSeed = null;   // numero a caso (0..1) estratto una volta a fine partita: sceglie la frase della schermata di vittoria, uguale per tutti
     /** @type {string|null} */
     this.twist = null;         // il round speciale del turno in corso (vedi TWISTS), o null
     this.twistDry = 0;         // quanti turni normali di fila dopo il primo: alzano la probabilità del round speciale, così non passano partite senza
@@ -1215,7 +1216,7 @@ export class Game {
     if (this.submissions.size >= this.players.length - 1) return [];
     const p = this.player(playerId);
     this.jollyHolder = playerId;
-    p.hand.push(JOLLY);
+    p.hand.unshift(JOLLY);   // è la prima carta della mano: chi la riceve la vede subito
     return [{ type: "jolly", playerId }];
   }
 
@@ -1348,6 +1349,7 @@ export class Game {
     const top = this.players.reduce((a, b) => (b.score > a.score ? b : a));
     if (top.score >= this.opts.winScore) {
       this.winner = top.id;
+      this.winnerSeed = this.rng();
       this.phase = "over";
       return { type: "gameOver", winnerId: top.id, score: top.score };
     }
@@ -1471,7 +1473,7 @@ export class Game {
       submissions: [...this.submissions].map(([id, cards]) => [id, [...cards]]),
       revealOrder: [...this.revealOrder],
       lastWinner: this.lastWinner, lastWinCards: this.lastWinCards ? [...this.lastWinCards] : null,
-      peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner,
+      peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner, winnerSeed: this.winnerSeed,
       twist: this.twist, twistDry: this.twistDry, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
       fastId: this.fastId, lastFast: this.lastFast ? { ...this.lastFast } : null,
       jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
@@ -1505,7 +1507,7 @@ export class Game {
     g.submissions = new Map(snap.submissions);
     g.revealOrder = [...snap.revealOrder];
     g.lastWinner = snap.lastWinner ?? null; g.lastWinCards = snap.lastWinCards ?? null;
-    g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null;
+    g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null; g.winnerSeed = typeof snap.winnerSeed === "number" ? snap.winnerSeed : null;
     g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.fastId = snap.fastId ?? null; g.lastFast = snap.lastFast ?? null;
     g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
@@ -1552,6 +1554,7 @@ export class Game {
       mine: forPlayerId ? this.submissions.get(forPlayerId)?.map((id) => this.cardTextFor(forPlayerId, id)) ?? null : null,
       jollyHolder: this.jollyHolder,
       winner: this.winner,
+      winnerSeed: this.winner ? this.winnerSeed : null,
     };
   }
 }
@@ -6402,6 +6405,7 @@ function saveCustom(d) {
 const catColor = (name) => CAT_COLOR[name] ?? ORIG_COLOR;
 // Ordine in mano: Soggetti, Luoghi, Oggetti, Azioni, Situazioni; le nere non finiscono in mano.
 const catRank = (name) => {
+  if (name === "Jolly") return -1;   // il jolly è sempre la prima carta della mano: si vede subito
   const i = WHITE_CATS.indexOf(name);
   return i >= 0 ? i : 500;
 };
@@ -7494,6 +7498,11 @@ function scheduleLocalBots() {
 
 // Una volta per turno: la mano viene sostituita con 10 carte nuove. Le carte selezionate spariscono con la mano.
 
+// Cos'è e come funziona il jolly: lo si legge quando lo si vince, nella mano e mentre lo si scrive.
+const JOLLY_HOW = "Vale come una carta bianca scritta da te. Dopo il turno torna in palio: il prossimo Re può rivincerlo col Memory.";
+const JOLLY_BAR = "Vale come una carta bianca scritta da te.";   // una riga sola: la barra non deve coprire la carta nera
+const JOLLY_WON_TIP = "È la prima carta della tua mano: toccala e scrivi quello che vuoi.";
+
 // Casella di testo del jolly: una barra vera, visibile, fissata in cima allo schermo (la tastiera sta in basso e non la copre mai), con il campo,
 // il conteggio dei caratteri e "Fatto". Il testo compare anche sulla carta nera, mentre si scrive. Sta fuori da #app, così ridisegnare la
 // partita (arriva uno stato, risponde un bot) non toglie il campo né fa sparire la tastiera. Compare quando si tocca il jolly in mano e sparisce
@@ -7520,6 +7529,7 @@ function jollyKeyboard() {
     k.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); k.blur(); } });
     jollyBar = el("div", { class: "jolly-bar", role: "group", "aria-label": "Scrivi il jolly" },
       el("div", { class: "jb-head" }, el("span", { class: "jb-title" }, "Il tuo jolly"), count),
+      el("p", { class: "jb-help" }, JOLLY_BAR),
       el("div", { class: "jb-row" }, k,
         el("button", { type: "button", class: "jb-done", onclick: () => k.blur() }, "Fatto")));
     document.body.append(jollyBar);
@@ -7602,7 +7612,8 @@ function memoryWon() {
 // Finestra con la carta jolly vinta: si chiude toccandola.
 function showJollyWon() {
   const n = el("div", { class: "jolly-won", role: "dialog", "aria-label": "Jolly vinto", onclick: () => n.remove() },
-    el("img", { class: "jolly-reveal", src: JOLLY_IMG, alt: "Carta jolly vinta" }));
+    el("img", { class: "jolly-reveal", src: JOLLY_IMG, alt: "Carta jolly vinta" }),
+    el("p", { class: "jolly-cap" }, el("b", {}, "Hai vinto il jolly! "), JOLLY_WON_TIP));
   document.body.append(n);
 }
 
@@ -7621,7 +7632,8 @@ function memoryBoard(s) {
     // Jolly vinto: compare al centro, grande, con una leggera animazione.
     return el("div", { class: "memory jolly-won", role: "status" },
       el("p", { class: "memory-hint" }, "Hai vinto il jolly!"),
-      el("img", { class: "jolly-reveal", src: JOLLY_IMG, alt: "Carta jolly vinta" }));
+      el("img", { class: "jolly-reveal", src: JOLLY_IMG, alt: "Carta jolly vinta" }),
+      el("p", { class: "jolly-cap" }, JOLLY_WON_TIP + " " + JOLLY_HOW));
   }
   return el("div", { class: "memory", role: "group", "aria-label": "Memory per il jolly" },
     el("p", { class: "memory-hint" }, "Trova le coppie prima che gli altri rispondano: vinci il jolly."),
@@ -8000,13 +8012,21 @@ const WINNER_LINES = [
 
 let winnerLine = "", winnerKey = "";
 
+// La frase la sceglie il motore, una volta sola a fine partita (winnerSeed, un numero a caso tra 0 e 1): tutti i giocatori della stanza
+// vedono la stessa frase, la stessa schermata e la stessa animazione. Se manca (stanza di un'altra versione) la frase si ricava dal nome
+// e dal turno, che sono uguali per tutti.
+function winnerLineFor(seed, key) {
+  let x = typeof seed === "number" && seed >= 0 && seed < 1 ? seed : -1;
+  if (x < 0) { let h = 2166136261; for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; x = h / 4294967296; }
+  return WINNER_LINES[Math.min(WINNER_LINES.length - 1, Math.floor(x * WINNER_LINES.length))];
+}
+
 function renderWinner() {
   dropGameOverlays(true);
   const w = game.player(game.winner);
-  // Una frase a caso per partita, scelta una volta sola (i render successivi non la cambiano).
-  const key = `${game.round}:${game.winner}`;
+  const key = `${game.round}:${game.winner}:${game.winnerSeed ?? ""}`;   // il numero a caso distingue una partita dall'altra (stesso turno, stesso vincitore)
   const again = winnerKey === key; // già mostrata: niente animazione da capo a ogni aggiornamento
-  if (!again) { winnerKey = key; winnerLine = WINNER_LINES[Math.floor(Math.random() * WINNER_LINES.length)]; }
+  if (!again) { winnerKey = key; winnerLine = winnerLineFor(game.winnerSeed, key); }
   const crown = el("span", { class: "cr-crown" });
   crown.innerHTML = CROWN_SVG;
   // Come l'apertura: corona e "Ha vinto", una casella per il nome, "grazie" in bianco,
@@ -8385,9 +8405,13 @@ function render() {
   // nelle altre fasi del turno (il Re che aspetta o giudica, la pausa) la fascia sta in cima al fondo dello schermo, con la sola icona.
   const reshuffleRow = toolsOn && (reshuffleBtn || twistNode) ? el("div", { class: "rail-tools" }, twistNode, reshuffleBtn) : null;
   const twistStrip = !toolsOn && twistNode ? el("div", { class: "rail-tools" }, twistNode) : null;
+  // Con il jolly in mano (è la prima carta) una riga lo ricorda, finché non lo si tocca.
+  const jollyTip = rail && s.phase === "playing" && !isJudge && !me.hasPlayed && !selected.includes(JOLLY) && me.hand.some((c) => c.jolly)
+    ? el("p", { class: "rail-tip" }, el("b", {}, "Hai il jolly: "), "toccalo e scrivi quello che vuoi.") : null;
   const railBlock = rail ? el("div", { class: "col rail-block", style: "gap:6px" },
     railLabel ? el("span", { class: "label" }, railLabel) : null,
     reshuffleRow,
+    jollyTip,
     rail) : null;
 
   // Passaggio di turno: "Passa a" · una barra che si riempie · il nome · "il telefono".
@@ -9033,6 +9057,7 @@ function makeAdapter(m) {
     players: s.players.map((p) => ({ ...p, isBot: false })),
     currentBlack: s.black,
     winner: s.winner,
+    winnerSeed: s.winnerSeed,
     lastWinner: s.lastWinner,
     opts: { winScore: s.winScore, jolly: s.jolly !== false },
     publicState: () => s,
@@ -10077,8 +10102,10 @@ document.head.append(el("style", {}, `
 .jolly-typed { color: var(--accent); border-bottom: 3px solid var(--accent); padding: 0 3px; min-width: 6ch; display: inline-block; white-space: pre-wrap; }
 .jolly-typed.empty { min-width: 8ch; }
 .typing .rail-block { display: none; }
-.jolly-won { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.65); cursor: pointer; }
-.jolly-won img { width: min(72vw, calc((100svh - 80px) * 5 / 7)); aspect-ratio: 5 / 7; border-radius: 14px; }
+.jolly-won { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: rgba(0,0,0,.65); cursor: pointer; }
+.jolly-cap { margin: 0; max-width: min(86vw, 360px); font-size: 14px; line-height: 1.4; text-align: center; color: #fff; }
+.jolly-cap b { color: var(--accent); }
+.jolly-won img { width: min(72vw, calc((100svh - 230px) * 5 / 7)); aspect-ratio: 5 / 7; border-radius: 14px; }
 .jolly-word { display: inline-block; }
 .jolly-crown { display: inline-block; width: 1.1em; height: .7em; margin-right: 4px; vertical-align: .15em; }
 .jolly-crown svg { width: 100%; height: 100%; display: block; }
@@ -10952,6 +10979,9 @@ body:has(.sheet-bg) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px
 .jb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .jb-title { color: var(--accent); }
 .jb-count { font-variant-numeric: tabular-nums; }
+.jb-help { margin: 0 0 6px; font-size: 12.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-tip { margin: 0; font-size: 12.5px; line-height: 1.3; color: var(--muted); text-align: center; }
+.rail-tip b { color: var(--accent); font-weight: 800; }
 .jb-row { display: flex; align-items: stretch; gap: 8px; }
 .jolly-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 10px 14px; font: inherit; font-size: 16px; border-radius: var(--r-m); border: 2px solid var(--accent); background: var(--paper); color: var(--fg); }
 .jolly-input::placeholder { color: var(--muted); opacity: 1; }

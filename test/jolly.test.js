@@ -90,3 +90,30 @@ test("rimescolare la mano conserva il jolly", () => {
   g.awardJolly(judge); // no-op, già assegnato
   assert.equal(g.jollyHolder, judge);
 });
+
+test("il jolly vinto è la prima carta della mano, e resta la prima dopo la pesca e dopo il cambio mano", () => {
+  const g = setup();
+  const judge = g.judge.id;
+  g.awardJolly(judge);
+  assert.equal(g.player(judge).hand[0], JOLLY, "appena vinto, è in testa");
+  const others = g.players.filter((p) => p.id !== judge);
+  for (const p of others) g.play(p.id, [p.hand[0]]);
+  g.pick(judge, 0);
+  g.nextRound();
+  assert.equal(g.player(judge).hand[0], JOLLY, "dopo la pesca del turno dopo è ancora in testa");
+  // Cambio mano: il jolly resta e resta il primo.
+  assert.notEqual(g.judge.id, judge, "il Re è cambiato: chi aveva il jolly può rispondere e cambiare mano");
+  assert.ok(g.canReshuffle(judge));
+  g.reshuffleHand(judge);
+  assert.equal(g.player(judge).hand[0], JOLLY);
+  assert.equal(g.player(judge).hand.filter((x) => x !== JOLLY).length, 10);
+});
+
+test("la mano che il giocatore vede mette il jolly per primo", () => {
+  const g = setup();
+  const judge = g.judge.id;
+  g.awardJolly(judge);
+  const view = g.publicState(judge).players.find((p) => p.id === judge).hand;
+  assert.equal(view[0].jolly, true);
+  assert.equal(view.length, 11);
+});

@@ -145,6 +145,7 @@ export class Game {
     this.pickedIndex = null;
     /** @type {string|null} */
     this.winner = null;
+    this.winnerSeed = null;   // numero a caso (0..1) estratto una volta a fine partita: sceglie la frase della schermata di vittoria, uguale per tutti
     /** @type {string|null} */
     this.twist = null;         // il round speciale del turno in corso (vedi TWISTS), o null
     this.twistDry = 0;         // quanti turni normali di fila dopo il primo: alzano la probabilità del round speciale, così non passano partite senza
@@ -407,7 +408,7 @@ export class Game {
     if (this.submissions.size >= this.players.length - 1) return [];
     const p = this.player(playerId);
     this.jollyHolder = playerId;
-    p.hand.push(JOLLY);
+    p.hand.unshift(JOLLY);   // è la prima carta della mano: chi la riceve la vede subito
     return [{ type: "jolly", playerId }];
   }
 
@@ -540,6 +541,7 @@ export class Game {
     const top = this.players.reduce((a, b) => (b.score > a.score ? b : a));
     if (top.score >= this.opts.winScore) {
       this.winner = top.id;
+      this.winnerSeed = this.rng();
       this.phase = "over";
       return { type: "gameOver", winnerId: top.id, score: top.score };
     }
@@ -663,7 +665,7 @@ export class Game {
       submissions: [...this.submissions].map(([id, cards]) => [id, [...cards]]),
       revealOrder: [...this.revealOrder],
       lastWinner: this.lastWinner, lastWinCards: this.lastWinCards ? [...this.lastWinCards] : null,
-      peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner,
+      peek: this.peek, compare: this.compare, selected: this.selected, pickedIndex: this.pickedIndex, winner: this.winner, winnerSeed: this.winnerSeed,
       twist: this.twist, twistDry: this.twistDry, lastSteal: this.lastSteal ? { ...this.lastSteal } : null,
       fastId: this.fastId, lastFast: this.lastFast ? { ...this.lastFast } : null,
       jollyHolder: this.jollyHolder, jollyTexts: [...this.jollyTexts],
@@ -697,7 +699,7 @@ export class Game {
     g.submissions = new Map(snap.submissions);
     g.revealOrder = [...snap.revealOrder];
     g.lastWinner = snap.lastWinner ?? null; g.lastWinCards = snap.lastWinCards ?? null;
-    g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null;
+    g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null; g.winnerSeed = typeof snap.winnerSeed === "number" ? snap.winnerSeed : null;
     g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.fastId = snap.fastId ?? null; g.lastFast = snap.lastFast ?? null;
     g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts);
@@ -744,6 +746,7 @@ export class Game {
       mine: forPlayerId ? this.submissions.get(forPlayerId)?.map((id) => this.cardTextFor(forPlayerId, id)) ?? null : null,
       jollyHolder: this.jollyHolder,
       winner: this.winner,
+      winnerSeed: this.winner ? this.winnerSeed : null,
     };
   }
 }
