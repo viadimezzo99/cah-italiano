@@ -38,6 +38,8 @@ export interface GameOptions {
   /** Round speciali: 0 mai, 1 ogni tanto, 2 spesso. */
   twists?: number;
   twistKinds?: string[] | null;
+  /** Lampo: chi risponde per primo e poi vince il turno prende 2 punti. */
+  fast?: boolean;
   rng?: () => number;
   pool?: CardPool;
 }

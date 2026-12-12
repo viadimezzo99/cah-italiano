@@ -8,6 +8,7 @@ const ROOM_MAX_PLAYERS = 10;
 // Gli avatar (volti nelle schede dei giocatori): ognuno ne ha uno, diverso dagli altri finché ce ne sono. Il numero è quello di AVATARS nella pagina.
 const ROOM_AVATARS = 8;
 const ROOM_WIN_SCORES = [3, 5, 8];
+const ROOM_ANSWER_TIMES = [0, 30, 60, 90, 120];   // secondi per rispondere o scegliere, a scelta dell'ospite (0 = senza limite)
 const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // niente I, L, O, 0, 1
 const ROOM_PAUSE_MS = 4000;
 // Lunghezza massima del nome di un giocatore (profilo, partita locale, stanza, amici): lo stesso limite ovunque, così entra sempre nelle schede.
@@ -83,6 +84,10 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
   const rooms = new Map();
   const NOTICE_KEEP = 8;
 
+  // Il tempo per rispondere o scegliere è una regola della stanza: lo sceglie l'ospite nella sala d'attesa (0 = senza limite).
+  // Finché non sceglie vale quello con cui è nato l'ospite (answerSeconds).
+  const answerOf = (/** @type {any} */ room) => room.answerChoice ?? answerSeconds;
+
   // Avvisi per tutti i giocatori ("X ha lasciato la stanza", "X è rientrato"): viaggiano nello stato, ognuno ha un numero crescente,
   // così chi li ha già visti non li rivede. Il testo lo compone il telefono: qui c'è solo il tipo e il nome.
   function notice(room, kind, player) {
@@ -107,7 +112,10 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       code: room.code,
       you: player.id,
       hostId: room.hostId,
-      turnSeconds: answerSeconds,   // 0 = nessun limite per rispondere
+      turnSeconds: answerOf(room),   // 0 = nessun limite per rispondere (lo sceglie l'ospite)
+      win: room.winChoice ?? room.winScore ?? 5,   // punti per vincere (scelta dell'ospite per la prossima partita)
+      decks: room.decksInfo ?? null,    // i mazzi scelti dall'ospite, in numeri (quanti, bianche, nere): solo per il riepilogo di chi aspetta
+      fast: room.fastChoice === true,   // Lampo: chi risponde per primo e vince prende 2 punti (scelta dell'ospite, la vedono tutti)
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
       twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
@@ -157,7 +165,8 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     room.timer = null;
     room.timerFor = null;
     if (!g || !turnSeconds) return;
-    const ms = { playing: answerSeconds * 1000, judging: answerSeconds * 1000, roundEnd: ROOM_PAUSE_MS }[g.phase];   // senza limite per rispondere (0) resta la pausa tra i round
+    const secs = answerOf(room);
+    const ms = { playing: secs * 1000, judging: secs * 1000, roundEnd: ROOM_PAUSE_MS }[g.phase];   // senza limite per rispondere (0) resta la pausa tra i round
     if (!ms) return;
     const { phase, round } = g;
     room.timerFor = { game: g, phase, round };
@@ -171,7 +180,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
           // Un giocatore senza carte sufficienti non blocca gli altri.
           for (const p of g.players) {
             if (p.id === g.judge.id || g.submissions.has(p.id)) continue;
-            try { g.autoPlay(p.id); } catch { /* questo giocatore resta in attesa */ }
+            try { g.autoPlay(p.id, true); } catch { /* questo giocatore resta in attesa */ }
           }
         } else if (phase === "judging") {
           g.autoPick();
@@ -257,6 +266,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     const deck = mergeCustom(base ? cards : { white: [], black: [] }, custom);
     if (!deck.black.length || !deck.white.length) throw new Error("I mazzi scelti non hanno carte nere e bianche");
     room.winScore = winScore;
+    room.winChoice = winScore;
     room.custom = custom;
     room.jolly = jolly;
     room.base = base;
@@ -267,7 +277,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       // Un bot ha l'umorismo del suo personaggio (quello del suo avatar): vedi humor.js.
       room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, humor: p.isBot ? personaFor(p.avatar).humor : undefined })),
       deck,
-      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1, twistKinds: room.twistKinds ?? null },
+      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1, twistKinds: room.twistKinds ?? null, fast: room.fastChoice === true },
     );
     room.game.start();
     afterChange(room);
@@ -277,7 +287,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
   function maybeAutoStart(room) {
     if (room.game || !room.winScore) return;
     const seated = room.players.filter((p) => p.conn || p.isBot);
-    if (seated.length >= ROOM_MIN_PLAYERS && seated.every((p) => p.isBot || p.ready)) startGame(room, room.winScore, room.custom, room.jolly, room.base !== false);
+    if (seated.length >= ROOM_MIN_PLAYERS && seated.every((p) => p.isBot || p.ready)) startGame(room, room.winChoice ?? room.winScore, room.custom, room.jollyChoice !== false, room.base !== false);   // le regole cambiate nella lobby dopo la partita contano
   }
 
   // L'avatar scelto da chi entra (il suo profilo) se è libero, altrimenti il primo libero; finiti quelli liberi si riparte da capo.
@@ -455,7 +465,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può avviare");
         if (room.game) throw new Error("La partita è già iniziata");
         if (room.players.length < ROOM_MIN_PLAYERS) throw new Error(`Servono almeno ${ROOM_MIN_PLAYERS} giocatori`);
-        const winScore = ROOM_WIN_SCORES.includes(msg.winScore) ? msg.winScore : 5;
+        const winScore = ROOM_WIN_SCORES.includes(msg.winScore) ? msg.winScore : room.winChoice ?? 5;
         startGame(room, winScore, msg.custom, typeof msg.jolly === "boolean" ? msg.jolly : room.jollyChoice !== false, msg.base !== false);
         return;
       }
@@ -583,6 +593,43 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         broadcast(room);
         return;
       }
+      case "setWin": {
+        // Quanti punti servono per vincere: lo sceglie l'ospite nella lobby (viaggia anche con l'avvio), lo vedono tutti.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare i punti per vincere");
+        if (room.game) throw new Error("La partita è già in corso");
+        room.winChoice = ROOM_WIN_SCORES.includes(msg.winScore) ? msg.winScore : 5;
+        broadcast(room);
+        return;
+      }
+      case "setTime": {
+        // Quanto tempo hanno i giocatori per rispondere (e il Re per scegliere): lo sceglie l'ospite nella lobby, lo vedono tutti. 0 = senza limite.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare il tempo");
+        if (room.game) throw new Error("La partita è già in corso");
+        room.answerChoice = ROOM_ANSWER_TIMES.includes(msg.seconds) ? msg.seconds : 0;
+        broadcast(room);
+        return;
+      }
+      case "setDecks": {
+        // L'ospite dice quanti mazzi e quante carte ha scelto (i mazzi veri viaggiano all'avvio): serve solo al riepilogo degli altri.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può dirlo");
+        if (room.game) return;
+        const n = (v, hi) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), hi) : 0);
+        room.decksInfo = { n: n(msg.n, 99), w: n(msg.w, 99999), b: n(msg.b, 99999) };
+        broadcast(room);
+        return;
+      }
+      case "setFast": {
+        // Modalità Lampo: chi risponde per primo e poi vince prende 2 punti (altrimenti niente). La sceglie l'ospite nella lobby.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare questa regola");
+        if (room.game) throw new Error("La partita è già in corso");
+        room.fastChoice = msg.fast === true;
+        broadcast(room);
+        return;
+      }
       case "setJolly": {
         // Nella lobby l'ospite sceglie se la prossima partita avrà la regola del jolly: lo vedono tutti.
         const { room, player } = requireRoom(conn);
@@ -661,6 +708,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       players: room.players.map((p) => ({ id: p.id, name: p.name, token: p.token ?? null, net: p.net ?? null, ready: !!p.ready, isBot: !!p.isBot,
         avatar: p.avatar ?? 0, stats: p.stats ?? null, uid: p.uid ?? null, awayAt: p.awayAt ?? null, left: !!p.left })),
       jollyChoice: room.jollyChoice !== false, reshufflesChoice: room.reshufflesChoice ?? null, twistsChoice: room.twistsChoice ?? null, twistKinds: room.twistKinds ?? null,
+      answerChoice: room.answerChoice ?? null, fastChoice: room.fastChoice === true, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null,
       winScore: room.winScore ?? null, custom: room.custom ?? null, jolly: room.jolly !== false, base: room.base !== false,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },
       game: room.game ? room.game.snapshot() : null,
@@ -684,6 +732,10 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     if (snap.reshufflesChoice != null) room.reshufflesChoice = snap.reshufflesChoice;
     if (snap.twistsChoice != null) room.twistsChoice = snap.twistsChoice;
     if (snap.twistKinds != null) room.twistKinds = snap.twistKinds;
+    if (ROOM_ANSWER_TIMES.includes(snap.answerChoice)) room.answerChoice = snap.answerChoice;
+    if (snap.fastChoice === true) room.fastChoice = true;
+    if (ROOM_WIN_SCORES.includes(snap.winChoice)) room.winChoice = snap.winChoice;
+    if (snap.decksInfo && typeof snap.decksInfo === "object") room.decksInfo = { n: snap.decksInfo.n | 0, w: snap.decksInfo.w | 0, b: snap.decksInfo.b | 0 };
     if (snap.winScore) { room.winScore = snap.winScore; room.custom = snap.custom; room.jolly = snap.jolly !== false; room.base = snap.base !== false; }
     if (snap.game) {
       const deck = mergeCustom(snap.base !== false ? cards : { white: [], black: [] }, snap.custom);
@@ -722,6 +774,9 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         players: room.players.length, max: ROOM_MAX_PLAYERS,
         started: !!room.game,                     // partita in corso (o finita e non ancora chiusa): non si entra
         locked: room.visibility === "private",    // serve la password
+        time: answerOf(room),                     // secondi per rispondere (0 = senza limite)
+        fast: room.fastChoice === true,           // Lampo acceso
+        win: room.winChoice ?? room.winScore ?? 5, // punti per vincere
       };
     },
     // Rimanda lo stato a tutti i telefoni collegati (dopo che la rete dell'ospite è tornata).

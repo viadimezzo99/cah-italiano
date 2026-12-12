@@ -223,6 +223,32 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Prove**: `test/room_presence.test.js` (perdita e ritorno, avvisi, interruzione, istantanea che passa per JSON); la prova a più telefoni (finto Firebase condiviso) simula
   chiusura e riapertura dell'app di ospite e host.
 
+## Sala d'attesa: regole della stanza, tempo e Lampo
+
+La sala d'attesa mostra a **tutti** un riepilogo "Come si gioca" (`ruleSummary` in `tools/app.js`): otto riquadri (Vittoria, Tempo, Lampo, Jolly, Cambia mano, Round speciali, Carte, Stanza), uno per
+regola, aggiornati dal vivo; quello di Lampo si accende in arancione quando è attivo e sotto compare la spiegazione. Un tocco su un riquadro **spiega la regola** a chi gioca; all'ospite apre il gruppo
+che la cambia. L'ospite le regola in **quattro gruppi** a fisarmonica (`ruleGroup`, uno aperto per volta, lo stato sta in `lobbyGroup` perché la sala si ridisegna a ogni cambiamento): **Partita** (vittoria,
+tempo, Lampo), **Regole di gioco** (jolly, cambia mano, round speciali e quali), **Carte** (i mazzi) e **Stanza** (nome, pubblica/privata). Messaggi dell'ospite, tutti validi solo prima della partita:
+`setWin` (3/5/8; vale anche per il nuovo giro dopo una partita), `setTime`, `setFast`, `setDecks` (solo numeri: quanti mazzi e quante carte, per il riquadro Carte degli altri), oltre ai già esistenti
+`setJolly`, `setReshuffles`, `setTwists`, `setTwistKinds`, `setVisibility`. Stanno nello stato (`win`, `turnSeconds`, `fast`, `decks`, …), nella fotografia della stanza (`answerChoice`, `fastChoice`,
+`winChoice`, `decksInfo`) e nella riga dell'elenco delle stanze (`time`, `fast`, `win`: tre pillole "5 punti · Senza limite · ⚡ Lampo" sotto il nome, ripulite da `cleanLobby`).
+Su 320 px le icone piccole dei riquadri spariscono per lasciare spazio alle etichette; il tempo ha "Nessun limite" a tutta riga e 30 s / 60 s / 90 s / 2 min sotto.
+
+- **Tempo** (`ROOM_ANSWER_TIMES` = 0, 30, 60, 90, 120 secondi): vale per rispondere e per scegliere. Di default **senza limite** (`answerSeconds: 0` in `startHosting`); se l'ospite ne sceglie uno,
+  a scadenza il motore gioca una carta a caso per chi non ha risposto (`autoPlay(id, true)`) e sceglie a caso per il Re (`autoPick`). Un valore non previsto torna a "senza limite". La pausa tra
+  i round (4 s) c'è sempre.
+- **Lampo** (`fast`, solo online): il primo che risponde, **se poi vince il turno, prende 2 punti invece di 1** (`FAST_BONUS` = 1 in più); se non vince non prende nulla; chi vince senza essere il più veloce
+  prende il punto di sempre. Si somma a "Punto doppio" (2 + 1 = 3). Il più veloce lo decide l'ordine d'arrivo delle risposte (`Game.fastId`); una giocata automatica a tempo scaduto non conta (`play(…, { late })`),
+  quella di un bot sì. Chi ha risposto per primo lo sa subito (`fastMine`: "⚡ Hai risposto per primo…"); **al Re non si dice** chi è, e a turno concluso lo sanno tutti (`fastResult`, un avviso:
+  "⚡ Lampo! … 2 punti" oppure "… era il più veloce, ma non ha vinto: niente bonus"). Spento, il motore non tiene traccia di nulla e le partite restano identiche a prima.
+- **Prove**: `test/room_rules.test.js` (punti, tempo, Lampo nel motore e nella stanza, snapshot, elenco, mazzi).
+
+## Carta jolly: scrivere il testo
+
+Chi gioca il jolly scrive il testo in una **barra fissa in cima allo schermo** (`jollyKeyboard` in `tools/app.js`: titolo "Il tuo jolly", contatore n/80, campo di testo da 16 px, "Fatto"), non più in un
+campo nascosto: la tastiera del telefono non può coprirla e il testo si vede mentre lo si scrive, anche sulla carta nera (che finché è vuota mostra un riquadro tratteggiato "scrivi qui"). La barra sta
+fuori dall'albero che si ridisegna a ogni stato, quindi non perde il fuoco né la bozza (`jollyDraft`), e si chiude da sola se il jolly non serve più. Prove: `test/jolly_input.test.js`.
+
 ## Stanze pubbliche e private
 
 Chi crea una stanza sceglie se è **Pubblica** (entra chiunque la veda) o **Privata** (serve la password). Entrambe compaiono nell'elenco "Stanze pubbliche e private" della
@@ -305,9 +331,9 @@ Per avere il percorso pulito si può aggiungere, accanto alla regola di `rooms` 
 ## Decisioni aperte
 
 - Punteggio per la vittoria: le regole non lo fissano; ora è 8 di default, configurabile.
-- Timeout e scelta casuale: implementati come `autoPlay` e `autoPick` e disponibili nella stanza (`turnSeconds` / `answerSeconds` di `createRoomHost`), ma **l'app online non li usa**: nessun limite di tempo
-  per rispondere o per scegliere (`answerSeconds: 0` in `startHosting`), nessuno gioca al posto di chi è lento. Resta solo la pausa di 4 secondi tra un round e l'altro. Se qualcuno non torna, l'ospite può
-  interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Per rimettere un limite basta `answerSeconds: 60`.
+- Timeout e scelta casuale: `autoPlay` e `autoPick` ci sono, ma di default la stanza online è **senza limite di tempo** (`answerSeconds: 0` in `startHosting`): nessuno gioca al posto di chi è lento. L'ospite può
+  scegliere 30 / 60 / 90 secondi o 2 minuti dalla sala d'attesa (`setTime`, vedi sopra). Resta sempre la pausa di 4 secondi tra un round e l'altro. Se qualcuno non torna, l'ospite può
+  interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Possibile estensione, non fatta: giocare in automatico solo per chi è scollegato.
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
 

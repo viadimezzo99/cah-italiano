@@ -2503,41 +2503,48 @@ function scheduleLocalBots() {
 
 // Una volta per turno: la mano viene sostituita con 10 carte nuove. Le carte selezionate spariscono con la mano.
 
-// Campo nascosto che apre la tastiera: il testo si vede direttamente sulla carta nera, mentre si scrive.
-// Esiste solo mentre si scrive il jolly: un campo di testo sempre presente (anche invisibile e di un pixel) può essere
-// "agganciato" da un tocco vicino, e la tastiera compariva toccando sotto le carte. Per questo si crea al bisogno, non
-// riceve i tocchi (pointer-events: none) e se prende il focus senza che l'abbiamo chiesto lo lascia subito.
+// Casella di testo del jolly: una barra vera, visibile, fissata in cima allo schermo (la tastiera sta in basso e non la copre mai), con il campo,
+// il conteggio dei caratteri e "Fatto". Il testo compare anche sulla carta nera, mentre si scrive. Sta fuori da #app, così ridisegnare la
+// partita (arriva uno stato, risponde un bot) non toglie il campo né fa sparire la tastiera. Compare quando si tocca il jolly in mano e sparisce
+// quando lo si toglie, si risponde o il turno cambia; il testo scritto resta in jollyDraft finché il jolly è scelto.
+/** @type {HTMLElement|null} */
+let jollyBar = null;
 /** @type {HTMLInputElement|null} */
 let jollyKeys = null;
-let jollyWanted = false;   // il focus è stato chiesto da noi (tocco sulla carta jolly)
 function jollyKeyboard() {
-  if (!jollyKeys) {
+  if (!jollyBar) {
     const k = document.createElement("input");
     k.type = "text";
     k.maxLength = JOLLY_MAX;
     k.autocomplete = "off";
     k.autocapitalize = "sentences";
-    k.tabIndex = -1;
+    k.enterKeyHint = "done";
+    k.placeholder = "Scrivi qui quello che vuoi…";
     k.setAttribute("aria-label", "Testo del jolly");
-    k.className = "jolly-keys";
-    k.addEventListener("input", () => { jollyDraft = k.value; updateJollyPreview(); });
-    k.addEventListener("focus", () => { if (!jollyWanted) { k.blur(); return; } app.classList.add("typing"); });
-    // Finito di scrivere (tastiera chiusa): il campo sparisce; il testo resta in jollyDraft.
-    k.addEventListener("blur", () => { app.classList.remove("typing"); jollyWanted = false; setTimeout(() => { if (jollyKeys === k && document.activeElement !== k) closeJollyKeyboard(); }, 0); });
-    document.body.append(k);
+    k.className = "jolly-input";
+    const count = el("span", { class: "jb-count" }, `${jollyDraft.length}/${JOLLY_MAX}`);
+    k.addEventListener("input", () => { jollyDraft = k.value; count.textContent = `${k.value.length}/${JOLLY_MAX}`; updateJollyPreview(); });
+    k.addEventListener("focus", () => { app.classList.add("typing"); });
+    k.addEventListener("blur", () => { app.classList.remove("typing"); });
+    k.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); k.blur(); } });
+    jollyBar = el("div", { class: "jolly-bar", role: "group", "aria-label": "Scrivi il jolly" },
+      el("div", { class: "jb-head" }, el("span", { class: "jb-title" }, "Il tuo jolly"), count),
+      el("div", { class: "jb-row" }, k,
+        el("button", { type: "button", class: "jb-done", onclick: () => k.blur() }, "Fatto")));
+    document.body.append(jollyBar);
     jollyKeys = k;
   }
-  return jollyKeys;
+  return /** @type {HTMLInputElement} */ (jollyKeys);
 }
 function openJollyKeyboard() {
-  jollyWanted = true;
   const k = jollyKeyboard();
   k.value = jollyDraft;
-  k.focus();
+  const c = jollyBar?.querySelector(".jb-count");
+  if (c) c.textContent = `${jollyDraft.length}/${JOLLY_MAX}`;
+  k.focus();   // il tocco sul jolly dà il permesso di aprire la tastiera; se non si aprisse, basta toccare la casella
 }
 function closeJollyKeyboard() {
-  jollyWanted = false;
-  if (jollyKeys) { const k = jollyKeys; jollyKeys = null; k.blur(); k.remove(); }   // prima il blur, così la tastiera si chiude
+  if (jollyBar) { const b = jollyBar; const k = jollyKeys; jollyBar = null; jollyKeys = null; k?.blur(); b.remove(); }   // prima il blur, così la tastiera si chiude
   app.classList.remove("typing");
 }
 // Aggiorna la carta nera a ogni tasto: il testo si adatta alla lunghezza.
@@ -2864,6 +2871,19 @@ function twistBanner(s) {
       el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph)),
     el("div", { class: "tw-pop", role: "status", onclick: closeTwist }, el("b", {}, t.name), el("small", {}, rule)));
 }
+// Lampo (solo online, se l'ospite l'ha acceso): chi risponde per primo lo sa subito, tutti sanno com'è finita a turno concluso.
+function fastMineTag(/** @type {any} */ s) {
+  return s.fastMine ? el("b", { class: "fast-me" }, " ⚡ Hai risposto per primo: se vinci prendi 2 punti.") : null;
+}
+function fastResultToast(/** @type {any} */ s, /** @type {string} */ myId) {
+  const f = s.fastResult;
+  if (!online || !s.fast || !f) return;
+  const who = s.players.find((/** @type {any} */ p) => p.id === f.id);
+  const me = f.id === myId;
+  toast(f.won
+    ? (me ? "⚡ Lampo! Sei stato il più veloce e hai vinto: 2 punti" : `⚡ Lampo! ${who?.name ?? "Il più veloce"} era il più veloce e ha vinto: 2 punti`)
+    : (me ? "⚡ Eri il più veloce, ma non hai vinto: niente bonus" : `⚡ ${who?.name ?? "Il più veloce"} era il più veloce, ma non ha vinto: niente bonus`));
+}
 // "Turno 7": solo la scritta, discreta. Le partite finiscono quando qualcuno arriva al punteggio, quindi il totale dei turni non si conosce.
 function turnTag(s, cls) {
   return el("span", { class: cls, role: "status", "aria-label": `Turno ${s.round}` }, `Turno ${s.round}`);
@@ -3081,7 +3101,7 @@ function dropRoundIntro(fade = false) {
 }
 // Tutto ciò che sta sopra la partita fuori dal suo disegno: da togliere quando si esce dalla partita.
 /** @param {boolean} [fade] */
-function dropGameOverlays(fade = false) { dropCurtain(); dropRoundIntro(fade); }
+function dropGameOverlays(fade = false) { dropCurtain(); dropRoundIntro(fade); closeJollyKeyboard(); }
 /** Esegue `fn` quando il velo è chiuso del tutto (subito se non c'è un velo che si sta chiudendo). @param {() => void} fn */
 function veilWhenClosed(fn) {
   if (veil && !veil.full) veil.waiting.push(fn); else fn();
@@ -3258,7 +3278,7 @@ function render() {
     note = el("p", { class: "hidden-msg" }, `${s.players.find((p) => p.id === s.judgeId)?.name ?? "Il Re"} sta scegliendo…`);
     mainCard = comboRow(s, s.selected, false);
   } else if (s.phase === "judging") {
-    note = el("p", { class: "hidden-msg" }, `${game.judge.name} sta leggendo le risposte…`);
+    note = el("p", { class: "hidden-msg" }, `${game.judge.name} sta leggendo le risposte…`, fastMineTag(s));
     if (!isJudge) { mainCard = comboRow(s, null, false, s.peek ?? -1); }
   } else if (s.phase === "roundEnd") {
     const last = game.lastWinner ? game.player(game.lastWinner) : null;
@@ -3267,6 +3287,7 @@ function render() {
       if (!online && !practice && !last.isBot) bumpStat("rounds");
       recordWin(s, last.name);
       Sound.play("win");
+      fastResultToast(s, me.id);
     }
     note = null;
     // In locale il round successivo parte da solo; online lo fa il server. In entrambi i casi il velo si chiude negli ultimi istanti della pausa.
@@ -3278,7 +3299,7 @@ function render() {
   } else if (s.phase === "playing" && !me.hasPlayed) {
     note = null;   // niente istruzioni in primo piano: la carta nera stessa dice quando è pronta
   } else if (me.hasPlayed) {
-    note = el("p", { class: "hidden-msg" }, "Risposta confermata. Aspetta gli altri giocatori.");
+    note = el("p", { class: "hidden-msg" }, "Risposta confermata. Aspetta gli altri giocatori.", fastMineTag(s));
   }
 
   // Carta nera in cima. Nella vista "tutte e tre" del Re compare solo quando ha scelto una risposta,
@@ -3310,7 +3331,7 @@ function render() {
         blk.append(ctrl);
       }
     }
-  }
+  } else if (jollyBar || jollyDraft) { jollyDraft = ""; closeJollyKeyboard(); }   // giudizio, Memory o fine: il jolly non si scrive più
 
   // Al buio: la prima volta che la domanda si vede (inizio del giudizio) la carta si scopre con un piccolo giro.
   if (blindNow) blindRound = s.round;
@@ -3616,7 +3637,7 @@ function dropFocus() {
 // né il jolly mentre si scrive. Si chiama dove la pagina cambia schermata (menu, sala d'attesa, partita).
 function dropStrayFocus() {
   const ae = document.activeElement;
-  if (ae && !ae.closest(".sheet-bg") && !ae.classList.contains("jolly-keys")) dropFocus();
+  if (ae && !ae.closest(".sheet-bg") && !ae.closest(".jolly-bar")) dropFocus();
 }
 
 // Pulsante che non può ancora partire: sembra spento ma si tocca, e al tocco scrive sul pulsante perché (e non parte).
@@ -3674,7 +3695,8 @@ function publishLobby(force = false) {
   if (!fbDb || !hostRoom || !hostCode) return;
   const info = hostRoom.info(hostCode);
   if (!info) return;
-  const entry = { title: info.title, host: info.host, avatar: info.avatar, players: info.players, max: info.max, started: info.started ? 1 : 0, locked: info.locked ? 1 : 0 };
+  const entry = { title: info.title, host: info.host, avatar: info.avatar, players: info.players, max: info.max, started: info.started ? 1 : 0, locked: info.locked ? 1 : 0,
+    time: info.time, fast: info.fast ? 1 : 0, win: info.win };
   const sig = JSON.stringify(entry);
   if (!force && sig === lobbySig) return;
   lobbySig = sig;
@@ -4221,6 +4243,9 @@ function cleanLobby(/** @type {any} */ raw, now = serverNow()) {
       max: n(e.max, 10, 1, 10),
       started: !!Number(e.started),
       locked: !!Number(e.locked),
+      time: TIME_CHOICES.some(([, v]) => v === Number(e.time)) ? Number(e.time) : 0,   // regole in breve (le scrive chiunque: si accettano solo i valori previsti)
+      fast: !!Number(e.fast),
+      win: ROOM_WINS.includes(Number(e.win)) ? Number(e.win) : 5,
     });
   }
   // Prima quelle in cui si può entrare, poi le piene, in fondo quelle già iniziate.
@@ -4238,7 +4263,7 @@ function roomRow(/** @type {any} */ r) {
   const closed = r.started || full;
   const state = r.started ? "Partita in corso · non accessibile" : full ? "Stanza piena" : "In attesa di giocatori";
   return el("button", { type: "button", class: "room-row" + (closed ? " closed" : "") + (r.locked ? " locked" : ""), "aria-disabled": String(closed),
-    "aria-label": `${r.title}, ${r.players} su ${r.max}, ${state}${r.locked ? ", privata" : ""}`,
+    "aria-label": `${r.title}, ${r.players} su ${r.max}, ${state}${r.locked ? ", privata" : ""}, ${r.win} punti, ${r.time ? `${r.time} secondi` : "senza limite di tempo"}${r.fast ? ", Lampo" : ""}`,
     onclick: () => {
       if (r.started) { toast("La partita è già iniziata: la stanza non è accessibile."); return; }
       if (full) { toast("La stanza è piena."); return; }
@@ -4251,7 +4276,10 @@ function roomRow(/** @type {any} */ r) {
     el("span", { class: "rr-t" },
       el("b", {}, r.title),
       el("small", {}, `${r.host ? `${r.host} · ` : ""}${r.code}`),
-      el("small", { class: "rr-s" }, state)),
+      el("small", { class: "rr-s" }, state),
+      // Le regole in breve, per scegliere la stanza prima di entrare: punti per vincere, tempo, Lampo.
+      el("span", { class: "rr-tags", "aria-hidden": "true" },
+        el("i", {}, `${r.win} punti`), el("i", {}, r.time ? timeShort(r.time) : "Senza limite"), r.fast ? el("i", { class: "on" }, "⚡ Lampo") : null)),
     el("span", { class: "rr-n" },
       r.locked ? el("span", { class: "rr-lock", title: "Privata: serve la password" }, svgNode(LOCK_SVG)) : null,
       el("span", { class: "rr-c" }, `${r.players}/${r.max}`)));
@@ -4498,7 +4526,7 @@ let lobbyPrivPending = false;   // l'ospite ha toccato "Privata" ma non ha ancor
 // Nome della stanza e pubblica/privata: li cambia l'ospite (valgono per chi entra dopo), gli altri li leggono.
 function roomSettingsBox(/** @type {any} */ st, isHost) {
   const vis = st.visibility === "private" ? "private" : "public";
-  if (!isHost) {
+  if (!isHost) {   // gli altri leggono il riquadro «Stanza» del riepilogo
     return el("p", { class: "hidden-msg" }, `${st.title ? `${st.title} · ` : ""}${vis === "private" ? "Stanza privata (con password)" : "Stanza pubblica"}`);
   }
   const shown = lobbyPrivPending ? "private" : vis;
@@ -4523,6 +4551,94 @@ function roomSettingsBox(/** @type {any} */ st, isHost) {
     el("span", { class: "label", style: "margin-top:6px" }, "Chi può entrare"), box);
 }
 
+// ---- Sala d'attesa: le regole della stanza -----------------------------------------------------------------------------------
+// Tutti vedono "Come si gioca" (un riquadro per regola, aggiornato dal vivo); l'ospite le cambia in quattro gruppi che si aprono uno alla volta.
+const ROOM_WINS = [3, 5, 8];
+const TIME_CHOICES = /** @type {[string, number][]} */ ([["Nessun limite", 0], ["30 s", 30], ["60 s", 60], ["90 s", 90], ["2 min", 120]]);   // come ROOM_ANSWER_TIMES in room.js
+const timeShort = (/** @type {number} */ s) => (s === 0 ? "Nessuno" : s >= 120 ? "2 min" : `${s} s`);
+const timeHint = (/** @type {number} */ s) => (s
+  ? `Chi non risponde entro ${timeShort(s)} gioca una carta a caso; se il Re non sceglie in tempo, decide la sorte.`
+  : "Nessuno ha fretta: il turno aspetta tutti. Se qualcuno sparisce, l'ospite può interrompere la partita.");
+const FAST_RULE = "Chi risponde per primo, se poi vince il turno, prende 2 punti invece di 1. Se non vince, niente. Chi vince senza essere il più veloce prende 1 punto come sempre.";
+const fastHint = (/** @type {boolean} */ on) => (on ? FAST_RULE : "Spento: ogni turno vale 1 punto, per chi vince.");
+const jollyHint = (/** @type {boolean} */ on) => (on ? "Il Re che finisce il Memory prima che tutti abbiano risposto vince il jolly: una carta su cui si scrive quello che si vuole."
+  : "Niente jolly: il Memory del Re non assegna nulla.");
+const LOBBY_ICON = (/** @type {string} */ inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const I_TROPHY = LOBBY_ICON('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4.5v1A3.5 3.5 0 0 0 8 10.5M16 6h3.5v1a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 13v4M8 20h8M9.5 17h5"/>');
+const I_CLOCK = LOBBY_ICON('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.6M9.5 3h5"/>');
+const I_BOLT = LOBBY_ICON('<path d="M13 2.5 5.5 13.5H11l-1 8 7.5-11H12z"/>');
+const I_STAR = LOBBY_ICON('<path d="m12 3.2 2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.6l6-.9z"/>');
+const I_SHUFFLE = LOBBY_ICON('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>');
+const I_SPARK = LOBBY_ICON('<path d="M11 3c.6 4.6 2.9 6.9 7.5 7.5C13.9 11.1 11.6 13.4 11 18c-.6-4.6-2.9-6.9-7.5-7.5C8.1 9.9 10.4 7.6 11 3z"/><path d="M19 15v5M16.5 17.5h5"/>');
+const I_DECKS = LOBBY_ICON('<rect x="8" y="4" width="12" height="16" rx="2.5"/><path d="M4.5 8v10A2.5 2.5 0 0 0 7 20.5"/>');
+const I_GLOBE = LOBBY_ICON('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3.2 3.4 3.2 13.6 0 17M12 3.5c-3.2 3.4-3.2 13.6 0 17"/>');
+const I_LOCK = LOBBY_ICON('<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+let lobbyGroup = "";   // il gruppo di regole aperto (uno solo): sopravvive ai ridisegni della sala, che arrivano a ogni cambiamento
+let decksSent = "";    // l'ultima fotografia dei mazzi mandata alla stanza (per non ripeterla)
+
+/** Una riga per regola, nell'ordine in cui si leggono: è il riepilogo che vedono tutti. */
+function ruleTiles(/** @type {any} */ st) {
+  const win = ROOM_WINS.includes(st.win) ? st.win : 5, t = Number(st.turnSeconds) || 0, fast = !!st.fast, jolly = st.jolly !== false;
+  const rs = st.reshuffles ?? 3, tw = st.twists ?? 1, priv = st.visibility === "private";
+  const d = st.decks && Number.isFinite(st.decks.n) ? st.decks : null;
+  return [
+    { key: "win", group: "game", icon: I_TROPHY, label: "Vittoria", value: `${win} punti`, hint: `Vince chi arriva per primo a ${win} punti.` },
+    { key: "time", group: "game", icon: I_CLOCK, label: "Tempo", value: t ? timeShort(t) : "Senza limite", hint: timeHint(t) },
+    { key: "fast", group: "game", icon: I_BOLT, label: "Lampo", value: fast ? "Acceso" : "Spento", on: fast, hint: fastHint(fast) },
+    { key: "jolly", group: "rules", icon: I_STAR, label: "Jolly", value: jolly ? "Sì" : "No", hint: jollyHint(jolly) },
+    { key: "reshuffle", group: "rules", icon: I_SHUFFLE, label: "Cambia mano", value: rs === 0 ? "Mai" : rs >= 99 ? "A ogni turno" : `${rs} a testa`, hint: reshuffleHint(rs) },
+    { key: "twists", group: "rules", icon: I_SPARK, label: "Round speciali", value: tw === 0 ? "Mai" : tw >= 2 ? "Spesso" : "Ogni tanto", hint: twistHint(tw, st.twistKinds) },
+    { key: "decks", group: "cards", icon: I_DECKS, label: "Carte", value: d ? `${d.n} ${d.n === 1 ? "mazzo" : "mazzi"}` : "Mazzi dell'ospite",
+      hint: d ? `${nBianche(d.w)} · ${nNere(d.b)}. Li sceglie l'ospite.` : "I mazzi li sceglie l'ospite." },
+    { key: "room", group: "room", icon: priv ? I_LOCK : I_GLOBE, label: "Stanza", value: priv ? "Privata" : "Pubblica",
+      hint: `${st.title ? `${st.title} · ` : ""}${priv ? "Serve la password per entrare." : "Chiunque può entrare finché la partita non è iniziata."}` },
+  ];
+}
+
+function ruleSummary(/** @type {any} */ st, isHost) {
+  const tiles = ruleTiles(st);
+  const grid = el("div", { class: "rule-grid", role: "list", "aria-label": "Come si gioca in questa stanza" }, tiles.map((r) => el("button", {
+    type: "button", role: "listitem", class: "rule-tile" + (r.on ? " on" : ""), "data-rule": r.key, "aria-label": `${r.label}: ${r.value}`,
+    onclick: () => {
+      Sound.play("tap");
+      // L'ospite arriva subito al gruppo che la cambia; gli altri leggono in una riga cosa vuol dire.
+      if (isHost) { lobbyGroup = r.group; render(); requestAnimationFrame(() => app.querySelector(`.rg[data-g="${r.group}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }
+      else toast(r.hint);
+    } },
+    el("span", { class: "rule-h" }, el("span", { class: "rule-i" }, svgNode(r.icon)), el("small", { class: "rule-l" }, r.label)),
+    el("b", { class: "rule-v" }, r.value))));
+  return el("div", { class: "rules-card" },
+    el("span", { class: "label" }, "Come si gioca"),
+    grid,
+    st.fast ? el("p", { class: "rule-note" }, el("b", {}, "⚡ Lampo. "), FAST_RULE) : null,
+    isHost ? null : el("p", { class: "hidden-msg" }, "Le regole le sceglie l'ospite. Tocca un riquadro per leggerla."));
+}
+
+/** Un gruppo di regole dell'ospite: intestazione con icona e titolo, il contenuto si apre al tocco (uno alla volta). */
+function ruleGroup(key, title, sub, icon, body) {
+  const open = lobbyGroup === key;
+  return el("section", { class: "rg" + (open ? " open" : ""), "data-g": key },
+    el("button", { type: "button", class: "rg-head", "aria-expanded": String(open), onclick: () => { lobbyGroup = open ? "" : key; render(); } },
+      el("span", { class: "rule-ic" }, svgNode(icon)),
+      el("span", { class: "rg-t" }, el("b", {}, title), el("small", {}, sub)),
+      el("span", { class: "rg-chev", "aria-hidden": "true" }, "›")),
+    open ? el("div", { class: "rg-body" }, ...body) : null);
+}
+
+const segRow = (/** @type {[string, any][]} */ choices, /** @type {any} */ current, /** @type {(v: any) => void} */ set, cls = "seg") =>
+  el("div", { class: cls }, choices.map(([label, v]) => el("button", { type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
+
+/** I mazzi scelti dall'ospite in numeri (quanti, carte bianche e nere): la stanza li passa a tutti per il riepilogo. */
+function sendDecksInfo(/** @type {any} */ st) {
+  if (!hostRoom) return;
+  const t = deckTotals();
+  const mine = { n: t.decks, w: t.w, b: t.b };
+  const sig = `${st.code}:${mine.n}:${mine.w}:${mine.b}`;
+  if (sig === decksSent || (st.decks && st.decks.n === mine.n && st.decks.w === mine.w && st.decks.b === mine.b)) { decksSent = sig; return; }
+  decksSent = sig;
+  netSend({ type: "setDecks", ...mine });
+}
+
 function renderLobby() {
   dropStrayFocus();
   document.body.classList.remove("in-game");   // dopo una partita interrotta o finita si è in sala d'attesa: niente finestra "Partita in corso"
@@ -4537,21 +4653,41 @@ function renderLobby() {
   const me = st.players.find((p) => p.id === online.you);
   const total = st.players.length;
   const ok = total >= 3;
-  const seg = [3, 5, 8].map((n) => el("button", {
-    type: "button", "aria-pressed": String(onlineWin === n),
-    onclick: () => { onlineWin = n; render(); },
-  }, `${n} punti`));
   // Mazzi: li sceglie l'ospite con le stesse tessere del locale. Il Base, se spento, viaggia nel messaggio di avvio.
   const problemNow = () => (!ok ? `Servono almeno 3 giocatori (ora ${total})` : deckProblemShort());
   const startBtn = el("button", { type: "button", class: "primary", "aria-live": "polite",
-    onclick: () => { const why = problemNow(); if (why) nudge(startBtn, why); else netSend({ type: "start", winScore: onlineWin, custom: customPayload(), base: !!loadCustom().baseUse }); } }, "Avvia partita");
+    onclick: () => { const why = problemNow(); if (why) nudge(startBtn, why); else netSend({ type: "start", winScore: ROOM_WINS.includes(st.win) ? st.win : 5, custom: customPayload(), base: !!loadCustom().baseUse }); } }, "Avvia partita");
   setBlocked(startBtn, !!problemNow());
-  const deckBox = isHost ? deckPicker(() => setBlocked(startBtn, !!problemNow())) : null;
+  if (isHost) sendDecksInfo(st);
   const jollyNow = st.jolly !== false;   // scelta dell'ospite: la vedono tutti
-  const jollySeg = [["Sì", true], ["No", false]].map(([label, v]) => el("button", {
-    type: "button", "aria-pressed": String(jollyNow === v),
-    onclick: () => netSend({ type: "setJolly", jolly: v }),
-  }, label));
+  const fastNow = !!st.fast, timeNow = Number(st.turnSeconds) || 0, winNow = ROOM_WINS.includes(st.win) ? st.win : 5;
+  const rs = st.reshuffles ?? 3, tw = st.twists ?? 1;
+  // Le regole, in gruppi: cosa conta per vincere, regole di gioco, mazzi, stanza.
+  const groups = isHost ? el("div", { class: "rule-groups" },
+    ruleGroup("game", "Partita", "Vittoria, tempo e Lampo", I_TROPHY, [
+      el("span", { class: "label" }, "Vittoria · punti per vincere"),
+      segRow(ROOM_WINS.map((n) => /** @type {[string, any]} */ ([`${n} punti`, n])), winNow, (v) => netSend({ type: "setWin", winScore: v })),
+      el("span", { class: "label" }, "Tempo per rispondere"),
+      segRow(TIME_CHOICES, timeNow, (v) => netSend({ type: "setTime", seconds: v }), "seg time"),
+      el("p", { class: "hidden-msg" }, timeHint(timeNow)),
+      el("span", { class: "label" }, "Lampo · il più veloce vale doppio"),
+      segRow([["Spento", false], ["Acceso", true]], fastNow, (v) => netSend({ type: "setFast", fast: v })),
+      el("p", { class: "hidden-msg" }, fastHint(fastNow))]),
+    ruleGroup("rules", "Regole di gioco", "Jolly, cambia mano e round speciali", I_SPARK, [
+      el("span", { class: "label" }, "Jolly · il Re lo vince con il Memory"),
+      segRow([["Sì", true], ["No", false]], jollyNow, (v) => netSend({ type: "setJolly", jolly: v })),
+      el("p", { class: "hidden-msg" }, jollyHint(jollyNow)),
+      el("span", { class: "label" }, "Cambia mano · carte nuove"),
+      reshuffleSeg(rs, (v) => netSend({ type: "setReshuffles", reshuffles: v })),
+      el("p", { class: "hidden-msg" }, reshuffleHint(rs)),
+      el("span", { class: "label" }, "Round speciali · una regola diversa"),
+      twistSeg(tw, (v) => netSend({ type: "setTwists", twists: v })),
+      tw > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
+      el("p", { class: "hidden-msg" }, twistHint(tw, st.twistKinds))]),
+    ruleGroup("cards", "Carte", "Quali mazzi entrano", I_DECKS, [
+      deckPicker(() => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(st); })]),
+    ruleGroup("room", "Stanza", "Nome e chi può entrare", I_GLOBE, [roomSettingsBox(st, true)]),
+  ) : null;
   app.replaceChildren(
     el("section", { class: "setup" },
       lobbyHead(),
@@ -4578,20 +4714,8 @@ function renderLobby() {
             isHost && p.isBot ? el("button", { type: "button", class: "pl-x", "aria-label": `Togli ${p.name}`, onclick: () => netSend({ type: "removeBot", id: p.id }) }, "✕")
               : isHost && p.id !== online.you ? el("button", { type: "button", class: "pl-x", "aria-label": `Espelli ${p.name}`, onclick: () => askKick(p) }, "✕") : null);
         })),
-        roomSettingsBox(st, isHost),
-        isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Vittoria") : null,
-        isHost ? el("div", { class: "seg" }, seg) : null,
-        isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Cambia mano · carte nuove") : null,
-        isHost ? reshuffleSeg(st.reshuffles ?? 3, (v) => netSend({ type: "setReshuffles", reshuffles: v })) : null,
-        el("p", { class: "hidden-msg" }, isHost ? reshuffleHint(st.reshuffles ?? 3) : `Cambia mano: ${reshuffleName(st.reshuffles ?? 3)}. ${reshuffleHint(st.reshuffles ?? 3)}`),
-        isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Round speciali · una regola diversa") : null,
-        isHost ? twistSeg(st.twists ?? 1, (v) => netSend({ type: "setTwists", twists: v })) : null,
-        isHost && (st.twists ?? 1) > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
-        el("p", { class: "hidden-msg" }, isHost ? twistHint(st.twists ?? 1, st.twistKinds) : `Round speciali: ${twistName(st.twists ?? 1)}. ${twistHint(st.twists ?? 1, st.twistKinds)}`),
-        isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Carte · quali mazzi entrano") : null,
-        deckBox,
-        isHost ? el("span", { class: "label", style: "margin-top:6px" }, "Jolly · il Re lo vince con il Memory") : null,
-        isHost ? el("div", { class: "seg" }, jollySeg) : el("p", { class: "hidden-msg" }, `Jolly: ${jollyNow ? "sì" : "no"}`),
+        ruleSummary(st, isHost),
+        groups,
         // Dopo una partita la stanza resta aperta: ognuno si dichiara pronto, e quando lo sono tutti si ricomincia.
         me ? el("button", { type: "button", class: me.ready ? "ghost" : "primary", onclick: () => netSend({ type: "ready" }) },
           me.ready ? "Pronto: aspetto gli altri" : "Sono pronto") : null,
@@ -4960,7 +5084,6 @@ document.head.append(el("style", {}, `
 .jolly-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .jolly-typed { color: var(--accent); border-bottom: 3px solid var(--accent); padding: 0 3px; min-width: 6ch; display: inline-block; white-space: pre-wrap; }
 .jolly-typed.empty { min-width: 8ch; }
-.jolly-keys { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; z-index: -1; }
 .typing .rail-block { display: none; }
 .jolly-won { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.65); cursor: pointer; }
 .jolly-won img { width: min(72vw, calc((100svh - 80px) * 5 / 7)); aspect-ratio: 5 / 7; border-radius: 14px; }

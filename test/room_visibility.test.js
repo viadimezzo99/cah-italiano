@@ -40,7 +40,7 @@ test("SHA-256 sincrono uguale a quello di Node, e l'impronta cambia con il codic
 test("per default la stanza è pubblica: entra chiunque e la riga dell'elenco non chiede password", () => {
   const { host, a, code } = lobby();
   assert.equal(a.last("state").visibility, "public");
-  assert.deepEqual(host.info(code), { title: "Stanza di Alice", host: "Alice", avatar: host.info(code).avatar, players: 1, max: 10, started: false, locked: false });
+  assert.deepEqual(host.info(code), { title: "Stanza di Alice", host: "Alice", avatar: host.info(code).avatar, players: 1, max: 10, started: false, locked: false, time: 0, fast: false, win: 5 });
   const b = phone(host, "net-b");
   host.handle(b.conn, { type: "join", code, name: "Bruno" });
   assert.equal(b.last("joined").type, "joined");
