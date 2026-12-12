@@ -677,7 +677,7 @@ function openProfile() {
     lookBox.replaceChildren(card, ...pickers);
   };
   paintLook();
-  const goalsBtn = el("button", { type: "button", class: "friends-btn", onclick: () => { close(); openGoals(); } },
+  const goalsBtn = el("button", { type: "button", class: "goals-btn", onclick: () => { close(); openGoals(); } },
     el("span", { class: "fb-text" }, el("b", {}, "Obiettivi"), el("small", {}, `${goalsDone(p)} di ${GOALS.length} sbloccati · premi per la tua scheda`)),
     el("span", { class: "fr-chev", "aria-hidden": "true" }, "›"));
   bg = openSheet({

@@ -701,7 +701,7 @@ button.botpick.used .bp-face { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mu
 .uid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .uid-btns button { min-width: 0; }
 /* Riga "Amici" (profilo e schermata Online): titolo, riassunto, richieste da guardare e freccia. */
-button.friends-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 14px; min-height: 56px; }
+button.friends-btn, button.goals-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 14px; min-height: 56px; }
 .fb-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .fb-text b { font-size: 16px; }
 .fb-text small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
