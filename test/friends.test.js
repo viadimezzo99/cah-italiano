@@ -259,8 +259,10 @@ test("l'app manda il proprio ID quando crea o entra in una stanza, e ogni riga d
   // Una sola scheda per ogni profilo: amici, richieste, ricerca, picker degli inviti, sala d'attesa.
   assert.ok((app.match(/openUserCard\(/g) ?? []).length >= 5, "la scheda completa (definizione + elenco amici, inviti, scheda in partita, sala d'attesa)");
   assert.ok(!/function openFriendCard/.test(app), "la vecchia scheda (solo record) non c'è più");
-  // Con un foglio aperto un avviso non copre i pulsanti in fondo.
-  assert.match(readFileSync(new URL("tools/design-v2.css", root), "utf8"), /body:has\(\.sheet-bg\) \.toast/);
+  // Gli avvisi stanno in alto (sotto la barra di sistema) e lasciano passare i tocchi: non coprono i pulsanti in fondo né quelli del foglio aperto.
+  const css = readFileSync(new URL("tools/design-v2.css", root), "utf8");
+  assert.match(css, /\.notices \{ position: fixed;[^}]*top: calc\(env\(safe-area-inset-top, 0px\) \+ 10px\)[^}]*pointer-events: none;/);
+  assert.ok(!/\.toast \{[^}]*bottom:/.test(css), "nessun avviso sta più in basso");
 });
 
 test("nomi: al massimo 12 caratteri ovunque, spazi ripuliti, emoji intere", () => {

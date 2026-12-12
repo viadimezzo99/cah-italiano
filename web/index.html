@@ -5794,11 +5794,10 @@ function checkGoals(quiet = false) {
   if (!quiet) announceGoals(fresh);
 }
 function announceGoals(/** @type {typeof GOALS} */ list) {
-  const text = list.length === 1
-    ? `🏆 Obiettivo sbloccato: ${list[0].name} · ${rewardText(list[0].reward)}`
-    : `🏆 ${list.length} obiettivi sbloccati: i premi sono nel tuo profilo`;
+  const title = list.length === 1 ? "Obiettivo sbloccato" : `${list.length} obiettivi sbloccati`;
+  const text = list.length === 1 ? `${list[0].name} · ${rewardText(list[0].reward)}` : "I premi sono nel tuo profilo";
   // Dopo gli avvisi della partita (fine round, Lampo), che prendono lo stesso posto.
-  setTimeout(() => { Sound.play("pair"); toast(text); }, 1500);
+  setTimeout(() => { Sound.play("pair"); toast(text, "goal", title); }, 1500);
 }
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
 function tintFrom(img, card) {
@@ -6003,7 +6002,7 @@ function openProfile() {
         return el("button", { type: "button", class: "chip" + (ok ? "" : " locked"), "aria-pressed": String(look[LOOK_KEY[kind]] === r.id),
           ...(ok ? {} : { "aria-disabled": "true", "aria-label": `${r.name}, bloccato` }),
           onclick: () => {
-            if (!ok) { toast(`Si sblocca con «${goal?.name ?? "un obiettivo"}»: ${goal?.text ?? ""}`); return; }
+            if (!ok) { toast(goal?.text ?? "", "lock", `Ancora bloccato: ${goal?.name ?? "un obiettivo"}`); return; }
             const z = loadProfile();
             saveProfile({ ...z, look: { ...z.look, [LOOK_KEY[kind]]: r.id } });
             Sound.play("tap");
@@ -6250,9 +6249,9 @@ function handleMail(/** @type {any} */ m) {
   if (r.state !== before) setFriends(r.state);
   for (const s of r.send) sendMail(s.to, s.type);
   const nm = m.name || before.friends[m.from]?.name || "Un giocatore";
-  if (m.type === "req" && r.state.incoming[m.from] && !before.incoming[m.from]) toast(`${nm} ti chiede l'amicizia`);
-  else if ((m.type === "acc" || m.type === "req") && r.state.friends[m.from] && !before.friends[m.from]) toast(`${nm} e tu siete amici`);
-  else if (m.type === "rm" && before.friends[m.from] && !r.state.friends[m.from]) toast(`${nm} ti ha tolto dagli amici`);
+  if (m.type === "req" && r.state.incoming[m.from] && !before.incoming[m.from]) toast(`${nm} ti chiede l'amicizia`, "friend");
+  else if ((m.type === "acc" || m.type === "req") && r.state.friends[m.from] && !before.friends[m.from]) toast(`${nm} e tu siete amici`, "friend");
+  else if (m.type === "rm" && before.friends[m.from] && !r.state.friends[m.from]) toast(`${nm} ti ha tolto dagli amici`, "friend");
   if (r.invite) showInvite(r.invite);
 }
 /** Spedisce una lettera nella posta di `to`. false se la rete non c'è proprio. */
@@ -6279,8 +6278,8 @@ async function lookupUser(/** @type {string} */ id) {
 function friendDo(/** @type {"request"|"accept"|"decline"|"cancel"|"remove"} */ action, /** @type {string} */ id, who = { name: "", avatar: 0 }) {
   const me = myUser().id, st = getFriends();
   const r = action === "request" ? friendActions.request(st, me, id, who) : friendActions[action](st, me, id);
-  if (r.error) { toast(r.error); return false; }
-  if (r.send.length && !fbDb) { toast("Serve la connessione."); return false; }
+  if (r.error) { toast(r.error, "warn"); return false; }
+  if (r.send.length && !fbDb) { toast("Serve la connessione.", "warn"); return false; }
   setFriends(r.state);
   for (const s of r.send) sendMail(s.to, s.type);
   return true;
@@ -6372,11 +6371,11 @@ function relationButtons(/** @type {string} */ id, /** @type {{name: string, ava
   const rel = relationOf(getFriends(), id);
   const name = who.name || "Il giocatore";
   const b = (/** @type {string} */ label, /** @type {string} */ cls, /** @type {() => void} */ fn) => el("button", { type: "button", class: cls, onclick: fn }, label);
-  if (rel === "none") return [b("Aggiungi agli amici", "primary", () => { if (friendDo("request", id, who)) { toast("Richiesta inviata: aspetta che la accetti."); done(); } })];
+  if (rel === "none") return [b("Aggiungi agli amici", "primary", () => { if (friendDo("request", id, who)) { toast("Richiesta inviata: aspetta che la accetti.", "ok"); done(); } })];
   if (rel === "incoming") return [
     el("p", { class: "hidden-msg" }, `${name} ti ha chiesto l'amicizia.`),
     el("div", { class: "fr-pair" },
-      b("Accetta", "primary", () => { if (friendDo("accept", id)) { toast(`${name} e tu siete amici`); done(); } }),
+      b("Accetta", "primary", () => { if (friendDo("accept", id)) { toast(`${name} e tu siete amici`, "friend"); done(); } }),
       b("Rifiuta", "ghost", () => { if (friendDo("decline", id)) done(); }))];
   if (rel === "outgoing") return [
     el("p", { class: "hidden-msg" }, "Richiesta inviata: la vede quando apre l'app."),
@@ -6517,7 +6516,7 @@ function openFriends() {
       kids.push(el("span", { class: "label" }, `Richieste ricevute (${inc.length})`));
       for (const [id, e] of inc) kids.push(row(id, e, null, `ID ${formatUserId(id)}`, [], [
         el("div", { class: "fr-pair" },
-          el("button", { type: "button", class: "primary sm", onclick: () => { if (friendDo("accept", id)) toast(`${e.name || "Il giocatore"} e tu siete amici`); } }, "Accetta"),
+          el("button", { type: "button", class: "primary sm", onclick: () => { if (friendDo("accept", id)) toast(`${e.name || "Il giocatore"} e tu siete amici`, "friend"); } }, "Accetta"),
           el("button", { type: "button", class: "ghost sm", onclick: () => friendDo("decline", id) }, "Rifiuta"))]));
     }
     if (out.length) {
@@ -6560,11 +6559,11 @@ function openFriends() {
 /** Invita un amico nella stanza che ospito (se è in sala d'attesa). L'invito dura pochi minuti e arriva se ha l'app aperta. */
 function inviteFriend(/** @type {string} */ id) {
   const info = hostRoom && hostCode ? hostRoom.info(hostCode) : null;
-  if (!info || info.started) { toast("Puoi invitare finché la partita non è iniziata."); return false; }
-  if (!sendMail(id, "inv", { code: hostCode, title: info.title, locked: info.locked ? 1 : 0 })) { toast("Serve la connessione."); return false; }
+  if (!info || info.started) { toast("Puoi invitare finché la partita non è iniziata.", "warn"); return false; }
+  if (!sendMail(id, "inv", { code: hostCode, title: info.title, locked: info.locked ? 1 : 0 })) { toast("Serve la connessione.", "warn"); return false; }
   invitedNow().add(id);
   const f = getFriends().friends[id];
-  toast(`Invito mandato${f?.name ? ` a ${f.name}` : ""}: lo vede se ha l'app aperta.`);
+  toast(`Invito mandato${f?.name ? ` a ${f.name}` : ""}: lo vede se ha l'app aperta.`, "ok");
   for (const repaint of [...userCardUIs]) repaint();
   return true;
 }
@@ -6605,7 +6604,7 @@ function openInvitePicker() {
 
 /** Mi hanno invitato in una stanza (solo da un amico, fresco): si può entrare o lasciar perdere. */
 function showInvite(/** @type {any} */ inv) {
-  if (online || inGame()) { toast(`${inv.name} ti invita nella stanza ${inv.code}`); return; }
+  if (online || inGame()) { toast(`${inv.name} ti invita nella stanza ${inv.code}`, "friend"); return; }
   Sound.play("tap");
   let bg;
   const close = () => closeSheet(bg);
@@ -6689,7 +6688,7 @@ const twistKindsRow = (current, set) => {
     return el("button", { type: "button", class: "tw-opt", "aria-pressed": String(sel), onclick: () => {
       const next = new Set(on);
       if (sel) next.delete(k); else next.add(k);
-      if (!next.size) { toast("Ne serve almeno uno. Per non averne scegli Mai."); return; }
+      if (!next.size) { toast("Ne serve almeno uno. Per non averne scegli Mai.", "warn"); return; }
       set(TWISTS.filter((x) => next.has(x)));
     } },
       el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph),
@@ -6837,7 +6836,7 @@ function start(over = null) {
     Sound.play("error");
     toast(!deck.black.length
       ? "I mazzi scelti non hanno carte nere: attiva il mazzo base o aggiungi una carta nera."
-      : "I mazzi scelti non hanno carte bianche: attiva il mazzo base o aggiungi delle carte bianche.");
+      : "I mazzi scelti non hanno carte bianche: attiva il mazzo base o aggiungi delle carte bianche.", "warn");
     return;
   }
   localGameSeq++;
@@ -6968,7 +6967,7 @@ function loadCustom() {
 
 function saveCustom(d) {
   try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(d)); }
-  catch { toast("Non riesco a salvare sul telefono"); }
+  catch { toast("Non riesco a salvare sul telefono", "err"); }
 }
 
 const catColor = (name) => CAT_COLOR[name] ?? ORIG_COLOR;
@@ -7024,7 +7023,7 @@ function customPayload() {
     cut = true;
     if (p.white.length > p.black.length) p.white.pop(); else p.black.pop();
   }
-  if (cut) toast("Troppe carte personali: per la partita ne entrano solo alcune");
+  if (cut) toast("Troppe carte personali: per la partita ne entrano solo alcune", "info");
   return p;
 }
 
@@ -7313,7 +7312,7 @@ function openDeckForm(current, done) {
   const close = () => closeSheet(bg);
   const save = () => {
     const name = input.value.replace(/\s+/g, " ").trim().slice(0, 30);
-    if (!name) { toast("Scrivi un nome"); return; }
+    if (!name) { toast("Scrivi un nome", "warn"); return; }
     const x = loadCustom();
     let id = current ? current.id : null;
     if (current) { const k = x.decks.find((y) => y.id === current.id); if (k) k.name = name; }
@@ -7512,7 +7511,7 @@ async function syncShare(force = false) {
     // Codici di una stanza ripresa dopo la chiusura dell'app (la cache era vuota): non servono più.
     for (const c of before) if (!live.has(c)) retractDeckCode(c).catch(() => {});
   } catch (e) {
-    toast(shareError(e));
+    toast(shareError(e), "err");
     stopShare();
     netSend({ type: "setShare", on: false });
   } finally {
@@ -7547,10 +7546,10 @@ function sharedDecksBox(/** @type {any} */ st) {
       try {
         const r = await receiveDeck(d.code);
         Sound.play("saved");
-        toast(`Mazzo «${r.name}» salvato: ${nBianche(r.w)}, ${nNere(r.b)}`);
+        toast(`Mazzo «${r.name}» salvato: ${nBianche(r.w)}, ${nNere(r.b)}`, "ok");
         btn.textContent = "Già sul tuo telefono";
       } catch (e) {
-        toast(shareError(e));
+        toast(shareError(e), "err");
         btn.disabled = false; btn.textContent = "Salva sul mio telefono";
       }
     };
@@ -7564,14 +7563,14 @@ function sharedDecksBox(/** @type {any} */ st) {
 }
 
 async function copyText(text, okMsg, field = null) {
-  try { await navigator.clipboard.writeText(text); toast(okMsg); return; } catch { /* ripiego sotto */ }
+  try { await navigator.clipboard.writeText(text); toast(okMsg, "ok"); return; } catch { /* ripiego sotto */ }
   const box = field ?? el("textarea", { readonly: "", style: "position:fixed;opacity:0;pointer-events:none" });
   if (!field) { box.value = text; document.body.append(box); }
   box.focus(); box.select();
   let ok = false;
   try { ok = document.execCommand("copy"); } catch { ok = false; }
   if (!field) box.remove();
-  toast(ok ? okMsg : "Tieni premuto sul testo, poi copia");
+  toast(ok ? okMsg : "Tieni premuto sul testo, poi copia", ok ? "ok" : "info");
 }
 
 // "Ricevi mazzo": si scrive il codice, il mazzo arriva come mazzo nuovo.
@@ -7589,7 +7588,7 @@ function openReceiveSheet() {
       close();
       cardsView.deck = r.id; cardsView.tab = "white"; cardsView.cat = "Tutte"; cardsView.q = "";
       Sound.play("saved");
-      toast(`Mazzo «${r.name}» ricevuto: ${nBianche(r.w)}, ${nNere(r.b)}`);
+      toast(`Mazzo «${r.name}» ricevuto: ${nBianche(r.w)}, ${nNere(r.b)}`, "ok");
       cardsScreen();
     } catch (e) {
       msg.textContent = shareError(e); msg.classList.add("err");
@@ -7614,7 +7613,7 @@ function openPackSheet(dk, deckId) {
   // Codice per un altro telefono.
   const codeArea = el("div", { class: "code-area" });
   const retract = async (code) => {
-    try { await retractDeckCode(code); toast("Codice ritirato"); showStart(); } catch (e) { toast(shareError(e)); }
+    try { await retractDeckCode(code); toast("Codice ritirato", "ok"); showStart(); } catch (e) { toast(shareError(e), "err"); }
   };
   const showCode = (code) => codeArea.replaceChildren(
     el("div", { class: "code-big", "aria-label": `Codice ${code.split("").join(" ")}` }, code),
@@ -7640,7 +7639,7 @@ function openPackSheet(dk, deckId) {
   const exportBox = el("textarea", { class: "pack-text", rows: "5", readonly: "", "aria-label": "Frasi del mazzo",
     placeholder: "Nessuna carta in questo mazzo" });
   exportBox.value = packText();
-  const copy = () => { if (!exportBox.value) { toast("Il mazzo è vuoto"); return; } copyText(exportBox.value, "Frasi copiate", exportBox); };
+  const copy = () => { if (!exportBox.value) { toast("Il mazzo è vuoto", "warn"); return; } copyText(exportBox.value, "Frasi copiate", exportBox); };
   const long = exportBox.value.length > LONG_TEXT;
   const pasteIn = el("textarea", { class: "pack-text", rows: "5", placeholder: "Una frase per riga\nCon ____ diventa una nera",
     "aria-label": "Frasi da incollare" });
@@ -7941,7 +7940,7 @@ function hideOfficial(id, refresh) {
   const d = loadCustom();
   d.hidden[id] = true;
   saveCustom(d);
-  toast("Carta eliminata");
+  toast("Carta eliminata", "ok");
   refresh();
 }
 
@@ -8061,16 +8060,16 @@ function openCardForm({ card = null, deckId = "senza", done = () => {} } = {}) {
   const save = () => {
     const d = loadCustom();
     let text = normBlanks(txt.value.replace(/\s+/g, " ").trim());
-    if (!text) { toast("Scrivi il testo della carta"); return; }
+    if (!text) { toast("Scrivi il testo della carta", "warn"); return; }
     // Bianca con lo spazio ____: le personali diventano nere, le ufficiali non si possono salvare così.
     if (color === "w" && hasBlank(text)) {
-      if (card && !card.mine) { toast("Le carte bianche non possono avere lo spazio ____: crea una carta nera."); Sound.play("error"); return; }
+      if (card && !card.mine) { toast("Le carte bianche non possono avere lo spazio ____: crea una carta nera.", "warn"); Sound.play("error"); return; }
       color = "b";
-      toast("Ha lo spazio ____: salvata come carta nera.");
+      toast("Ha lo spazio ____: salvata come carta nera.", "info");
     }
     if (color === "b") {
       if (!text.includes("____")) text += " ____";
-      if (text.split("____").length - 1 > 3) { toast("Una carta nera può avere al massimo 3 spazi"); return; }
+      if (text.split("____").length - 1 > 3) { toast("Una carta nera può avere al massimo 3 spazi", "warn"); return; }
     }
     const cat = color === "w" ? catVal : blackCatFor(text);
     // L'umorismo scelto (lettere): undefined = automatico, "" = nessuno. Le nere non ne hanno.
@@ -8132,7 +8131,7 @@ function importLines(text, deckId = "senza") {
     added++;
   }
   saveCustom(d);
-  toast(added === 1 ? "Importata 1 carta" : `Importate ${added} carte`);
+  toast(added === 1 ? "Importata 1 carta" : `Importate ${added} carte`, "ok");
   cardsScreen();
 }
 
@@ -8140,8 +8139,8 @@ function importPack(text, deckId = "senza") {
   const trimmed = String(text).trim();
   if (trimmed && !trimmed.startsWith("{")) { importLines(trimmed, deckId); return; }
   let data;
-  try { data = JSON.parse(text); } catch { toast("Pacchetto non valido"); return; }
-  if (!data || data.formato !== "cah-pacchetto") { toast("Non è un pacchetto di CAH"); return; }
+  try { data = JSON.parse(text); } catch { toast("Pacchetto non valido", "err"); return; }
+  if (!data || data.formato !== "cah-pacchetto") { toast("Non è un pacchetto di CAH", "err"); return; }
   const clean = (list, color) => (Array.isArray(list) ? list : []).slice(0, 300).map((c) => ({
     text: String(c?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
     cat: color === "b" ? blackCatFor(String(c?.text ?? "")) : (validCat(c?.cat, color) ? c.cat : defaultCat(color)),
@@ -8157,7 +8156,7 @@ function importPack(text, deckId = "senza") {
     d.black.push({ ...c, deck: deckId }); added++;
   }
   saveCustom(d);
-  toast(added === 1 ? "Importata 1 carta" : `Importate ${added} carte`);
+  toast(added === 1 ? "Importata 1 carta" : `Importate ${added} carte`, "ok");
   cardsScreen();
 }
 
@@ -8597,8 +8596,8 @@ function fastResultToast(/** @type {any} */ s, /** @type {string} */ myId) {
   const who = s.players.find((/** @type {any} */ p) => p.id === f.id);
   const me = f.id === myId;
   toast(f.won
-    ? (me ? "⚡ Lampo! Sei stato il più veloce e hai vinto: 2 punti" : `⚡ Lampo! ${who?.name ?? "Il più veloce"} era il più veloce e ha vinto: 2 punti`)
-    : (me ? "⚡ Eri il più veloce, ma non hai vinto: niente bonus" : `⚡ ${who?.name ?? "Il più veloce"} era il più veloce, ma non ha vinto: niente bonus`));
+    ? (me ? "Lampo! Sei stato il più veloce e hai vinto: 2 punti" : `Lampo! ${who?.name ?? "Il più veloce"} era il più veloce e ha vinto: 2 punti`)
+    : (me ? "Lampo: eri il più veloce, ma non hai vinto: niente bonus" : `Lampo: ${who?.name ?? "Il più veloce"} era il più veloce, ma non ha vinto: niente bonus`), "fast");
 }
 // "Turno 7": solo la scritta, discreta. Le partite finiscono quando qualcuno arriva al punteggio, quindi il totale dei turni non si conosce.
 function turnTag(s, cls) {
@@ -9355,13 +9354,44 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) flush
 window.addEventListener("pagehide", flushHostSnap);
 
 // Il telefono avvisa così di un problema nativo (per esempio nell'aggiornamento), senza chiudere l'app.
-window.onNativeError = (msg) => toast(msg);
+window.onNativeError = (msg) => toast(msg, "err");
 
-function toast(msg) {
-  for (const old of document.querySelectorAll(".toast")) old.remove();   // un avviso alla volta: l'ultimo prende il posto del precedente, niente avvisi sovrapposti
-  const t = el("div", { class: "toast", role: "status" }, msg);
-  document.body.append(t);
-  setTimeout(() => t.remove(), 3000);
+// ===== Avvisi =====
+// Un solo stile per tutti gli avvisi (toast e avvisi della stanza): scheda con un tondo colorato e l'icona del tipo, in alto sotto la barra di sistema,
+// dove non copre i pulsanti né le carte. Non si tocca (lascia passare i tocchi); resta quanto serve a leggerlo.
+const NTF_ICONS = {
+  ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.8h.01" stroke-width="2.8"/>',
+  warn: '<path d="M12 3.8 21 19.6H3z"/><path d="M12 10v4.2"/><path d="M12 17h.01" stroke-width="2.8"/>',
+  err: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/>',
+  friend: '<circle cx="9.5" cy="8.2" r="3.4"/><path d="M3 20c0-3.5 2.8-6 6.5-6"/><path d="M17 10.5v6M14 13.5h6"/>',
+  net: '<path d="M3 9.2a13 13 0 0 1 18 0M6 12.6a8.6 8.6 0 0 1 12 0M9 16a4.2 4.2 0 0 1 6 0"/><path d="M12 19.4h.01" stroke-width="2.8"/>',
+  exit: '<path d="M14 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h7"/><path d="M11 12h9M17 8.5l3.5 3.5-3.5 3.5"/>',
+};
+/** Il tipo di avviso → il nome del suo disegno (quelli che mancano qui usano il disegno omonimo di NTF_ICONS o di GOAL_ICONS). */
+const NTF_ICON_OF = { goal: "trophy", fast: "bolt" };
+/** Mette un avviso in cima allo schermo. `cls` è "toast" o "notice"; `title` è una riga in grassetto sopra il testo. */
+function showNtf(/** @type {string} */ cls, /** @type {string} */ kind, /** @type {string} */ text, title = "") {
+  let box = document.getElementById("notices");
+  if (!box) { box = el("div", { id: "notices", class: "notices", "aria-live": "polite" }); document.body.append(box); }
+  const name = NTF_ICON_OF[kind] ?? kind;
+  const path = NTF_ICONS[name] ?? GOAL_ICONS[name] ?? NTF_ICONS.info;
+  const icon = svgNode(`<svg ${CAT_ICON_ATTRS}>${path}</svg>`);
+  const n = el("div", { class: `${cls} ntf`, role: "status", "data-k": NTF_ICONS[name] || GOAL_ICONS[name] ? kind : "info" },
+    el("span", { class: "ntf-ic", "aria-hidden": "true" }, icon),
+    el("span", { class: "ntf-t" }, title ? el("b", {}, title) : null, el("span", {}, text)));
+  box.append(n);
+  while (box.children.length > 3) box.firstElementChild?.remove();
+  // Quanto resta: il tempo di leggerlo (più è lungo, più resta).
+  const ms = Math.min(7000, (cls === "toast" ? 2800 : 3400) + (text.length + title.length) * 45);
+  setTimeout(() => { n.classList.add("out"); setTimeout(() => n.remove(), 300); }, ms);
+  return n;
+}
+/** Un avviso: `kind` = ok | info | warn | err | lock | friend | net | goal | fast. Uno alla volta: l'ultimo prende il posto del precedente. */
+function toast(/** @type {string} */ msg, kind = "info", title = "") {
+  for (const old of document.querySelectorAll("#notices .toast")) old.remove();
+  showNtf("toast", kind, msg, title);
 }
 
 // Lascia il campo di testo attivo (se c'è) prima di toglierlo dalla pagina: su Android, se un campo col focus sparisce senza
@@ -9531,7 +9561,7 @@ function connectTo(code) {
     online = null; game = null;
     homeTab = "home";
     setup();
-    toast("L'ospite ha chiuso la stanza.");
+    toast("L'ospite ha chiuso la stanza.", "net");
   });
   base.child("hostAway").on("value", (snap) => {
     if (!online || online.code !== code) return;
@@ -9591,7 +9621,7 @@ function leaveNet() {
     base.child("host").off();
   }
   netBanner("");
-  document.getElementById("notices")?.remove();   // gli avvisi della stanza non restano a schermo dopo l'uscita
+  for (const n of document.querySelectorAll("#notices .notice")) n.remove();   // gli avvisi della stanza non restano a schermo dopo l'uscita (un toast che si sta leggendo sì)
   if (hostRoom) clearHostSnap();
   clearTimeout(resumeTimer); resumeTimer = 0; resumeTries = 0;
   hostRoom = null; hostSelf = null; hostCode = null; hostConns.clear();
@@ -9640,7 +9670,7 @@ async function resumeSaved() {
     online = null; game = null;
     onlineError = "";
     setup();
-    if (msg) toast(msg);
+    if (msg) toast(msg, "net");
   };
   try {
     const snap = await Promise.race([
@@ -9680,6 +9710,7 @@ const NOTICE_TEXT = {
   kicked: (n) => `${n} è stato espulso dalla stanza`,
   short: () => "Restano meno di 3 giocatori: la partita è interrotta",
 };
+const NOTICE_KIND = { joined: "friend", left: "exit", away: "exit", back: "ok", stopped: "warn", kicked: "warn", short: "warn" };
 function showNotices(/** @type {any} */ m, first) {
   const list = Array.isArray(m.notices) ? m.notices : [];
   if (first || noticeSeen < 0) { noticeSeen = list.reduce((x, n) => Math.max(x, n.id), 0); return; }
@@ -9687,16 +9718,11 @@ function showNotices(/** @type {any} */ m, first) {
     if (n.id <= noticeSeen) continue;
     noticeSeen = n.id;
     const text = NOTICE_TEXT[n.kind]?.(n.name);
-    if (text && n.pid !== m.you) pushNotice(text);
+    if (text && n.pid !== m.you) pushNotice(text, NOTICE_KIND[n.kind] ?? "info");
   }
 }
-function pushNotice(/** @type {string} */ text) {
-  let box = document.getElementById("notices");
-  if (!box) { box = el("div", { id: "notices", class: "notices", "aria-live": "polite" }); document.body.append(box); }
-  const n = el("div", { class: "notice", role: "status" }, text);
-  box.append(n);
-  while (box.children.length > 3) box.firstElementChild?.remove();
-  setTimeout(() => { n.classList.add("out"); setTimeout(() => n.remove(), 300); }, 4200);
+function pushNotice(/** @type {string} */ text, kind = "info") {
+  showNtf("notice", kind, text);
   Sound.play("tap");
 }
 
@@ -9711,7 +9737,7 @@ function onMessage(m) {
       game = null;
       onlineError = "";
       setup();
-      toast("Non sei più in quella stanza.");
+      toast("Non sei più in quella stanza.", "net");
       return;
     }
     // Un tentativo di entrare respinto dall'ospite (password, stanza piena, partita iniziata, esclusione): si torna da dove si era partiti.
@@ -9720,11 +9746,11 @@ function onMessage(m) {
       leaveNet();
       online = null; game = null;
       if (m.message === "Password sbagliata") { askRoomPassword(t.code, t.name, t.hadPw ? "Password sbagliata, riprova." : ""); return; }
-      if (joinFrom === "rooms") { homeTab = "rooms"; setup(); toast(m.message); }
+      if (joinFrom === "rooms") { homeTab = "rooms"; setup(); toast(m.message, "warn"); }
       else { onlineError = m.message; onlineMenu(); }
       return;
     }
-    if (online) toast(m.message);
+    if (online) toast(m.message, "warn");
     else { onlineError = m.message; onlineMenu(); }
     return;
   }
@@ -9734,7 +9760,7 @@ function onMessage(m) {
     online = null; game = null;
     homeTab = "home";
     setup();
-    toast("L'ospite ti ha espulso dalla stanza.");
+    toast("L'ospite ti ha espulso dalla stanza.", "err");
     return;
   }
   if (m.type === "joined") {
@@ -9957,9 +9983,9 @@ function startJoin(/** @type {string} */ code, /** @type {string} */ name, pw = 
   onlineError = "";
   joinFrom = from;
   rememberOnlineName(name);
-  toast("Mi collego al server…");
+  toast("Mi collego al server…", "net");
   joinRoom(code, name, pw).catch((err) => {
-    if (from === "rooms") { homeTab = "rooms"; setup(); toast(err.message); }
+    if (from === "rooms") { homeTab = "rooms"; setup(); toast(err.message, "err"); }
     else { onlineError = err.message; onlineMenu(); }
   });
 }
@@ -10009,8 +10035,8 @@ function roomRow(/** @type {any} */ r) {
   return el("button", { type: "button", class: "room-row" + (closed ? " closed" : "") + (r.locked ? " locked" : ""), "aria-disabled": String(closed),
     "aria-label": `${r.title}, ${r.players} su ${r.max}, ${state}${r.locked ? ", privata" : ""}, ${r.win} punti, ${r.time ? `${r.time} secondi` : "senza limite di tempo"}${r.fast ? ", Lampo" : ""}`,
     onclick: () => {
-      if (r.started) { toast("La partita è già iniziata: la stanza non è accessibile."); return; }
-      if (full) { toast("La stanza è piena."); return; }
+      if (r.started) { toast("La partita è già iniziata: la stanza non è accessibile.", "warn"); return; }
+      if (full) { toast("La stanza è piena.", "warn"); return; }
       const name = currentOnlineName();
       if (r.locked) askRoomPassword(r.code, name, "", "rooms");
       else if (name) startJoin(r.code, name, "", "rooms");
@@ -10110,7 +10136,7 @@ function onlinePanel() {
     const pw = newRoomPw.trim();
     if (newRoomVis === "private" && !pwOk(pw)) { nudge(createBtn, PW_RULE); return; }
     onlineError = ""; rememberOnlineName(nameIn.value.trim());
-    toast("Mi collego al server…");
+    toast("Mi collego al server…", "net");
     createRoom(onlineName, { visibility: newRoomVis, pw }).catch((err) => { onlineError = err.message; onlineMenu(); });
   } }, "Crea una stanza");
   return el("div", { class: "panel" },
@@ -10310,7 +10336,7 @@ function roomSettingsBox(/** @type {any} */ st, isHost) {
     () => {},
     "Scrivi la password",
     (pw) => {
-      if (!pwOk(pw)) { toast(PW_RULE); return; }
+      if (!pwOk(pw)) { toast(PW_RULE, "warn"); return; }
       hostPwPlain = pw; lobbyPrivPending = false;
       netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, pw) });
     });
@@ -10371,7 +10397,7 @@ function ruleSummary(/** @type {any} */ st, isHost) {
       Sound.play("tap");
       // L'ospite arriva subito al gruppo che la cambia; gli altri leggono in una riga cosa vuol dire.
       if (isHost) { lobbyGroup = r.group; render(); requestAnimationFrame(() => app.querySelector(`.rg[data-g="${r.group}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }
-      else toast(r.hint);
+      else toast(r.hint, "info");
     } },
     el("span", { class: "rule-h" }, el("span", { class: "rule-i" }, svgNode(r.icon)), el("small", { class: "rule-l" }, r.label)),
     el("b", { class: "rule-v" }, r.value))));
@@ -10468,7 +10494,7 @@ function renderLobby() {
         el("div", { class: "code" }, st.code),
         el("button", { type: "button", class: "ghost", onclick: () => {
           navigator.clipboard?.writeText(st.code).catch(() => {});
-          toast("Codice copiato");
+          toast("Codice copiato", "ok");
         } }, "Copia codice"),
         el("span", { class: "label", style: "margin-top:6px" }, `Giocatori (${total}/10)`),
         el("ul", { class: "plist" }, st.players.map((p) => {
@@ -10516,7 +10542,6 @@ function boot() {
 }
 
 document.head.append(el("style", {}, `
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;z-index:50}
 .code{font-family:var(--card-font,inherit);font-size:44px;letter-spacing:.2em;font-weight:800;text-align:center;padding:8px 0}
 .plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .plist li{display:flex;align-items:center;gap:8px}
@@ -10984,7 +11009,7 @@ document.head.append(el("style", { id: "design-v2" }, `/* ===== Design v2 ======
 }
 /* Colori forzati (Windows, alcuni Android): i bordi e il focus restano visibili. */
 @media (forced-colors: active) {
-  .card, .black, .hcard, .seat, .mini, .dk, .sheet, .toast { border: 1px solid CanvasText; }
+  .card, .black, .hcard, .seat, .mini, .dk, .sheet, .ntf { border: 1px solid CanvasText; }
   :where(button, a, input, textarea):focus-visible { outline: 3px solid Highlight; }
 }
 
@@ -11076,8 +11101,6 @@ body.no-motion button.blocked.shake { animation: none; }
   background: color-mix(in srgb, var(--paper) 60%, transparent);
 }
 
-/* --- Avvisi: sopra i comandi del telefono ------------------------------------------------ */
-.toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); text-align: center; }
 
 /* --- Passaggio del telefono: la riga più lunga ("È il tuo turno", ~6.2 corpi) resta dentro lo schermo ---- */
 .curtain .iw { font-size: min(76px, calc((100vw - 52px) / 6.3)); }
@@ -11595,13 +11618,26 @@ button.tw-opt[aria-pressed="false"] b { color: var(--muted); }
 /* --- Stanza online: giocatore non collegato e avvisi (entra, esce, rientra) ------------------------------------------- */
 .seat.off { opacity: .55; }
 .seat.off .av { filter: grayscale(1); }
-.notices { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px;
-  width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
-.notice { padding: 8px 14px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 600; text-align: center; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .55);
-  animation: notice-in .28s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .3s ease, transform .3s ease; }
-.notice.out { opacity: 0; transform: translateY(-6px); }
-@keyframes notice-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
-body.no-motion .notice { animation: none; transition: none; }
+/* Tutti gli avvisi (toast e avvisi della stanza) hanno lo stesso aspetto: scheda con un tondo colorato e l'icona del tipo, in alto, che lascia passare i tocchi. */
+.notices { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: max-content; max-width: min(440px, calc(100vw - 24px)); pointer-events: none; }
+.ntf { --ntf: #5b6672; --ntf-ink: #fff; display: flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: 100%; padding: 8px 16px 8px 8px; border-radius: 22px; background: var(--fg); color: var(--bg);
+  text-align: left; font-size: 14px; line-height: 1.3; font-weight: 600; box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .65);
+  animation: ntf-in .3s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .3s ease, transform .3s ease; }
+.ntf.out { opacity: 0; transform: translateY(-8px); }
+@keyframes ntf-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+body.no-motion .ntf { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .ntf { animation: none; transition: none; } }
+.ntf-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ntf); color: var(--ntf-ink); }
+.ntf-ic svg { width: 18px; height: 18px; }
+.ntf-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.ntf-t b { font-size: 13px; font-weight: 800; letter-spacing: .01em; }
+.ntf[data-k="ok"] { --ntf: #2a8a5f; }
+.ntf[data-k="warn"] { --ntf: #b9770e; }
+.ntf[data-k="err"] { --ntf: #cf3d36; }
+.ntf[data-k="net"], .ntf[data-k="exit"] { --ntf: #1f8f84; }
+.ntf[data-k="lock"] { --ntf: #6b6560; }
+.ntf[data-k="goal"], .ntf[data-k="fast"], .ntf[data-k="friend"] { --ntf: var(--accent); --ntf-ink: var(--on-accent); }
 
 /* --- Aggiungi un bot: griglia di tondi, uno per personaggio ------------------------------------------------------------ */
 .bot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; margin: 6px 0 4px; }
@@ -11725,8 +11761,6 @@ button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in 
 .rail-ind > i { position: absolute; inset: 0 auto 0 0; width: var(--tw, 44px); border-radius: inherit; background: var(--accent); transform: translateX(var(--tx, 0px)); }
 body.no-motion .rail-ind { transition: none; }
 
-/* Con un foglio aperto l'avviso sta sopra la barra dei pulsanti, non sopra "Chiudi". */
-body:has(.sheet-bg) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
 /* --- Jolly: la casella di testo è vera, sta in cima (la tastiera non la copre) e la carta nera mostra dove va il testo ----------- */
 .jolly-bar { position: fixed; left: 0; right: 0; top: 0; z-index: 65; box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 12px;

@@ -213,6 +213,9 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
   (`lobbyGraceMs`), chi esce di proposito lo libera subito. Una partita non parte se i giocatori collegati sono meno di 3.
 - **Avvisi**: lo stato della stanza porta `notices` (`{id, kind, name, pid}`; `kind` = `joined`, `left`, `away`, `back`, `stopped`). Il client mostra solo quelli più nuovi di
   `noticeSeen`, mai i propri e non rigioca i vecchi al primo stato: "Anna ha lasciato la stanza · può rientrare", "Anna è rientrato", "Anna ha interrotto la partita".
+  **Come si vedono** (tutti gli avvisi dell'app, i `toast(msg, kind, title?)` e questi della stanza, hanno lo stesso aspetto: `showNtf` in `tools/app.js`, stile `.ntf` in `tools/design-v2.css`): una scheda in alto, sotto la barra di sistema, con un tondo colorato e il disegno del tipo
+  (`ok`, `info`, `warn`, `err`, `lock`, `friend`, `net`, `goal`, `fast`, e per la stanza `exit`); l'eventuale `title` è una riga in grassetto. Non prende i tocchi (`pointer-events: none`), quindi non copre pulsanti né carte;
+  resta più a lungo se il testo è lungo (2,8 s + 45 ms a carattere per un toast, 3,4 s per un avviso della stanza, al massimo 7 s); un toast alla volta, al massimo 3 avvisi in pila.
   Quando chiude la stanza l'ospite che la ospita, gli altri ricevono "L'ospite ha chiuso la stanza."
 - **Se cade l'host**: l'app di chi ospita salva ogni poco (e quando va in secondo piano) un'istantanea della stanza e della partita in `cah-host-room`
   (`Game.snapshot()`/`Game.restore()`, `room.snapshot()`/`room.restore()` in `tools/room.js`). Alla riapertura, se è passato meno di 10 minuti, l'identità di rete è la stessa
@@ -329,7 +332,7 @@ con più amici in linea, ha "Invita tutti quelli in linea".
 ## Obiettivi, scheda allenatore e statistiche
 
 **Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 19, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
-all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio («🏆 Obiettivo sbloccato: …» o «N obiettivi sbloccati»).
+all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio (trofeo, «Obiettivo sbloccato» e sotto nome e premio; o «N obiettivi sbloccati»).
 Il profilo (menu → scheda in home → «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 19» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
 
 | Obiettivo | Conta | Premio |

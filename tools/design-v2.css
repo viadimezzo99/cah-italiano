@@ -33,7 +33,7 @@
 }
 /* Colori forzati (Windows, alcuni Android): i bordi e il focus restano visibili. */
 @media (forced-colors: active) {
-  .card, .black, .hcard, .seat, .mini, .dk, .sheet, .toast { border: 1px solid CanvasText; }
+  .card, .black, .hcard, .seat, .mini, .dk, .sheet, .ntf { border: 1px solid CanvasText; }
   :where(button, a, input, textarea):focus-visible { outline: 3px solid Highlight; }
 }
 
@@ -125,8 +125,6 @@ body.no-motion button.blocked.shake { animation: none; }
   background: color-mix(in srgb, var(--paper) 60%, transparent);
 }
 
-/* --- Avvisi: sopra i comandi del telefono ------------------------------------------------ */
-.toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); text-align: center; }
 
 /* --- Passaggio del telefono: la riga più lunga ("È il tuo turno", ~6.2 corpi) resta dentro lo schermo ---- */
 .curtain .iw { font-size: min(76px, calc((100vw - 52px) / 6.3)); }
@@ -644,13 +642,27 @@ button.tw-opt[aria-pressed="false"] b { color: var(--muted); }
 /* --- Stanza online: giocatore non collegato e avvisi (entra, esce, rientra) ------------------------------------------- */
 .seat.off { opacity: .55; }
 .seat.off .av { filter: grayscale(1); }
-.notices { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px;
-  width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
-.notice { padding: 8px 14px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 600; text-align: center; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .55);
-  animation: notice-in .28s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .3s ease, transform .3s ease; }
-.notice.out { opacity: 0; transform: translateY(-6px); }
-@keyframes notice-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
-body.no-motion .notice { animation: none; transition: none; }
+/* Tutti gli avvisi (toast e avvisi della stanza) hanno lo stesso aspetto: scheda con un tondo colorato e l'icona del tipo, in alto, che lascia passare i tocchi. */
+.notices { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: max-content; max-width: min(440px, calc(100vw - 24px)); pointer-events: none; }
+.ntf { --ntf: #5b6672; --ntf-ink: #fff; display: flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: 100%; padding: 8px 16px 8px 8px; border-radius: 22px; background: var(--fg); color: var(--bg);
+  text-align: left; font-size: 14px; line-height: 1.3; font-weight: 600; box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .65);
+  animation: ntf-in .3s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .3s ease, transform .3s ease; }
+.ntf.out { opacity: 0; transform: translateY(-8px); }
+@keyframes ntf-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+body.no-motion .ntf { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .ntf { animation: none; transition: none; } }
+.ntf-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ntf); color: var(--ntf-ink); }
+.ntf-ic svg { width: 18px; height: 18px; }
+.ntf-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.ntf-t b { font-size: 14px; font-weight: 800; letter-spacing: .01em; }
+.ntf-t b + span { font-size: 13px; font-weight: 500; opacity: .88; }
+.ntf[data-k="ok"] { --ntf: #2a8a5f; }
+.ntf[data-k="warn"] { --ntf: #b9770e; }
+.ntf[data-k="err"] { --ntf: #cf3d36; }
+.ntf[data-k="net"], .ntf[data-k="exit"] { --ntf: #1f8f84; }
+.ntf[data-k="lock"] { --ntf: #6b6560; }
+.ntf[data-k="goal"], .ntf[data-k="fast"], .ntf[data-k="friend"] { --ntf: var(--accent); --ntf-ink: var(--on-accent); }
 
 /* --- Aggiungi un bot: griglia di tondi, uno per personaggio ------------------------------------------------------------ */
 .bot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; margin: 6px 0 4px; }
@@ -774,8 +786,6 @@ button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in 
 .rail-ind > i { position: absolute; inset: 0 auto 0 0; width: var(--tw, 44px); border-radius: inherit; background: var(--accent); transform: translateX(var(--tx, 0px)); }
 body.no-motion .rail-ind { transition: none; }
 
-/* Con un foglio aperto l'avviso sta sopra la barra dei pulsanti, non sopra "Chiudi". */
-body:has(.sheet-bg) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
 /* --- Jolly: la casella di testo è vera, sta in cima (la tastiera non la copre) e la carta nera mostra dove va il testo ----------- */
 .jolly-bar { position: fixed; left: 0; right: 0; top: 0; z-index: 65; box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 12px;
