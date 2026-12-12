@@ -20,7 +20,7 @@ const PROFILE_COUNTERS = {
 };
 
 // Premi: titoli, cornici e sfondi. L'id vuoto è quello di partenza (sempre disponibile). Le cornici e gli sfondi sono disegnati in design-v2.css
-// (classi fr-<id> e bg-<id>): qui c'è solo il nome.
+// (attributi data-fr=<id> e data-bg=<id>, nello stile dell'app: carta nera/bianca, inchiostro, arancio): qui c'è solo il nome. Gli id non cambiano mai (sono salvati nel profilo).
 const LOOK_TITLES = [
   { id: "", name: "Nessun titolo" },
   { id: "esordiente", name: "Ancora innocente" },
@@ -51,23 +51,23 @@ const LOOK_FRAMES = [
   { id: "bronzo", name: "Bronzo" },
   { id: "argento", name: "Argento" },
   { id: "oro", name: "Oro" },
-  { id: "fulmine", name: "Fulmine" },
-  { id: "rete", name: "Rete" },
-  { id: "diamante", name: "Diamante" },
-  { id: "rovi", name: "Rovi" },
-  { id: "neon", name: "Neon" },
-  { id: "ghiaccio", name: "Ghiaccio" },
+  { id: "fulmine", name: "Lampo" },
+  { id: "rete", name: "Tagliando" },
+  { id: "diamante", name: "Carta bianca" },
+  { id: "rovi", name: "Nastro" },
+  { id: "neon", name: "Insegna" },
+  { id: "ghiaccio", name: "Angoli" },
 ];
 const LOOK_BGS = [
   { id: "", name: "In tinta" },
   { id: "brace", name: "Brace" },
-  { id: "notte", name: "Notte" },
-  { id: "aurora", name: "Aurora" },
-  { id: "fuoco", name: "Fuoco" },
-  { id: "tramonto", name: "Tramonto" },
-  { id: "ciliegia", name: "Ciliegia" },
-  { id: "abisso", name: "Abisso" },
-  { id: "giungla", name: "Giungla" },
+  { id: "notte", name: "Carta nera" },
+  { id: "aurora", name: "Quaderno" },
+  { id: "fuoco", name: "Pericolo" },
+  { id: "tramonto", name: "Fotocopia" },
+  { id: "ciliegia", name: "Sugo" },
+  { id: "abisso", name: "Catrame" },
+  { id: "giungla", name: "Muffa" },
 ];
 const LOOK_KINDS = { title: LOOK_TITLES, frame: LOOK_FRAMES, bg: LOOK_BGS };
 const LOOK_KIND_LABEL = { title: "Titolo", frame: "Cornice", bg: "Sfondo" };

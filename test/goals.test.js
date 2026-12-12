@@ -114,7 +114,7 @@ test("afterGame: la serie di vittorie cresce, la sconfitta la azzera, la miglior
 test("rewardText dice cosa si guadagna", () => {
   assert.equal(G.rewardText({ kind: "title", id: "veterano" }), "Titolo «Senza vita sociale»");
   assert.equal(G.rewardText({ kind: "frame", id: "oro" }), "Cornice Oro");
-  assert.equal(G.rewardText({ kind: "bg", id: "notte" }), "Sfondo Notte");
+  assert.equal(G.rewardText({ kind: "bg", id: "notte" }), "Sfondo Carta nera");
 });
 
 test("in rete: i totali sommano locale e online; le voci in più viaggiano solo se ci sono", () => {
@@ -176,11 +176,9 @@ test("ogni premio (tranne quelli di partenza) lo dà un obiettivo, uno solo; ogn
   }
   for (const f of G.LOOK_FRAMES.filter((x) => x.id)) {
     assert.ok(css.includes(`[data-fr="${f.id}"]`), `cornice ${f.id} nel CSS`);
-    assert.ok(css.includes(`.prize-sw[data-kind="frame"][data-id="${f.id}"]`), `anteprima della cornice ${f.id}`);
   }
   for (const b of G.LOOK_BGS.filter((x) => x.id)) {
     assert.ok(css.includes(`.pcs[data-bg="${b.id}"]`), `sfondo ${b.id} nel CSS`);
-    assert.ok(css.includes(`.prize-sw[data-kind="bg"][data-id="${b.id}"]`), `anteprima dello sfondo ${b.id}`);
   }
 });
 
@@ -203,4 +201,31 @@ test("i contatori nuovi sono collegati: espulsioni fatte e subite, combinazioni 
   assert.match(app, /if \(!p\.isBot\) bumpStat\("kx"\)/, "togliere un bot non è un'espulsione");
   assert.match(share, /if \(how !== "cancel"\) bumpStat\("sh"\)/, "condividere (non annullare) l'immagine");
   assert.match(app, /cc: c\.white\.length \+ c\.black\.length/, "le carte mie");
+});
+
+test("sfondi e cornici dei premi stanno nello stile dell'app: solo toni caldi o neutri (inchiostro, carta, arancio), niente blu, verdi freddi o rosa", () => {
+  const css = readFileSync(new URL("tools/design-v2.css", root), "utf8");
+  const a = css.indexOf("/* Sfondi e cornici dei premi"), b = css.indexOf("/* Profilo: la scheda con il personaggio");
+  assert.ok(a > 0 && b > a, "blocco trovato");
+  const block = css.slice(a, b);
+  const colors = [];
+  for (const m of block.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)) {
+    const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
+    colors.push([parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), m[0]]);
+  }
+  for (const m of block.matchAll(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/g)) colors.push([+m[1], +m[2], +m[3], m[0]]);
+  assert.ok(colors.length > 30, "colori trovati: " + colors.length);
+  for (const [r, g, bl, label] of colors) {
+    const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+    if (d < 24) continue;   // neutri (nero, grigio, carta)
+    let h = mx === r ? ((g - bl) / d) % 6 : mx === g ? (bl - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    assert.ok(h <= 75 || h >= 350, `${label} (tinta ${Math.round(h)}°) fuori dalla famiglia dell'app`);
+  }
+});
+
+test("i nomi dei premi estetici sono unici e in tono (niente nomi da videogioco)", () => {
+  const names = [...G.LOOK_FRAMES, ...G.LOOK_BGS].filter((x) => x.id).map((x) => x.name);
+  assert.equal(new Set(names).size, names.length, "nomi unici");
+  for (const bad of ["Neon", "Aurora", "Diamante", "Ghiaccio", "Abisso", "Giungla", "Rovi", "Rete", "Fulmine", "Notte", "Tramonto", "Ciliegia", "Fuoco"]) assert.ok(!names.includes(bad), bad);
 });

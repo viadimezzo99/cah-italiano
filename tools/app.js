@@ -751,7 +751,10 @@ function goalIcon(name) {
   return n;
 }
 /** L'anteprima di un premio: un quadratino con il colore della cornice, lo sfondo o il titolo. @param {{kind: string, id: string}} r */
-const prizeSwatch = (r) => el("span", { class: "prize-sw", "data-kind": r.kind, "data-id": r.id, "aria-hidden": "true" }, r.kind === "title" ? "Aa" : "");
+// Titolo: la scritta «Aa». Cornice e sfondo: una scheda in miniatura con gli stessi stili di quella vera (data-fr / data-bg).
+const prizeSwatch = (r) => r.kind === "title"
+  ? el("span", { class: "prize-sw", "data-kind": "title", "aria-hidden": "true" }, "Aa")
+  : el("span", { class: "pcs pcs-sw pcs-sm", [r.kind === "frame" ? "data-fr" : "data-bg"]: r.id, "aria-hidden": "true" });
 
 // Gli obiettivi: un disegno, l'avanzamento e il premio di ciascuno. I premi sono solo estetici (titolo, cornice o sfondo della propria scheda).
 function openGoals() {

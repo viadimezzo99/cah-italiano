@@ -395,6 +395,13 @@ compare: in home, nella scheda di un giocatore in partita, nella scheda completa
 il disegno delle cornici e degli sfondi in `tools/design-v2.css` (`[data-fr]`, `[data-bg]`). Chi non ha sbloccato un premio non lo può mettere nemmeno scrivendo nel profilo: l'app lo ripulisce quando lo legge.
 I tondi dei disegni degli obiettivi (`.goal-ic`, modificatori `.ic-s` e `.ic-l`) non hanno riempimento: un modificatore che si chiamava `.mini` ereditava quello delle carte piccole e spostava il trofeo.
 
+**Lo stile dei premi estetici**: sfondi e cornici parlano la lingua dell'app (carta nera e carta bianca, inchiostro, arancio, il puntinato della home, i segni di stampa) e non quella di un videogioco generico. Gli sfondi sono sempre scuri
+(il testo della scheda è chiaro): *Brace*, *Carta nera* (puntinata), *Quaderno* (righe e margine arancio), *Pericolo* (strisce), *Fotocopia* (retino), *Sugo*, *Catrame*, *Muffa*. Le cornici: i tre gradini *Bronzo*, *Argento*, *Oro*,
+poi *Lampo* (l'arancio dell'app con un riflesso), *Tagliando* (linea tratteggiata di ritaglio), *Carta bianca* (il bordo spesso della carta bianca), *Nastro* (strisce arancio e inchiostro, solo sul bordo, con una maschera),
+*Insegna* (arancio acceso con alone) e *Angoli* (i crocini di taglio di una stampa). Gli **id non cambiano mai** (sono salvati nei profili e viaggiano in rete): cambia solo il nome mostrato e il disegno. Lo spessore delle cornici
+è in tre variabili (`--fw`, `--fi`, `--fl`) che si riducono da sole nel riquadro del selettore (`.pcs-sw`) e nel quadratino accanto all'obiettivo (`.pcs-sm`, una vera scheda in miniatura: niente regole doppie per anteprima).
+Un test (`test/goals.test.js`) controlla che nei colori di questo blocco ci siano solo toni caldi o neutri.
+
 **Statistiche.** Partite, vittorie e round sono i **totali** (locali + online); in più si contano le partite online (vinte/giocate), i round Lampo, a punti doppi e «Ruba punto», i jolly giocati, i round giudicati da Re,
 la serie di vittorie in corso e la più lunga. La scheda degli altri mostra le quattro voci di sempre e, se ci sono, una riga con **Online** (vinte/giocate), **Lampo**, **Serie** e **Obiettivi**. Il record in rete
 (`rooms/_users/<ID>` e l'ingresso in stanza) ha gli stessi `g, w, r, j` di prima, con `og, ow, fw, bs, ng` e `lk` (titolo/cornice/sfondo) solo se hanno un valore: un telefono con una versione vecchia le ignora,

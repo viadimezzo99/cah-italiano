@@ -4665,7 +4665,7 @@ const PROFILE_COUNTERS = {
 };
 
 // Premi: titoli, cornici e sfondi. L'id vuoto è quello di partenza (sempre disponibile). Le cornici e gli sfondi sono disegnati in design-v2.css
-// (classi fr-<id> e bg-<id>): qui c'è solo il nome.
+// (attributi data-fr=<id> e data-bg=<id>, nello stile dell'app: carta nera/bianca, inchiostro, arancio): qui c'è solo il nome. Gli id non cambiano mai (sono salvati nel profilo).
 const LOOK_TITLES = [
   { id: "", name: "Nessun titolo" },
   { id: "esordiente", name: "Ancora innocente" },
@@ -4696,23 +4696,23 @@ const LOOK_FRAMES = [
   { id: "bronzo", name: "Bronzo" },
   { id: "argento", name: "Argento" },
   { id: "oro", name: "Oro" },
-  { id: "fulmine", name: "Fulmine" },
-  { id: "rete", name: "Rete" },
-  { id: "diamante", name: "Diamante" },
-  { id: "rovi", name: "Rovi" },
-  { id: "neon", name: "Neon" },
-  { id: "ghiaccio", name: "Ghiaccio" },
+  { id: "fulmine", name: "Lampo" },
+  { id: "rete", name: "Tagliando" },
+  { id: "diamante", name: "Carta bianca" },
+  { id: "rovi", name: "Nastro" },
+  { id: "neon", name: "Insegna" },
+  { id: "ghiaccio", name: "Angoli" },
 ];
 const LOOK_BGS = [
   { id: "", name: "In tinta" },
   { id: "brace", name: "Brace" },
-  { id: "notte", name: "Notte" },
-  { id: "aurora", name: "Aurora" },
-  { id: "fuoco", name: "Fuoco" },
-  { id: "tramonto", name: "Tramonto" },
-  { id: "ciliegia", name: "Ciliegia" },
-  { id: "abisso", name: "Abisso" },
-  { id: "giungla", name: "Giungla" },
+  { id: "notte", name: "Carta nera" },
+  { id: "aurora", name: "Quaderno" },
+  { id: "fuoco", name: "Pericolo" },
+  { id: "tramonto", name: "Fotocopia" },
+  { id: "ciliegia", name: "Sugo" },
+  { id: "abisso", name: "Catrame" },
+  { id: "giungla", name: "Muffa" },
 ];
 const LOOK_KINDS = { title: LOOK_TITLES, frame: LOOK_FRAMES, bg: LOOK_BGS };
 const LOOK_KIND_LABEL = { title: "Titolo", frame: "Cornice", bg: "Sfondo" };
@@ -6134,7 +6134,10 @@ function goalIcon(name) {
   return n;
 }
 /** L'anteprima di un premio: un quadratino con il colore della cornice, lo sfondo o il titolo. @param {{kind: string, id: string}} r */
-const prizeSwatch = (r) => el("span", { class: "prize-sw", "data-kind": r.kind, "data-id": r.id, "aria-hidden": "true" }, r.kind === "title" ? "Aa" : "");
+// Titolo: la scritta «Aa». Cornice e sfondo: una scheda in miniatura con gli stessi stili di quella vera (data-fr / data-bg).
+const prizeSwatch = (r) => r.kind === "title"
+  ? el("span", { class: "prize-sw", "data-kind": "title", "aria-hidden": "true" }, "Aa")
+  : el("span", { class: "pcs pcs-sw pcs-sm", [r.kind === "frame" ? "data-fr" : "data-bg"]: r.id, "aria-hidden": "true" });
 
 // Gli obiettivi: un disegno, l'avanzamento e il premio di ciascuno. I premi sono solo estetici (titolo, cornice o sfondo della propria scheda).
 function openGoals() {
@@ -11905,33 +11908,48 @@ body.no-motion .rg-chev { transition: none; }
 .pcs-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .14); }
 .pcs-more .hc-num .n { font-size: 16px; text-shadow: 0 1px 6px #000c; }
 .pcs-more .hc-num .l { font-size: 10.5px; }
-/* Sfondi: scuri, perché il testo della scheda è chiaro. Al posto del colore del personaggio. */
+/* Sfondi e cornici dei premi: stessa famiglia dell'app (carta nera, carta bianca, inchiostro, arancio, il puntinato della home). Sfondi sempre scuri, perché il testo della scheda è chiaro; prendono il posto del colore del personaggio. */
 .pcs[data-bg="brace"], .hc-stats[data-bg="brace"] { background: linear-gradient(155deg, #2a1310 0%, #6e2a12 58%, #b8501d 135%); }
-.pcs[data-bg="notte"], .hc-stats[data-bg="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
-.pcs[data-bg="aurora"], .hc-stats[data-bg="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
-.pcs[data-bg="fuoco"], .hc-stats[data-bg="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
-.pcs[data-bg="tramonto"], .hc-stats[data-bg="tramonto"] { background: linear-gradient(155deg, #1d0f2e 0%, #7a2c5e 58%, #e0662b 140%); }
-.pcs[data-bg="ciliegia"], .hc-stats[data-bg="ciliegia"] { background: linear-gradient(155deg, #2a0714 0%, #8a1538 58%, #d6456a 140%); }
-.pcs[data-bg="abisso"], .hc-stats[data-bg="abisso"] { background: linear-gradient(155deg, #02060f 0%, #0a2a4a 60%, #1c6b86 140%); }
-.pcs[data-bg="giungla"], .hc-stats[data-bg="giungla"] { background: linear-gradient(155deg, #04160b 0%, #14532d 58%, #6b8f2a 140%); }
+.pcs[data-bg="notte"], .hc-stats[data-bg="notte"] { background: radial-gradient(circle at 1px 1px, rgba(251, 248, 240, .1) 1px, transparent 0) 0 0 / 12px 12px, linear-gradient(160deg, #0d0c0b 0%, #1e1a17 100%); }
+.pcs[data-bg="aurora"], .hc-stats[data-bg="aurora"] { background: linear-gradient(90deg, transparent 11%, rgba(240, 138, 93, .6) 11% calc(11% + 1.5px), transparent calc(11% + 1.5px)), repeating-linear-gradient(0deg, transparent 0 15px, rgba(251, 248, 240, .09) 15px 16px), linear-gradient(160deg, #1b1712 0%, #2a231b 100%); }
+.pcs[data-bg="fuoco"], .hc-stats[data-bg="fuoco"] { background: repeating-linear-gradient(135deg, rgba(240, 138, 93, .2) 0 9px, transparent 9px 20px), linear-gradient(155deg, #1a120d 0%, #33200f 100%); }
+.pcs[data-bg="tramonto"], .hc-stats[data-bg="tramonto"] { background: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .16) 1px, transparent 0) 0 0 / 5px 5px, linear-gradient(160deg, #181818 0%, #3b3936 100%); }
+.pcs[data-bg="ciliegia"], .hc-stats[data-bg="ciliegia"] { background: linear-gradient(155deg, #2a0b08 0%, #7d1f12 58%, #c8421f 140%); }
+.pcs[data-bg="abisso"], .hc-stats[data-bg="abisso"] { background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .08) 50%, transparent 62%), linear-gradient(160deg, #050505 0%, #1a1613 100%); }
+.pcs[data-bg="giungla"], .hc-stats[data-bg="giungla"] { background: radial-gradient(circle at 16% 20%, rgba(150, 150, 40, .5), transparent 44%), radial-gradient(circle at 84% 74%, rgba(120, 112, 30, .42), transparent 48%), radial-gradient(circle at 60% 12%, rgba(110, 120, 35, .28), transparent 30%), linear-gradient(155deg, #17130a 0%, #34301a 100%); }
 .hc-stats[data-bg] { border-color: transparent; }
-/* Cornici: il bordo della scheda (mai la cornice dell'avatar). Più forti della regola dei temi, che mette l'ombra di base. */
+/* Misure delle cornici: la scheda intera, il riquadro del selettore e il quadratino accanto all'obiettivo (si rimpiccioliscono insieme). */
+.pcs, .hc-stats { --fw: 3px; --fi: 7px; --fl: 26px; }
+.pcs.pcs-sw { --fw: 2px; --fi: 5px; --fl: 12px; }
+.pcs.pcs-sw.pcs-sm { --fw: 1.5px; --fi: 3px; --fl: 6px; }
 :root:not([data-x]) :is(.pcs, .hc-stats)[data-fr] { position: relative; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="bronzo"] { box-shadow: inset 0 0 0 3px #b8742f, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #b8742f; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="argento"] { box-shadow: inset 0 0 0 3px #cfd5dc, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #cfd5dc; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="oro"] { box-shadow: inset 0 0 0 3px #f0c24a, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(240, 194, 74, .55); border-color: #f0c24a; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="fulmine"] { box-shadow: inset 0 0 0 3px #ffd23a, inset 0 0 26px rgba(255, 170, 0, .45); border-color: #ffd23a; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rete"] { box-shadow: inset 0 0 0 3px #46c2b0, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #46c2b0; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="diamante"] { box-shadow: inset 0 0 0 3px #8fe8ff, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(143, 232, 255, .55); border-color: #8fe8ff; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rovi"] { box-shadow: inset 0 0 0 3px #5aa04a, inset 0 0 0 5px rgba(0, 0, 0, .4); border-color: #5aa04a; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="neon"] { box-shadow: inset 0 0 0 3px #ff4ff0, inset 0 0 22px rgba(255, 79, 240, .4), 0 0 20px -2px rgba(255, 79, 240, .6); border-color: #ff4ff0; }
-:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="ghiaccio"] { box-shadow: inset 0 0 0 3px #aee3ff, inset 0 0 0 5px rgba(0, 0, 0, .3), inset 0 0 28px rgba(174, 227, 255, .28); border-color: #aee3ff; }
-:is(.pcs, .hc-stats)[data-fr="fulmine"]::after, :is(.pcs, .hc-stats)[data-fr="rete"]::after, :is(.pcs, .hc-stats)[data-fr="diamante"]::after, :is(.pcs, .hc-stats)[data-fr="rovi"]::after, :is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
-:is(.pcs, .hc-stats)[data-fr="fulmine"]::after { background: linear-gradient(115deg, transparent 38%, rgba(255, 230, 120, .2) 50%, transparent 62%); }
-:is(.pcs, .hc-stats)[data-fr="diamante"]::after { background: linear-gradient(115deg, transparent 30%, rgba(200, 245, 255, .26) 46%, transparent 58%, rgba(200, 245, 255, .16) 74%, transparent 86%); }
-:is(.pcs, .hc-stats)[data-fr="rovi"]::after { background: repeating-linear-gradient(135deg, rgba(90, 160, 74, .13) 0 3px, transparent 3px 14px); }
-:is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { background: radial-gradient(circle at 0 0, rgba(255, 255, 255, .3), transparent 38%), radial-gradient(circle at 100% 100%, rgba(255, 255, 255, .24), transparent 36%); }
-:is(.pcs, .hc-stats)[data-fr="rete"]::after { background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px), repeating-linear-gradient(-45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px); }
+/* Bronzo, Argento, Oro: i tre gradini */
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="bronzo"] { box-shadow: inset 0 0 0 var(--fw) #b8742f, inset 0 0 0 calc(var(--fw) + 2px) rgba(0, 0, 0, .35); border-color: #b8742f; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="argento"] { box-shadow: inset 0 0 0 var(--fw) #cfd5dc, inset 0 0 0 calc(var(--fw) + 2px) rgba(0, 0, 0, .35); border-color: #cfd5dc; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="oro"] { box-shadow: inset 0 0 0 var(--fw) #f0c24a, inset 0 0 0 calc(var(--fw) + 2px) rgba(0, 0, 0, .35), 0 0 18px -2px rgba(240, 194, 74, .55); border-color: #f0c24a; }
+/* Lampo: l'arancio dell'app con un riflesso in diagonale */
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="fulmine"] { box-shadow: inset 0 0 0 var(--fw) #f08a5d, inset 0 0 26px rgba(240, 138, 93, .42); border-color: #f08a5d; }
+/* Carta bianca: il bordo spesso della carta bianca, con il filo d'inchiostro dentro */
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="diamante"] { box-shadow: inset 0 0 0 calc(var(--fw) + 2px) #fbf8f0, inset 0 0 0 calc(var(--fw) + 4px) rgba(0, 0, 0, .55); border-color: #fbf8f0; }
+/* Insegna: l'arancio acceso come un'insegna al neon */
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="neon"] { box-shadow: inset 0 0 0 var(--fw) #ff9d6b, inset 0 0 22px rgba(240, 138, 93, .4), 0 0 20px -2px rgba(240, 138, 93, .6); border-color: #ff9d6b; }
+/* Tagliando, Nastro, Angoli: disegnati sopra la scheda */
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rete"] { box-shadow: inset 0 0 0 1px rgba(251, 248, 240, .28); border-color: rgba(251, 248, 240, .5); }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rovi"] { border-color: #f08a5d; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="ghiaccio"] { box-shadow: inset 0 0 0 1px rgba(251, 248, 240, .22); border-color: rgba(251, 248, 240, .4); }
+:is(.pcs, .hc-stats)[data-fr="fulmine"]::after, :is(.pcs, .hc-stats)[data-fr="rete"]::after, :is(.pcs, .hc-stats)[data-fr="rovi"]::after, :is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { content: ""; position: absolute; box-sizing: border-box; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
+:is(.pcs, .hc-stats)[data-fr="fulmine"]::after { background: linear-gradient(115deg, transparent 38%, rgba(255, 200, 160, .22) 50%, transparent 62%); }
+/* Tagliando: la linea tratteggiata dove si ritaglia */
+:is(.pcs, .hc-stats)[data-fr="rete"]::after { inset: var(--fi); border: var(--fw) dashed rgba(251, 248, 240, .8); border-radius: 12px; }
+/* Nastro: il nastro a strisce arancio e inchiostro, solo sul bordo (maschera: tutto il riquadro meno l'interno) */
+:is(.pcs, .hc-stats)[data-fr="rovi"]::after { padding: calc(var(--fw) + 1px); background: repeating-linear-gradient(135deg, #f08a5d 0 calc(var(--fw) * 2.3), #14120f calc(var(--fw) * 2.3) calc(var(--fw) * 4.6));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* Angoli: i quattro angoli segnati come i crocini di taglio di una stampa */
+:is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { inset: var(--fi); background:
+  linear-gradient(#fbf8f0 0 0) top left / var(--fl) var(--fw) no-repeat, linear-gradient(#fbf8f0 0 0) top left / var(--fw) var(--fl) no-repeat,
+  linear-gradient(#fbf8f0 0 0) top right / var(--fl) var(--fw) no-repeat, linear-gradient(#fbf8f0 0 0) top right / var(--fw) var(--fl) no-repeat,
+  linear-gradient(#fbf8f0 0 0) bottom left / var(--fl) var(--fw) no-repeat, linear-gradient(#fbf8f0 0 0) bottom left / var(--fw) var(--fl) no-repeat,
+  linear-gradient(#fbf8f0 0 0) bottom right / var(--fl) var(--fw) no-repeat, linear-gradient(#fbf8f0 0 0) bottom right / var(--fw) var(--fl) no-repeat; }
 /* Profilo: la scheda con il personaggio al centro, il nome (e il titolo), chi è e i numeri. */
 .pcs-me { align-items: center; text-align: center; gap: 8px; padding: 18px 16px 16px; }
 .pcs-me .pcs-face { display: block; line-height: 0; }
@@ -11967,7 +11985,7 @@ button.look-tile.on small::before { content: "✓ "; }
 .pcs.pcs-sw { isolation: isolate; display: block; flex: none; width: 100%; max-width: 64px; aspect-ratio: 4 / 5; padding: 0; border-radius: 12px; gap: 0; }
 /* Titoli: la targhetta com'è sulla scheda, su fondo scuro. */
 button.look-tile .ti-sw { display: grid; place-items: center; width: 100%; min-height: 44px; padding: 6px; box-sizing: border-box; border-radius: 12px; background: linear-gradient(155deg, #1c1613, #2f2119); }
-button.look-tile .ti-sw .pcs-title { max-width: 100%; margin: 0; color: #fbf8f0; }
+button.look-tile .ti-sw .pcs-title { align-self: center; max-width: 100%; margin: 0; color: #fbf8f0; }
 button.look-tile .ti-sw .ti-none { color: #fbf8f0; opacity: .65; font-size: 12px; font-weight: 700; }
 button.look-tile:has(.ti-sw) small { display: none; }
 /* Obiettivi: a sinistra il disegno (a colori quando è sbloccato, spento altrimenti), a destra nome, regola, avanzamento e anteprima del premio. */
@@ -11997,27 +12015,10 @@ button.look-tile:has(.ti-sw) small { display: none; }
 .goals-sum-t { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; }
 .goals-sum-t b { font-size: 22px; line-height: 1.1; }
 .goals-sum-t small { font-size: 13px; color: var(--muted); }
-/* Anteprima di un premio: colore della cornice, sfondo vero o la scritta del titolo. */
+/* Anteprima di un premio: il titolo come scritta, cornici e sfondi come una vera scheda in miniatura (stessi stili della scheda). */
 .prize-sw { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-size: 10px; font-weight: 800; letter-spacing: 0; }
 .prize-sw[data-kind="title"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink, var(--accent)); }
-.prize-sw[data-kind="frame"] { background: var(--paper); border: 3px solid var(--line); }
-.prize-sw[data-kind="frame"][data-id="bronzo"] { border-color: #b8742f; }
-.prize-sw[data-kind="frame"][data-id="argento"] { border-color: #cfd5dc; }
-.prize-sw[data-kind="frame"][data-id="oro"] { border-color: #f0c24a; box-shadow: 0 0 8px -1px rgba(240, 194, 74, .6); }
-.prize-sw[data-kind="frame"][data-id="fulmine"] { border-color: #ffd23a; box-shadow: inset 0 0 8px rgba(255, 170, 0, .55); }
-.prize-sw[data-kind="frame"][data-id="diamante"] { border-color: #8fe8ff; box-shadow: 0 0 8px -1px rgba(143, 232, 255, .7); }
-.prize-sw[data-kind="frame"][data-id="rovi"] { border-color: #5aa04a; background: repeating-linear-gradient(135deg, rgba(90, 160, 74, .35) 0 1.5px, transparent 1.5px 5px); }
-.prize-sw[data-kind="frame"][data-id="neon"] { border-color: #ff4ff0; box-shadow: 0 0 8px -1px rgba(255, 79, 240, .75), inset 0 0 6px rgba(255, 79, 240, .45); }
-.prize-sw[data-kind="frame"][data-id="ghiaccio"] { border-color: #aee3ff; box-shadow: inset 0 0 7px rgba(174, 227, 255, .55); }
-.prize-sw[data-kind="frame"][data-id="rete"] { border-color: #46c2b0; background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .3) 0 1.5px, transparent 1.5px 5px); }
-.prize-sw[data-kind="bg"][data-id="brace"] { background: linear-gradient(155deg, #2a1310 0%, #6e2a12 58%, #b8501d 135%); }
-.prize-sw[data-kind="bg"][data-id="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
-.prize-sw[data-kind="bg"][data-id="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
-.prize-sw[data-kind="bg"][data-id="tramonto"] { background: linear-gradient(155deg, #1d0f2e 0%, #7a2c5e 58%, #e0662b 140%); }
-.prize-sw[data-kind="bg"][data-id="ciliegia"] { background: linear-gradient(155deg, #2a0714 0%, #8a1538 58%, #d6456a 140%); }
-.prize-sw[data-kind="bg"][data-id="abisso"] { background: linear-gradient(155deg, #02060f 0%, #0a2a4a 60%, #1c6b86 140%); }
-.prize-sw[data-kind="bg"][data-id="giungla"] { background: linear-gradient(155deg, #04160b 0%, #14532d 58%, #6b8f2a 140%); }
-.prize-sw[data-kind="bg"][data-id="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
+.pcs.pcs-sw.pcs-sm { width: 20px; height: 26px; max-width: none; aspect-ratio: auto; border-radius: 6px; }
 /* Mazzi: quante volte si è giocato. */
 .dpk-use { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--accent-ink, var(--accent)); }
 /* Mazzi condivisi dall'ospite, in sala d'attesa. */
