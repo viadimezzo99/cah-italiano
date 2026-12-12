@@ -10,6 +10,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 - `src/game.js` — regole: mani, pesca, Re che ruota, spazi, punteggi, timeout.
 - `test/game.test.js` — test delle regole.
 - `tools/play_local.js` — partita da terminale tra 4 bot.
+- `tools/goals.js` — obiettivi, premi e scheda allenatore (logica pura, vedi «Obiettivi, scheda allenatore e statistiche»).
 
 ## Comandi
 
@@ -309,7 +310,7 @@ e visibile a tutti i giocatori): così dalla sala d'attesa e dalla scheda in par
 L'invito ricevuto mostra chi invita, il nome della stanza e il codice, con "Entra" e "Non ora"; "+ Invita un amico" in sala d'attesa elenca prima chi è in linea, segna chi è già invitato e,
 con più amici in linea, ha "Invita tutti quelli in linea".
 
-- **Dove sta cosa**: il profilo pubblico (nome, avatar, quattro statistiche, `on`/`t` = in linea / ultima volta) è in `rooms/_users/<ID>`; le richieste e gli inviti viaggiano come lettere
+- **Dove sta cosa**: il profilo pubblico (nome, avatar, statistiche, scheda scelta, `on`/`t` = in linea / ultima volta) è in `rooms/_users/<ID>`; le richieste e gli inviti viaggiano come lettere
   in `rooms/_box/<ID destinatario>/<chiave>` (`req`, `acc`, `dec`, `rm`, `inv`): restano nel database finché il destinatario apre l'app, che le legge, le toglie e aggiorna la lista.
   La lista amici sta **sul telefono** (`cah-friends`, e l'ID in `cah-user`): se si disinstalla l'app o se ne cancellano i dati si perdono entrambe (il vecchio ID resta nel database, ma non è più di nessuno). La logica (ID, lettere, accetta/rifiuta/togli,
   tetti: 60 amici, 40 richieste in attesa, lettere di oltre un mese ignorate, inviti validi 10 minuti) è in `tools/friends.js`, senza rete né pagina, ed è provata da `test/friends.test.js`;
@@ -324,6 +325,39 @@ con più amici in linea, ha "Invita tutti quelli in linea".
   ma non è una barriera vera. Per una protezione vera servirebbero l'accesso anonimo di Firebase e regole che lo usino: richiede di attivarlo nella console, e posso preparare il testo delle regole.
 - **Regole del database**: il tutto sta sotto `rooms/` (come i mazzi), quindi se le regole attuali permettono già di leggere e scrivere `rooms/<qualsiasi chiave>` non serve cambiare nulla.
   Se non lo permettono l'elenco delle stanze e gli amici non funzionano (l'app lo dice) e il resto del gioco va avanti come prima.
+
+## Obiettivi, scheda allenatore e statistiche
+
+**Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 19, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
+all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio («🏆 Obiettivo sbloccato: …» o «N obiettivi sbloccati»).
+Il profilo (menu → scheda in home → «Obiettivi») mostra avanzamento e premio di ciascuno; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
+
+| Obiettivo | Conta | Premio |
+| --- | --- | --- |
+| Si comincia / Habitué / Veterano | 1 / 10 / 50 partite (locali + online) | titolo Esordiente / cornice Bronzo / titolo Veterano |
+| Prima vittoria / Sul podio / Leggenda | 1 / 10 / 50 vittorie | titolo Vincitore / cornice Argento / cornice Oro |
+| Round in tasca / Re dei round | 25 / 100 round vinti | sfondo Brace / titolo Re dei round |
+| Giudice severo | 20 round giudicati da Re | titolo Giudice severo |
+| Memoria di ferro / Penna libera | 3 jolly vinti col Memory / 3 jolly giocati | sfondo Notte / titolo Penna libera |
+| Fulmine / Doppio colpo / Ladro gentiluomo | 3 round Lampo / a punti doppi vinti / 3 punti rubati | cornice Fulmine / titolo Doppio colpo / titolo Ladro gentiluomo |
+| Giocatore di rete / Re del tavolo | 5 partite online giocate / 3 vinte | cornice Rete / sfondo Aurora |
+| In serie | 3 partite vinte di fila | sfondo Fuoco |
+| Collezionista / Autore | giocare con 3 mazzi diversi / creare o importare un mazzo | titolo Collezionista / titolo Autore |
+
+**Scheda allenatore.** Nel profilo c'è l'anteprima viva della propria scheda e, sotto, tre scelte: **titolo** (la riga sotto il nome), **cornice** (il bordo della scheda, mai quello dell'avatar) e **sfondo**
+(un gradiente scuro al posto del colore del personaggio). Si può scegliere solo ciò che si è sbloccato; toccando una voce bloccata («🔒») l'app dice con quale obiettivo si ottiene. La scelta vale ovunque la scheda compare:
+in home, nella scheda di un giocatore in partita, nella scheda completa di un amico o di un giocatore della sala d'attesa. Gli id dei premi (`LOOK_TITLES`, `LOOK_FRAMES`, `LOOK_BGS`) sono in `tools/goals.js`,
+il disegno delle cornici e degli sfondi in `tools/design-v2.css` (`[data-fr]`, `[data-bg]`). Chi non ha sbloccato un premio non lo può mettere nemmeno scrivendo nel profilo: l'app lo ripulisce quando lo legge.
+
+**Statistiche.** Partite, vittorie e round sono i **totali** (locali + online); in più si contano le partite online (vinte/giocate), i round Lampo, a punti doppi e «Ruba punto», i jolly giocati, i round giudicati da Re,
+la serie di vittorie in corso e la più lunga. La scheda degli altri mostra le quattro voci di sempre e, se ci sono, una riga con **Online** (vinte/giocate), **Lampo**, **Serie** e **Obiettivi**. Il record in rete
+(`rooms/_users/<ID>` e l'ingresso in stanza) ha gli stessi `g, w, r, j` di prima, con `og, ow, fw, bs, ng` e `lk` (titolo/cornice/sfondo) solo se hanno un valore: un telefono con una versione vecchia le ignora,
+e uno vecchio che entra in stanza non le manda (la scheda mostra solo ciò che c'è). La stanza ripulisce tutto (`cleanStats` in `tools/room.js`, `cleanPublicProfile` in `tools/friends.js`; prove in `test/stats_room.test.js`
+e `test/goals.test.js`). Le partite online si contano una volta sola (anche se si rientra in stanza a metà); la serie e i totali valgono per questo telefono.
+
+**Statistiche d'uso dei mazzi** (su questo telefono, `cah-deckstats`): per ogni mazzo con carte, partite giocate, vinte e round giocati e l'ultima volta. Contano le partite che il telefono avvia
+(locali, o come ospite di una stanza): chi entra in una stanza non conosce i mazzi dell'ospite. Si vedono sulla tessera del mazzo («Giocato 3 volte · 1 vinta») e nel suo menu; il «Mazzo più giocato» è nel profilo.
+Non c'è (ancora) una classifica tra tutti gli utenti: servirebbe un posto dove raccoglierle, e si può aggiungere in un secondo momento.
 
 ## Zoom
 
@@ -344,6 +378,15 @@ Per avere il percorso pulito si può aggiungere, accanto alla regola di `rooms` 
 }
 ```
 
+## Condividere i mazzi in stanza
+
+Nel gruppo «Carte» della sala d'attesa l'ospite trova **«Condividi i mazzi con gli altri»** (No / Sì, **spento** di default). Se lo accende, i suoi mazzi personali accesi e con delle carte
+(il Base ce l'hanno tutti e non viaggia) si caricano con lo stesso servizio dei codici di «Passa un mazzo» (`sendDeckCode`, 6 caratteri) e la stanza porta a tutti, nel messaggio `setShare`,
+solo nome, codice e numero di carte (`share: { decks: [{ name, code, w, b }] }` nello stato; al massimo 8 mazzi, ripuliti dalla stanza, presenti anche nella fotografia per la ripresa dopo una chiusura dell'app).
+Chi non è l'ospite vede in sala d'attesa **«Mazzi dell'ospite»** con **«Salva sul mio telefono»** (`receiveDeck`: il mazzo arriva come mazzo nuovo, acceso) oppure «Già sul tuo telefono» se ha un mazzo con lo stesso nome e le stesse carte.
+La lista segue l'ospite: se accende o spegne un mazzo, o ne cambia le carte, i codici si aggiornano; quando spegne l'opzione, spegne il mazzo o chiude la stanza i codici si **ritirano** (smettono di funzionare).
+Se il servizio dei codici non è disponibile l'app lo dice e la condivisione si spegne. Prove: `test/room_share.test.js`.
+
 ## Decisioni aperte
 
 - Punteggio per la vittoria: le regole non lo fissano; ora è 8 di default, configurabile.
@@ -352,6 +395,8 @@ Per avere il percorso pulito si può aggiungere, accanto alla regola di `rooms` 
   interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Possibile estensione, non fatta: giocare in automatico solo per chi è scollegato.
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
+- Non ancora fatto (rimandato a un aggiornamento successivo): vetrina online dei mazzi degli utenti con «mi piace» e filtri, classifica dei mazzi più giocati tra tutti gli utenti (le statistiche d'uso oggi sono solo
+  sul singolo telefono), vetrina dei mazzi pubblicati sulla scheda allenatore, microfono acceso/spento dall'ospite e dai singoli giocatori.
 
 ## Licenza
 
