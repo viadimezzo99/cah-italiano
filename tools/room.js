@@ -141,7 +141,16 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
   function cleanStats(raw) {
     if (!raw || typeof raw !== "object") return null;
     const n = (v) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), 99999) : 0);
-    return { games: n(raw.games), wins: n(raw.wins), rounds: n(raw.rounds), jolly: n(raw.jolly) };
+    const out = { games: n(raw.games), wins: n(raw.wins), rounds: n(raw.rounds), jolly: n(raw.jolly) };
+    // Di più sulla scheda (vedi tools/goals.js): partite e vittorie online, round Lampo, serie migliore, obiettivi sbloccati e la scheda scelta.
+    // Ci sono solo se il telefono li ha mandati (chi ha una versione vecchia non li ha).
+    for (const k of ["og", "ow", "fw", "bs", "ng"]) { const v = n(raw[k]); if (v) out[k] = v; }
+    if (raw.look && typeof raw.look === "object") {
+      const id = (v) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : "");
+      const look = { ti: id(raw.look.ti), fr: id(raw.look.fr), bg: id(raw.look.bg) };
+      if (look.ti || look.fr || look.bg) out.look = look;
+    }
+    return out;
   }
 
   // I mazzi condivisi dall'ospite, ripuliti: al massimo 8, nome corto, codice della forma giusta, conteggi sensati.

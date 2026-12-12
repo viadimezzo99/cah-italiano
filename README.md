@@ -10,6 +10,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 - `src/game.js` — regole: mani, pesca, Re che ruota, spazi, punteggi, timeout.
 - `test/game.test.js` — test delle regole.
 - `tools/play_local.js` — partita da terminale tra 4 bot.
+- `tools/goals.js` — obiettivi, premi e scheda allenatore (logica pura, vedi «Obiettivi, scheda allenatore e statistiche»).
 
 ## Comandi
 
@@ -71,7 +72,7 @@ originali, scritte dal genere e non copiate da pagine o post.
 ## Avatar del profilo
 
 I primi quattro sono personaggi del Memory (`tools/memory`); gli altri sono illustrazioni in `tools/avatars/src`, ritagliate dallo sfondo
-e portate nello stesso formato (280x400) da `tools/avatars/make_avatars.py` (serve rembg). `order.json` dà l'ordine nel selettore (la griglia a tondi del profilo e dei bot, vedi «Profilo e statistiche»).
+e portate nello stesso formato (280x400) da `tools/avatars/make_avatars.py` (serve rembg). `order.json` dà l'ordine nel selettore (la griglia a tondi del profilo e dei bot).
 
 ## Bot e umorismo
 
@@ -91,7 +92,7 @@ senza, i bot non saprebbero in quali spazi giocarle. Ogni carta sta in una mano 
   e il Re bot ci mette 5 secondi a ogni passo (sfoglia le combinazioni, confronta, sceglie, assegna). Nella partita di prova del tutorial restano i tempi più svelti.
 - **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
 
-**Aggiungere un bot** (`pickBot`, in `tools/app.js`): non si scrive nessun nome. "+ Aggiungi bot" apre un foglio con gli otto personaggi in tondi (nome e tipo di
+**Aggiungere un bot** (`pickBot`, che usa `avatarSheet` in `tools/app.js`, lo stesso foglio con cui si cambia il personaggio nel profilo): non si scrive nessun nome. "+ Aggiungi bot" apre un foglio con gli otto personaggi in tondi (nome e tipo di
 umorismo sotto); quelli già in stanza (te compreso, e gli altri bot) sono spenti. Il bot ha il nome del personaggio. In Locale i bot scelti stanno in una sezione "Bot"
 con volto, nome, umorismo e ✕ per toglierli (`cfg.botAv`, poi `assignLocalAvatars`); online l'ospite manda `addBot` con l'`avatar` scelto (se è già preso o non valido
 la stanza ne dà uno libero) e toglie un bot con la ✕ sulla sua riga (`removeBot` con `id`; senza `id` toglie l'ultimo, come prima). Una vecchia versione
@@ -213,7 +214,7 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Avvisi**: lo stato della stanza porta `notices` (`{id, kind, name, pid}`; `kind` = `joined`, `left`, `away`, `back`, `stopped`). Il client mostra solo quelli più nuovi di
   `noticeSeen`, mai i propri e non rigioca i vecchi al primo stato: "Anna ha lasciato la stanza · può rientrare", "Anna è rientrato", "Anna ha interrotto la partita".
   **Come si vedono** (tutti gli avvisi dell'app, i `toast(msg, kind, title?)` e questi della stanza, hanno lo stesso aspetto: `showNtf` in `tools/app.js`, stile `.ntf` in `tools/design-v2.css`): una scheda in alto, sotto la barra di sistema, con un tondo colorato e il disegno del tipo
-  (`ok`, `info`, `warn`, `err`, `lock`, `friend`, `net`, `fast`, e per la stanza `exit`); l'eventuale `title` è una riga in grassetto. Non prende i tocchi (`pointer-events: none`), quindi non copre pulsanti né carte;
+  (`ok`, `info`, `warn`, `err`, `lock`, `friend`, `net`, `goal`, `fast`, e per la stanza `exit`); l'eventuale `title` è una riga in grassetto. Non prende i tocchi (`pointer-events: none`), quindi non copre pulsanti né carte;
   resta più a lungo se il testo è lungo (2,8 s + 45 ms a carattere per un toast, 3,4 s per un avviso della stanza, al massimo 7 s); un toast alla volta, al massimo 3 avvisi in pila.
   Quando chiude la stanza l'ospite che la ospita, gli altri ricevono "L'ospite ha chiuso la stanza."
 - **Se cade l'host**: l'app di chi ospita salva ogni poco (e quando va in secondo piano) un'istantanea della stanza e della partita in `cah-host-room`
@@ -312,7 +313,7 @@ e visibile a tutti i giocatori): così dalla sala d'attesa e dalla scheda in par
 L'invito ricevuto mostra chi invita, il nome della stanza e il codice, con "Entra" e "Non ora"; "+ Invita un amico" in sala d'attesa elenca prima chi è in linea, segna chi è già invitato e,
 con più amici in linea, ha "Invita tutti quelli in linea".
 
-- **Dove sta cosa**: il profilo pubblico (nome, avatar, statistiche, `on`/`t` = in linea / ultima volta) è in `rooms/_users/<ID>`; le richieste e gli inviti viaggiano come lettere
+- **Dove sta cosa**: il profilo pubblico (nome, avatar, statistiche, scheda scelta, `on`/`t` = in linea / ultima volta) è in `rooms/_users/<ID>`; le richieste e gli inviti viaggiano come lettere
   in `rooms/_box/<ID destinatario>/<chiave>` (`req`, `acc`, `dec`, `rm`, `inv`): restano nel database finché il destinatario apre l'app, che le legge, le toglie e aggiorna la lista.
   La lista amici sta **sul telefono** (`cah-friends`, e l'ID in `cah-user`): se si disinstalla l'app o se ne cancellano i dati si perdono entrambe (il vecchio ID resta nel database, ma non è più di nessuno). La logica (ID, lettere, accetta/rifiuta/togli,
   tetti: 60 amici, 40 richieste in attesa, lettere di oltre un mese ignorate, inviti validi 10 minuti) è in `tools/friends.js`, senza rete né pagina, ed è provata da `test/friends.test.js`;
@@ -328,22 +329,77 @@ con più amici in linea, ha "Invita tutti quelli in linea".
 - **Regole del database**: il tutto sta sotto `rooms/` (come i mazzi), quindi se le regole attuali permettono già di leggere e scrivere `rooms/<qualsiasi chiave>` non serve cambiare nulla.
   Se non lo permettono l'elenco delle stanze e gli amici non funzionano (l'app lo dice) e il resto del gioco va avanti come prima.
 
-## Profilo e statistiche
+## Obiettivi, scheda allenatore e statistiche
 
-**Il profilo** (si apre toccando la scheda in home; `openProfile` in `tools/app.js`) ha, in ordine: il **nome**, la riga **Amici**, il **tuo ID**, **La tua scheda** e «Azzera statistiche».
-La scheda (`.pcs-me`) mostra il personaggio **al centro**, sotto il nome (sempre su una riga, si rimpicciolisce se serve), chi è il personaggio con il suo umorismo e i quattro numeri
-(Partite, Vittorie, Round, Memory). Non c'è altro: niente obiettivi, titoli, cornici o sfondi (c'erano nella 0.2.65 e 0.2.66 e sono stati tolti), niente elenco di statistiche che ripete la scheda,
-niente freccette. Sotto la scheda una riga dice quali partite contano e, se si è giocato, il «Mazzo più giocato».
+**Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 39, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
+all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio (trofeo, «Obiettivo sbloccato» e sotto nome e premio; o «N obiettivi sbloccati»).
+Il profilo (scheda in home → riga «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 39» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
 
-**Cambiare personaggio**: «Cambia personaggio» apre lo stesso foglio a tondi dei bot (`avatarSheet` in `tools/app.js`, usato anche da `pickBot`): uno per personaggio, con nome e tipo di umorismo.
-Quello in uso ha il cerchio doppio, il nome in arancione e la spunta (`aria-pressed`); toccarne un altro lo sceglie e chiude il foglio, il profilo resta aperto e la scheda (anche quella in home) si aggiorna.
-Nessun personaggio è spento, perché vale solo per se stessi. «Annulla» non cambia niente.
+| Obiettivo | Cosa fare | Premio |
+| --- | --- | --- |
+| La prima volta | giocare la prima partita (locale + online) | titolo «Ancora innocente» |
+| Ormai è un vizio | giocare 10 partite | cornice Bronzo |
+| Hai altro da fare? | giocare 50 partite | titolo «Senza vita sociale» |
+| Fortuna del principiante | vincere una partita | titolo «Pura fortuna» |
+| Non è più fortuna | vincere 10 partite | cornice Argento |
+| Insopportabile | vincere 50 partite | cornice Oro |
+| Il Re ti ama | vincere 25 round | sfondo Brace |
+| Bacia pure la pantofola | vincere 100 round | titolo «Leccapiedi» |
+| Il potere dà alla testa | scegliere la risposta migliore da Re 20 volte | titolo «Potere assoluto» |
+| Non dimentichi un torto | vincere il jolly con il Memory 3 volte | sfondo Notte |
+| Scrivi quel che ti pare | giocare il jolly 3 volte | titolo «Mente sporca» |
+| Più veloce della decenza | vincere 3 round con il bonus Lampo | cornice Fulmine |
+| Due al prezzo di uno | vincere 3 round a punti doppi | titolo «Doppio senso» |
+| Chi trova ruba | rubare 3 punti con «Ruba punto» | titolo «Mani lunghe» |
+| Amici di Internet | giocare 5 partite online | cornice Rete |
+| Spennapolli | vincere 3 partite online | sfondo Aurora |
+| Che noia, ancora tu | vincere 3 partite di fila | sfondo Fuoco |
+| Non butti niente | giocare con 3 mazzi diversi | titolo «Accumulo seriale» |
+| Il tuo mazzo, le tue colpe | creare o importare un mazzo tuo | titolo «Talento sprecato» |
+| Fai sul serio? | giocare 100 partite | titolo «Dipendenza cronica» |
+| Nessuno ti ferma | vincere 100 partite | cornice Diamante |
+| Rullo compressore | vincere 250 round | titolo «Schiacciasassi» |
+| Giudice, giuria e boia | scegliere la risposta migliore da Re 100 volte | titolo «Toga e martello» |
+| Ti rincorre la polizia | vincere 10 round con il bonus Lampo | titolo «Velocista del nulla» |
+| Ingordo | vincere 10 round a punti doppi | titolo «Ingordigia» |
+| Cleptomane | rubare 10 punti con «Ruba punto» | cornice Rovi |
+| Non esci mai di casa | giocare 25 partite online | titolo «Eremita online» |
+| Squalo di Internet | vincere 10 partite online | sfondo Tramonto |
+| Si salvi chi può | vincere 5 partite di fila | cornice Neon |
+| Patto col diavolo | vincere 10 partite di fila | titolo «Intoccabile» |
+| Graforrea | giocare il jolly 10 volte | sfondo Ciliegia |
+| Perdere fa bene | perdere 10 partite (giocate meno vinte) | titolo «Vittima designata» |
+| Ti piace soffrire | perdere 50 partite | sfondo Abisso |
+| Fabbrica di mazzi | creare o importare 5 mazzi tuoi | cornice Ghiaccio |
+| Mai due volte lo stesso | giocare con 6 mazzi diversi | sfondo Giungla |
+| Hai troppo tempo libero | scrivere o importare 20 carte tue | titolo «Penna avvelenata» |
+| Fuori dalle palle | espellere una persona da una stanza che ospiti | titolo «Buttafuori» |
+| Persona non gradita | farsi espellere da una stanza | titolo «Persona non gradita» |
+| Esibizionista | condividere 3 combinazioni come immagine | titolo «Esibizionista» |
 
-**Statistiche.** Partite, vittorie e round sono i **totali** (locali + online; `og`, `ow`, `or` sono la parte online, sommata a quella locale); poi ci sono i Memory vinti (`jolly`). Sono gli unici numeri che viaggiano:
-il record in rete (`rooms/_users/<ID>` e l'ingresso in stanza) ha `g, w, r, j`. La stanza ripulisce tutto (`cleanStats` in `tools/room.js`, `cleanPublicProfile` in `tools/friends.js`; prove in `test/stats_room.test.js`)
-e ignora le voci in più che mandano le versioni 0.2.65 e 0.2.66 (`og, ow, fw, bs, ng, lk`, obiettivi e scheda scelta); chi aggiorna le toglie anche dal proprio record (`syncUser` le scrive a `null`).
-Nel telefono i dati dei vecchi obiettivi (`goals`, `look`, `fw`, `bs`…) non si toccano: restano nel profilo salvato, inutilizzati, e tornerebbero buoni se un giorno gli obiettivi tornassero.
-Le partite online si contano una volta sola (anche se si rientra in stanza a metà). «Azzera statistiche» azzera questi numeri e le statistiche dei mazzi, ma non il nome né il personaggio.
+I nomi e i titoli sono irriverenti ma uguali per chiunque (niente maschile o femminile). In tutto: 22 titoli, 9 cornici e 8 sfondi da sbloccare (più quelli di partenza). Tre contatori sono nuovi e restano su questo telefono (`kx` espulsioni fatte, `ke` subite, `sh` combinazioni condivise); `tl` (partite perse) si ricava da giocate meno vinte e `cc` (carte mie) dalle carte personali salvate. Gli id (`esordiente`, `veterano`…) non cambiano mai: sono quelli salvati nei profili e mandati agli altri telefoni, il nome si legge da `tools/goals.js`.
+
+**Il profilo** (si apre toccando la scheda in home; `openProfile` in `tools/app.js`) ha, in ordine: il **nome**, la riga **Amici**, il **tuo ID**, **La tua scheda**, due pulsanti («Cambia personaggio»,
+«Personalizza la scheda»), la riga **Obiettivi** (con il trofeo e «N di 39 sbloccati») e «Azzera statistiche». Non c'è un elenco di statistiche che ripete la scheda, né pulsantini dei premi, né freccette.
+La scheda (`profileCard`, classe `.pcs-me`) mostra il personaggio **al centro**, il nome sotto (su una riga, si rimpicciolisce se serve), il titolo scelto, chi è il personaggio con il suo umorismo, i quattro numeri
+(Partite, Vittorie, Round, Memory) e le voci in più (Online, Lampo, Serie, Obiettivi) se ci sono. Una riga sotto dice quali partite contano e, se si è giocato, il «Mazzo più giocato».
+
+**Cambiare personaggio** (`avatarSheet`, lo stesso foglio a tondi di «Aggiungi un bot», vedi sopra): uno per personaggio, con nome e umorismo; quello in uso ha il cerchio doppio, il nome in arancione e la spunta
+(`aria-pressed`); toccarne un altro lo sceglie e chiude il foglio, il profilo resta aperto e la scheda (anche quella in home) si aggiorna.
+
+**Personalizzare la scheda** (`openLookEditor`): la finestra «Personalizza la scheda» si apre sopra il profilo. In alto l'anteprima viva (la scheda in versione compatta, che resta in vista mentre si scorre se lo
+schermo è alto abbastanza), sotto tre sezioni: **Sfondo**, **Cornici ed effetti** e **Titolo**. Ci sono **solo i premi sbloccati** (più la scelta di partenza: «In tinta», «Nessuna», «Nessun titolo»), e ognuno è disegnato
+com'è davvero: un riquadro a forma di scheda con quella cornice o quello sfondo (stesse regole di stile della scheda vera, `.pcs-sw`), la targhetta del titolo come compare sotto il nome. Quello in uso ha il bordo
+arancione e la spunta. Ciò che manca non si vede: una riga in fondo dice che si sblocca con gli obiettivi e «Vedi gli obiettivi» porta alla lista (da lì «Torna al profilo» riapre il profilo). La scelta vale ovunque la scheda
+compare: in home, nella scheda di un giocatore in partita, nella scheda completa di un amico o di un giocatore della sala d'attesa. Gli id dei premi (`LOOK_TITLES`, `LOOK_FRAMES`, `LOOK_BGS`) sono in `tools/goals.js`,
+il disegno delle cornici e degli sfondi in `tools/design-v2.css` (`[data-fr]`, `[data-bg]`). Chi non ha sbloccato un premio non lo può mettere nemmeno scrivendo nel profilo: l'app lo ripulisce quando lo legge.
+I tondi dei disegni degli obiettivi (`.goal-ic`, modificatori `.ic-s` e `.ic-l`) non hanno riempimento: un modificatore che si chiamava `.mini` ereditava quello delle carte piccole e spostava il trofeo.
+
+**Statistiche.** Partite, vittorie e round sono i **totali** (locali + online); in più si contano le partite online (vinte/giocate), i round Lampo, a punti doppi e «Ruba punto», i jolly giocati, i round giudicati da Re,
+la serie di vittorie in corso e la più lunga. La scheda degli altri mostra le quattro voci di sempre e, se ci sono, una riga con **Online** (vinte/giocate), **Lampo**, **Serie** e **Obiettivi**. Il record in rete
+(`rooms/_users/<ID>` e l'ingresso in stanza) ha gli stessi `g, w, r, j` di prima, con `og, ow, fw, bs, ng` e `lk` (titolo/cornice/sfondo) solo se hanno un valore: un telefono con una versione vecchia le ignora,
+e uno vecchio che entra in stanza non le manda (la scheda mostra solo ciò che c'è). La stanza ripulisce tutto (`cleanStats` in `tools/room.js`, `cleanPublicProfile` in `tools/friends.js`; prove in `test/stats_room.test.js`
+e `test/goals.test.js`). Le partite online si contano una volta sola (anche se si rientra in stanza a metà); la serie e i totali valgono per questo telefono.
 
 **Statistiche d'uso dei mazzi** (su questo telefono, `cah-deckstats`): per ogni mazzo con carte, partite giocate, vinte e round giocati e l'ultima volta. Contano le partite che il telefono avvia
 (locali, o come ospite di una stanza): chi entra in una stanza non conosce i mazzi dell'ospite. Si vedono sulla tessera del mazzo («Giocato 3 volte · 1 vinta») e nel suo menu; il «Mazzo più giocato» è nel profilo.
@@ -386,7 +442,7 @@ Se il servizio dei codici non è disponibile l'app lo dice e la condivisione si 
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
 - Non ancora fatto (rimandato a un aggiornamento successivo): vetrina online dei mazzi degli utenti con «mi piace» e filtri, classifica dei mazzi più giocati tra tutti gli utenti (le statistiche d'uso oggi sono solo
-  sul singolo telefono), vetrina dei mazzi pubblicati sulla scheda, microfono acceso/spento dall'ospite e dai singoli giocatori.
+  sul singolo telefono), vetrina dei mazzi pubblicati sulla scheda allenatore, microfono acceso/spento dall'ospite e dai singoli giocatori.
 
 ## Licenza
 
