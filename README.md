@@ -335,17 +335,29 @@ con più amici in linea, ha "Invita tutti quelli in linea".
 all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio (trofeo, «Obiettivo sbloccato» e sotto nome e premio; o «N obiettivi sbloccati»).
 Il profilo (menu → scheda in home → «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 19» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
 
-| Obiettivo | Conta | Premio |
+| Obiettivo | Cosa fare | Premio |
 | --- | --- | --- |
-| Si comincia / Habitué / Veterano | 1 / 10 / 50 partite (locali + online) | titolo Esordiente / cornice Bronzo / titolo Veterano |
-| Prima vittoria / Sul podio / Leggenda | 1 / 10 / 50 vittorie | titolo Vincitore / cornice Argento / cornice Oro |
-| Round in tasca / Re dei round | 25 / 100 round vinti | sfondo Brace / titolo Re dei round |
-| Giudice severo | 20 round giudicati da Re | titolo Giudice severo |
-| Memoria di ferro / Penna libera | 3 jolly vinti col Memory / 3 jolly giocati | sfondo Notte / titolo Penna libera |
-| Fulmine / Doppio colpo / Ladro gentiluomo | 3 round Lampo / a punti doppi vinti / 3 punti rubati | cornice Fulmine / titolo Doppio colpo / titolo Ladro gentiluomo |
-| Giocatore di rete / Re del tavolo | 5 partite online giocate / 3 vinte | cornice Rete / sfondo Aurora |
-| In serie | 3 partite vinte di fila | sfondo Fuoco |
-| Collezionista / Autore | giocare con 3 mazzi diversi / creare o importare un mazzo | titolo Collezionista / titolo Autore |
+| La prima volta | giocare la prima partita (locale + online) | titolo «Ancora innocente» |
+| Ormai è un vizio | giocare 10 partite | cornice Bronzo |
+| Hai altro da fare? | giocare 50 partite | titolo «Senza vita sociale» |
+| Fortuna del principiante | vincere una partita | titolo «Pura fortuna» |
+| Non è più fortuna | vincere 10 partite | cornice Argento |
+| Insopportabile | vincere 50 partite | cornice Oro |
+| Il Re ti ama | vincere 25 round | sfondo Brace |
+| Bacia pure la pantofola | vincere 100 round | titolo «Leccapiedi» |
+| Il potere dà alla testa | scegliere la risposta migliore da Re 20 volte | titolo «Potere assoluto» |
+| Non dimentichi un torto | vincere il jolly con il Memory 3 volte | sfondo Notte |
+| Scrivi quel che ti pare | giocare il jolly 3 volte | titolo «Mente sporca» |
+| Più veloce della decenza | vincere 3 round con il bonus Lampo | cornice Fulmine |
+| Due al prezzo di uno | vincere 3 round a punti doppi | titolo «Doppio senso» |
+| Chi trova ruba | rubare 3 punti con «Ruba punto» | titolo «Mani lunghe» |
+| Amici di Internet | giocare 5 partite online | cornice Rete |
+| Spennapolli | vincere 3 partite online | sfondo Aurora |
+| Che noia, ancora tu | vincere 3 partite di fila | sfondo Fuoco |
+| Non butti niente | giocare con 3 mazzi diversi | titolo «Accumulo seriale» |
+| Il tuo mazzo, le tue colpe | creare o importare un mazzo tuo | titolo «Talento sprecato» |
+
+I nomi e i titoli sono irriverenti ma uguali per chiunque (niente maschile o femminile). Gli id (`esordiente`, `veterano`…) non cambiano mai: sono quelli salvati nei profili e mandati agli altri telefoni, il nome si legge da `tools/goals.js`.
 
 **Scheda allenatore.** Nel profilo c'è l'anteprima viva della propria scheda e, sotto, tre scelte: **titolo** (la riga sotto il nome), **cornice** (il bordo della scheda, mai quello dell'avatar) e **sfondo**
 (un gradiente scuro al posto del colore del personaggio). Si può scegliere solo ciò che si è sbloccato; toccando una voce bloccata («🔒») l'app dice con quale obiettivo si ottiene. La scelta vale ovunque la scheda compare:

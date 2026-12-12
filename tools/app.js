@@ -665,7 +665,7 @@ function openProfile() {
         return el("button", { type: "button", class: "chip" + (ok ? "" : " locked"), "aria-pressed": String(look[LOOK_KEY[kind]] === r.id),
           ...(ok ? {} : { "aria-disabled": "true", "aria-label": `${r.name}, bloccato` }),
           onclick: () => {
-            if (!ok) { toast(goal?.text ?? "", "lock", `Ancora bloccato: ${goal?.name ?? "un obiettivo"}`); return; }
+            if (!ok) { toast(goal ? `${goal.text} (obiettivo «${goal.name}»)` : "", "lock", `Ancora bloccato: ${r.name}`); return; }
             const z = loadProfile();
             saveProfile({ ...z, look: { ...z.look, [LOOK_KEY[kind]]: r.id } });
             Sound.play("tap");

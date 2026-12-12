@@ -112,7 +112,7 @@ test("afterGame: la serie di vittorie cresce, la sconfitta la azzera, la miglior
 });
 
 test("rewardText dice cosa si guadagna", () => {
-  assert.equal(G.rewardText({ kind: "title", id: "veterano" }), "Titolo «Veterano»");
+  assert.equal(G.rewardText({ kind: "title", id: "veterano" }), "Titolo «Senza vita sociale»");
   assert.equal(G.rewardText({ kind: "frame", id: "oro" }), "Cornice Oro");
   assert.equal(G.rewardText({ kind: "bg", id: "notte" }), "Sfondo Notte");
 });
@@ -141,4 +141,13 @@ test("ogni obiettivo ha un disegno, diverso dagli altri, e app.js lo sa disegnar
   assert.ok(keys.every((k) => typeof k === "string" && /^[a-z]{2,12}$/.test(k)), "ogni obiettivo ha il nome di un disegno");
   assert.equal(new Set(keys).size, keys.length, "nessun disegno si ripete");
   for (const k of keys) assert.ok(drawn.has(k), `app.js disegna «${k}»`);
+});
+
+test("i titoli sono brevi (stanno nella scheda) e uguali per tutti i generi; ogni obiettivo ha un nome e una cosa da fare", () => {
+  for (const t of G.LOOK_TITLES) assert.ok(t.name.length <= 20, `«${t.name}» sta nella scheda`);
+  const names = G.GOALS.map((g) => g.name);
+  assert.equal(new Set(names).size, names.length, "nomi degli obiettivi tutti diversi");
+  const titles = G.LOOK_TITLES.map((t) => t.name);
+  assert.equal(new Set(titles).size, titles.length, "titoli tutti diversi");
+  for (const g of G.GOALS) assert.ok(g.name.length >= 5 && g.name.length <= 30 && g.text.length >= 8, `«${g.name}» ha nome e istruzioni`);
 });
