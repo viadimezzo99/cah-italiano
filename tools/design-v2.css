@@ -866,6 +866,10 @@ body.no-motion .rg-chev { transition: none; }
 .pcs[data-bg="notte"], .hc-stats[data-bg="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
 .pcs[data-bg="aurora"], .hc-stats[data-bg="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
 .pcs[data-bg="fuoco"], .hc-stats[data-bg="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
+.pcs[data-bg="tramonto"], .hc-stats[data-bg="tramonto"] { background: linear-gradient(155deg, #1d0f2e 0%, #7a2c5e 58%, #e0662b 140%); }
+.pcs[data-bg="ciliegia"], .hc-stats[data-bg="ciliegia"] { background: linear-gradient(155deg, #2a0714 0%, #8a1538 58%, #d6456a 140%); }
+.pcs[data-bg="abisso"], .hc-stats[data-bg="abisso"] { background: linear-gradient(155deg, #02060f 0%, #0a2a4a 60%, #1c6b86 140%); }
+.pcs[data-bg="giungla"], .hc-stats[data-bg="giungla"] { background: linear-gradient(155deg, #04160b 0%, #14532d 58%, #6b8f2a 140%); }
 .hc-stats[data-bg] { border-color: transparent; }
 /* Cornici: il bordo della scheda (mai la cornice dell'avatar). Più forti della regola dei temi, che mette l'ombra di base. */
 :root:not([data-x]) :is(.pcs, .hc-stats)[data-fr] { position: relative; }
@@ -874,8 +878,15 @@ body.no-motion .rg-chev { transition: none; }
 :root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="oro"] { box-shadow: inset 0 0 0 3px #f0c24a, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(240, 194, 74, .55); border-color: #f0c24a; }
 :root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="fulmine"] { box-shadow: inset 0 0 0 3px #ffd23a, inset 0 0 26px rgba(255, 170, 0, .45); border-color: #ffd23a; }
 :root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rete"] { box-shadow: inset 0 0 0 3px #46c2b0, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #46c2b0; }
-:is(.pcs, .hc-stats)[data-fr="fulmine"]::after, :is(.pcs, .hc-stats)[data-fr="rete"]::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="diamante"] { box-shadow: inset 0 0 0 3px #8fe8ff, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(143, 232, 255, .55); border-color: #8fe8ff; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rovi"] { box-shadow: inset 0 0 0 3px #5aa04a, inset 0 0 0 5px rgba(0, 0, 0, .4); border-color: #5aa04a; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="neon"] { box-shadow: inset 0 0 0 3px #ff4ff0, inset 0 0 22px rgba(255, 79, 240, .4), 0 0 20px -2px rgba(255, 79, 240, .6); border-color: #ff4ff0; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="ghiaccio"] { box-shadow: inset 0 0 0 3px #aee3ff, inset 0 0 0 5px rgba(0, 0, 0, .3), inset 0 0 28px rgba(174, 227, 255, .28); border-color: #aee3ff; }
+:is(.pcs, .hc-stats)[data-fr="fulmine"]::after, :is(.pcs, .hc-stats)[data-fr="rete"]::after, :is(.pcs, .hc-stats)[data-fr="diamante"]::after, :is(.pcs, .hc-stats)[data-fr="rovi"]::after, :is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
 :is(.pcs, .hc-stats)[data-fr="fulmine"]::after { background: linear-gradient(115deg, transparent 38%, rgba(255, 230, 120, .2) 50%, transparent 62%); }
+:is(.pcs, .hc-stats)[data-fr="diamante"]::after { background: linear-gradient(115deg, transparent 30%, rgba(200, 245, 255, .26) 46%, transparent 58%, rgba(200, 245, 255, .16) 74%, transparent 86%); }
+:is(.pcs, .hc-stats)[data-fr="rovi"]::after { background: repeating-linear-gradient(135deg, rgba(90, 160, 74, .13) 0 3px, transparent 3px 14px); }
+:is(.pcs, .hc-stats)[data-fr="ghiaccio"]::after { background: radial-gradient(circle at 0 0, rgba(255, 255, 255, .3), transparent 38%), radial-gradient(circle at 100% 100%, rgba(255, 255, 255, .24), transparent 36%); }
 :is(.pcs, .hc-stats)[data-fr="rete"]::after { background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px), repeating-linear-gradient(-45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px); }
 /* Profilo: anteprima della scheda e scelte (quelle bloccate dicono come si sbloccano). */
 .look-box { display: flex; flex-direction: column; gap: 6px; }
@@ -919,10 +930,18 @@ body.no-motion .rg-chev { transition: none; }
 .prize-sw[data-kind="frame"][data-id="argento"] { border-color: #cfd5dc; }
 .prize-sw[data-kind="frame"][data-id="oro"] { border-color: #f0c24a; box-shadow: 0 0 8px -1px rgba(240, 194, 74, .6); }
 .prize-sw[data-kind="frame"][data-id="fulmine"] { border-color: #ffd23a; box-shadow: inset 0 0 8px rgba(255, 170, 0, .55); }
+.prize-sw[data-kind="frame"][data-id="diamante"] { border-color: #8fe8ff; box-shadow: 0 0 8px -1px rgba(143, 232, 255, .7); }
+.prize-sw[data-kind="frame"][data-id="rovi"] { border-color: #5aa04a; background: repeating-linear-gradient(135deg, rgba(90, 160, 74, .35) 0 1.5px, transparent 1.5px 5px); }
+.prize-sw[data-kind="frame"][data-id="neon"] { border-color: #ff4ff0; box-shadow: 0 0 8px -1px rgba(255, 79, 240, .75), inset 0 0 6px rgba(255, 79, 240, .45); }
+.prize-sw[data-kind="frame"][data-id="ghiaccio"] { border-color: #aee3ff; box-shadow: inset 0 0 7px rgba(174, 227, 255, .55); }
 .prize-sw[data-kind="frame"][data-id="rete"] { border-color: #46c2b0; background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .3) 0 1.5px, transparent 1.5px 5px); }
 .prize-sw[data-kind="bg"][data-id="brace"] { background: linear-gradient(155deg, #2a1310 0%, #6e2a12 58%, #b8501d 135%); }
 .prize-sw[data-kind="bg"][data-id="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
 .prize-sw[data-kind="bg"][data-id="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
+.prize-sw[data-kind="bg"][data-id="tramonto"] { background: linear-gradient(155deg, #1d0f2e 0%, #7a2c5e 58%, #e0662b 140%); }
+.prize-sw[data-kind="bg"][data-id="ciliegia"] { background: linear-gradient(155deg, #2a0714 0%, #8a1538 58%, #d6456a 140%); }
+.prize-sw[data-kind="bg"][data-id="abisso"] { background: linear-gradient(155deg, #02060f 0%, #0a2a4a 60%, #1c6b86 140%); }
+.prize-sw[data-kind="bg"][data-id="giungla"] { background: linear-gradient(155deg, #04160b 0%, #14532d 58%, #6b8f2a 140%); }
 .prize-sw[data-kind="bg"][data-id="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
 /* Mazzi: quante volte si è giocato. */
 .dpk-use { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--accent-ink, var(--accent)); }

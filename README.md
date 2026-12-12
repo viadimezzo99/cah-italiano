@@ -331,9 +331,9 @@ con più amici in linea, ha "Invita tutti quelli in linea".
 
 ## Obiettivi, scheda allenatore e statistiche
 
-**Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 19, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
+**Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 39, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
 all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio (trofeo, «Obiettivo sbloccato» e sotto nome e premio; o «N obiettivi sbloccati»).
-Il profilo (menu → scheda in home → «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 19» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
+Il profilo (menu → scheda in home → «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 39» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
 
 | Obiettivo | Cosa fare | Premio |
 | --- | --- | --- |
@@ -356,8 +356,28 @@ Il profilo (menu → scheda in home → «Obiettivi») mostra, per ciascuno, un 
 | Che noia, ancora tu | vincere 3 partite di fila | sfondo Fuoco |
 | Non butti niente | giocare con 3 mazzi diversi | titolo «Accumulo seriale» |
 | Il tuo mazzo, le tue colpe | creare o importare un mazzo tuo | titolo «Talento sprecato» |
+| Fai sul serio? | giocare 100 partite | titolo «Dipendenza cronica» |
+| Nessuno ti ferma | vincere 100 partite | cornice Diamante |
+| Rullo compressore | vincere 250 round | titolo «Schiacciasassi» |
+| Giudice, giuria e boia | scegliere la risposta migliore da Re 100 volte | titolo «Toga e martello» |
+| Ti rincorre la polizia | vincere 10 round con il bonus Lampo | titolo «Velocista del nulla» |
+| Ingordo | vincere 10 round a punti doppi | titolo «Ingordigia» |
+| Cleptomane | rubare 10 punti con «Ruba punto» | cornice Rovi |
+| Non esci mai di casa | giocare 25 partite online | titolo «Eremita online» |
+| Squalo di Internet | vincere 10 partite online | sfondo Tramonto |
+| Si salvi chi può | vincere 5 partite di fila | cornice Neon |
+| Patto col diavolo | vincere 10 partite di fila | titolo «Intoccabile» |
+| Graforrea | giocare il jolly 10 volte | sfondo Ciliegia |
+| Perdere fa bene | perdere 10 partite (giocate meno vinte) | titolo «Vittima designata» |
+| Ti piace soffrire | perdere 50 partite | sfondo Abisso |
+| Fabbrica di mazzi | creare o importare 5 mazzi tuoi | cornice Ghiaccio |
+| Mai due volte lo stesso | giocare con 6 mazzi diversi | sfondo Giungla |
+| Hai troppo tempo libero | scrivere o importare 20 carte tue | titolo «Penna avvelenata» |
+| Fuori dalle palle | espellere una persona da una stanza che ospiti | titolo «Buttafuori» |
+| Persona non gradita | farsi espellere da una stanza | titolo «Persona non gradita» |
+| Esibizionista | condividere 3 combinazioni come immagine | titolo «Esibizionista» |
 
-I nomi e i titoli sono irriverenti ma uguali per chiunque (niente maschile o femminile). Gli id (`esordiente`, `veterano`…) non cambiano mai: sono quelli salvati nei profili e mandati agli altri telefoni, il nome si legge da `tools/goals.js`.
+I nomi e i titoli sono irriverenti ma uguali per chiunque (niente maschile o femminile). In tutto: 22 titoli, 9 cornici e 8 sfondi da sbloccare (più quelli di partenza). Tre contatori sono nuovi e restano su questo telefono (`kx` espulsioni fatte, `ke` subite, `sh` combinazioni condivise); `tl` (partite perse) si ricava da giocate meno vinte e `cc` (carte mie) dalle carte personali salvate. Gli id (`esordiente`, `veterano`…) non cambiano mai: sono quelli salvati nei profili e mandati agli altri telefoni, il nome si legge da `tools/goals.js`.
 
 **Scheda allenatore.** Nel profilo c'è l'anteprima viva della propria scheda e, sotto, tre scelte: **titolo** (la riga sotto il nome), **cornice** (il bordo della scheda, mai quello dell'avatar) e **sfondo**
 (un gradiente scuro al posto del colore del personaggio). Si può scegliere solo ciò che si è sbloccato; toccando una voce bloccata («🔒») l'app dice con quale obiettivo si ottiene. La scelta vale ovunque la scheda compare:

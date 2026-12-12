@@ -91,8 +91,8 @@ function tutorialSteps() {
 
 function startTutorial() {
   if (tut) return;
-  if (online) { toast("Esci prima dalla stanza online."); return; }
-  if (inGame()) { toast("Esci prima dalla partita."); return; }
+  if (online) { toast("Esci prima dalla stanza online.", "warn"); return; }
+  if (inGame()) { toast("Esci prima dalla partita.", "warn"); return; }
   for (const s of openSheets()) closeSheet(s);
   if (homeTab !== "home") { homeTab = "home"; setup(); }
   const steps = tutorialSteps();

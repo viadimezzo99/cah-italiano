@@ -14,6 +14,9 @@ const PROFILE_COUNTERS = {
   jd: 0,   // round giudicati da Re
   ws: 0,   // vittorie di fila in questo momento
   bs: 0,   // la serie di vittorie più lunga
+  kx: 0,   // persone espulse da una stanza che ospiti
+  ke: 0,   // volte che sei stato espulso
+  sh: 0,   // combinazioni condivise come immagine
 };
 
 // Premi: titoli, cornici e sfondi. L'id vuoto è quello di partenza (sempre disponibile). Le cornici e gli sfondi sono disegnati in design-v2.css
@@ -30,6 +33,18 @@ const LOOK_TITLES = [
   { id: "ladro", name: "Mani lunghe" },
   { id: "collez", name: "Accumulo seriale" },
   { id: "autore", name: "Talento sprecato" },
+  { id: "dipendente", name: "Dipendenza cronica" },
+  { id: "rullo", name: "Schiacciasassi" },
+  { id: "toga", name: "Toga e martello" },
+  { id: "velocista", name: "Velocista del nulla" },
+  { id: "ingordo", name: "Ingordigia" },
+  { id: "eremita", name: "Eremita online" },
+  { id: "intoccabile", name: "Intoccabile" },
+  { id: "vittima", name: "Vittima designata" },
+  { id: "avvelenata", name: "Penna avvelenata" },
+  { id: "buttafuori", name: "Buttafuori" },
+  { id: "sgradito", name: "Persona non gradita" },
+  { id: "esibito", name: "Esibizionista" },
 ];
 const LOOK_FRAMES = [
   { id: "", name: "Nessuna" },
@@ -38,6 +53,10 @@ const LOOK_FRAMES = [
   { id: "oro", name: "Oro" },
   { id: "fulmine", name: "Fulmine" },
   { id: "rete", name: "Rete" },
+  { id: "diamante", name: "Diamante" },
+  { id: "rovi", name: "Rovi" },
+  { id: "neon", name: "Neon" },
+  { id: "ghiaccio", name: "Ghiaccio" },
 ];
 const LOOK_BGS = [
   { id: "", name: "Del personaggio" },
@@ -45,6 +64,10 @@ const LOOK_BGS = [
   { id: "notte", name: "Notte" },
   { id: "aurora", name: "Aurora" },
   { id: "fuoco", name: "Fuoco" },
+  { id: "tramonto", name: "Tramonto" },
+  { id: "ciliegia", name: "Ciliegia" },
+  { id: "abisso", name: "Abisso" },
+  { id: "giungla", name: "Giungla" },
 ];
 const LOOK_KINDS = { title: LOOK_TITLES, frame: LOOK_FRAMES, bg: LOOK_BGS };
 const LOOK_KIND_LABEL = { title: "Titolo", frame: "Cornice", bg: "Sfondo" };
@@ -73,13 +96,33 @@ const GOALS = [
   { id: "serie3", icon: "flame", name: "Che noia, ancora tu", text: "Vinci 3 partite di fila", stat: "bs", need: 3, reward: { kind: "bg", id: "fuoco" } },
   { id: "mazzi3", icon: "books", name: "Non butti niente", text: "Gioca con 3 mazzi diversi", stat: "dp", need: 3, reward: { kind: "title", id: "collez" } },
   { id: "autore1", icon: "plus", name: "Il tuo mazzo, le tue colpe", text: "Crea o importa un mazzo tuo", stat: "dc", need: 1, reward: { kind: "title", id: "autore" } },
+  { id: "partite100", icon: "hourglass", name: "Fai sul serio?", text: "Gioca 100 partite", stat: "tg", need: 100, reward: { kind: "title", id: "dipendente" } },
+  { id: "vittorie100", icon: "gem", name: "Nessuno ti ferma", text: "Vinci 100 partite", stat: "tw", need: 100, reward: { kind: "frame", id: "diamante" } },
+  { id: "round250", icon: "roller", name: "Rullo compressore", text: "Vinci 250 round", stat: "tr", need: 250, reward: { kind: "title", id: "rullo" } },
+  { id: "re100", icon: "scales", name: "Giudice, giuria e boia", text: "Scegli la risposta migliore da Re 100 volte", stat: "jd", need: 100, reward: { kind: "title", id: "toga" } },
+  { id: "lampo10", icon: "siren", name: "Ti rincorre la polizia", text: "Vinci 10 round con il bonus Lampo", stat: "fw", need: 10, reward: { kind: "title", id: "velocista" } },
+  { id: "doppio10", icon: "fork", name: "Ingordo", text: "Vinci 10 round a punti doppi", stat: "dw", need: 10, reward: { kind: "title", id: "ingordo" } },
+  { id: "ladro10", icon: "mask", name: "Cleptomane", text: "Rubi 10 punti con il round «Ruba punto»", stat: "sw", need: 10, reward: { kind: "frame", id: "rovi" } },
+  { id: "online25", icon: "house", name: "Non esci mai di casa", text: "Gioca 25 partite online", stat: "og", need: 25, reward: { kind: "title", id: "eremita" } },
+  { id: "online10w", icon: "fish", name: "Squalo di Internet", text: "Vinci 10 partite online", stat: "ow", need: 10, reward: { kind: "bg", id: "tramonto" } },
+  { id: "serie5", icon: "skull", name: "Si salvi chi può", text: "Vinci 5 partite di fila", stat: "bs", need: 5, reward: { kind: "frame", id: "neon" } },
+  { id: "serie10", icon: "devil", name: "Patto col diavolo", text: "Vinci 10 partite di fila", stat: "bs", need: 10, reward: { kind: "title", id: "intoccabile" } },
+  { id: "penna10", icon: "note", name: "Graforrea", text: "Gioca il jolly 10 volte", stat: "jp", need: 10, reward: { kind: "bg", id: "ciliegia" } },
+  { id: "perse10", icon: "thumbdown", name: "Perdere fa bene", text: "Perdi 10 partite", stat: "tl", need: 10, reward: { kind: "title", id: "vittima" } },
+  { id: "perse50", icon: "bandage", name: "Ti piace soffrire", text: "Perdi 50 partite", stat: "tl", need: 50, reward: { kind: "bg", id: "abisso" } },
+  { id: "mazzi5", icon: "factory", name: "Fabbrica di mazzi", text: "Crea o importa 5 mazzi tuoi", stat: "dc", need: 5, reward: { kind: "frame", id: "ghiaccio" } },
+  { id: "mazzi6", icon: "compass", name: "Mai due volte lo stesso", text: "Gioca con 6 mazzi diversi", stat: "dp", need: 6, reward: { kind: "bg", id: "giungla" } },
+  { id: "carte20", icon: "clock", name: "Hai troppo tempo libero", text: "Scrivi o importa 20 carte tue", stat: "cc", need: 20, reward: { kind: "title", id: "avvelenata" } },
+  { id: "espelli1", icon: "ban", name: "Fuori dalle palle", text: "Espelli una persona dalla tua stanza", stat: "kx", need: 1, reward: { kind: "title", id: "buttafuori" } },
+  { id: "espulso1", icon: "door", name: "Persona non gradita", text: "Fatti espellere da una stanza", stat: "ke", need: 1, reward: { kind: "title", id: "sgradito" } },
+  { id: "condividi3", icon: "share", name: "Esibizionista", text: "Condividi 3 combinazioni come immagine", stat: "sh", need: 3, reward: { kind: "title", id: "esibito" } },
 ];
 
 const _int = (/** @type {any} */ v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
 
 /**
- * Il numero che un obiettivo conta, dal profilo `p` (e da `extra`: {dc: mazzi miei, dp: mazzi diversi giocati}, che non stanno nel profilo).
- * tg/tw/tr sono i totali (partite locali + online).
+ * Il numero che un obiettivo conta, dal profilo `p` (e da `extra`: {dc: mazzi miei, dp: mazzi diversi giocati, cc: carte mie}, che non stanno nel profilo).
+ * tg/tw/tr sono i totali (partite locali + online), tl le partite perse.
  */
 function goalValue(/** @type {string} */ stat, /** @type {any} */ p, /** @type {any} */ extra = {}) {
   switch (stat) {
@@ -88,6 +131,8 @@ function goalValue(/** @type {string} */ stat, /** @type {any} */ p, /** @type {
     case "tr": return _int(p?.rounds) + _int(p?.or);
     case "dc": return _int(extra?.dc);
     case "dp": return _int(extra?.dp);
+    case "cc": return _int(extra?.cc);
+    case "tl": return Math.max(0, _int(p?.games) + _int(p?.og) - _int(p?.wins) - _int(p?.ow));   // partite perse = giocate - vinte
     default: return _int(p?.[stat]);
   }
 }

@@ -151,3 +151,56 @@ test("i titoli sono brevi (stanno nella scheda) e uguali per tutti i generi; ogn
   assert.equal(new Set(titles).size, titles.length, "titoli tutti diversi");
   for (const g of G.GOALS) assert.ok(g.name.length >= 5 && g.name.length <= 30 && g.text.length >= 8, `«${g.name}» ha nome e istruzioni`);
 });
+
+test("partite perse e carte mie: valori derivati", () => {
+  const p = { ...base(), games: 7, wins: 2, og: 5, ow: 1 };
+  assert.equal(G.goalValue("tl", p), 9, "perse = giocate (7+5) meno vinte (2+1)");
+  assert.equal(G.goalValue("tl", { ...base(), games: 1, wins: 5 }), 0, "mai sotto zero");
+  assert.equal(G.goalValue("cc", p, { cc: 23 }), 23);
+  assert.equal(G.goalValue("cc", p), 0);
+  assert.equal(G.goalValue("kx", { ...base(), kx: 2 }), 2, "espulsioni fatte");
+  assert.equal(G.goalValue("ke", { ...base(), ke: 1 }), 1, "espulsioni subite");
+  assert.equal(G.goalValue("sh", { ...base(), sh: 3 }), 3, "combinazioni condivise");
+});
+
+test("ogni premio (tranne quelli di partenza) lo dà un obiettivo, uno solo; ogni cornice e sfondo ha il suo disegno nel CSS", () => {
+  const css = readFileSync(new URL("tools/design-v2.css", root), "utf8");
+  const given = G.GOALS.map((g) => `${g.reward.kind}:${g.reward.id}`);
+  assert.equal(new Set(given).size, given.length, "nessun premio dato da due obiettivi");
+  for (const kind of ["title", "frame", "bg"]) {
+    const ids = G.LOOK_KINDS[kind].map((r) => r.id).filter(Boolean);
+    for (const id of ids) {
+      assert.ok(given.includes(`${kind}:${id}`), `il premio ${kind}:${id} si può ottenere`);
+      assert.match(id, /^[a-z]{1,12}$/, `l'id ${id} passa il controllo di rete`);
+    }
+  }
+  for (const f of G.LOOK_FRAMES.filter((x) => x.id)) {
+    assert.ok(css.includes(`[data-fr="${f.id}"]`), `cornice ${f.id} nel CSS`);
+    assert.ok(css.includes(`.prize-sw[data-kind="frame"][data-id="${f.id}"]`), `anteprima della cornice ${f.id}`);
+  }
+  for (const b of G.LOOK_BGS.filter((x) => x.id)) {
+    assert.ok(css.includes(`.pcs[data-bg="${b.id}"]`), `sfondo ${b.id} nel CSS`);
+    assert.ok(css.includes(`.prize-sw[data-kind="bg"][data-id="${b.id}"]`), `anteprima dello sfondo ${b.id}`);
+  }
+});
+
+test("ogni obiettivo: id unico, soglia positiva, statistica nota", () => {
+  const ids = G.GOALS.map((g) => g.id);
+  assert.equal(new Set(ids).size, ids.length, "id unici");
+  const known = new Set([...Object.keys(G.PROFILE_COUNTERS), "tg", "tw", "tr", "tl", "dc", "dp", "cc", "games", "wins", "rounds", "jolly"]);
+  for (const g of G.GOALS) {
+    assert.ok(g.need > 0 && Number.isInteger(g.need), `${g.id}: soglia`);
+    assert.ok(known.has(g.stat), `${g.id}: statistica ${g.stat}`);
+  }
+  assert.equal(G.GOALS.length, 39);
+});
+
+test("i contatori nuovi sono collegati: espulsioni fatte e subite, combinazioni condivise", () => {
+  const app = readFileSync(new URL("tools/app.js", root), "utf8");
+  const share = readFileSync(new URL("tools/share.js", root), "utf8");
+  assert.equal((app.match(/bumpStat\("kx"\)/g) ?? []).length, 2, "chi espelle (dalla sala d'attesa e dalla partita)");
+  assert.match(app, /if \(m\.type === "kicked"\) \{\s*bumpStat\("ke"\);/, "chi viene espulso");
+  assert.match(app, /if \(!p\.isBot\) bumpStat\("kx"\)/, "togliere un bot non è un'espulsione");
+  assert.match(share, /if \(how !== "cancel"\) bumpStat\("sh"\)/, "condividere (non annullare) l'immagine");
+  assert.match(app, /cc: c\.white\.length \+ c\.black\.length/, "le carte mie");
+});
