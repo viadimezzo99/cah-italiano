@@ -9649,7 +9649,8 @@ function renderLobby() {
   const startBtn = el("button", { type: "button", class: "primary", "aria-live": "polite",
     onclick: () => { const why = problemNow(); if (why) nudge(startBtn, why); else netSend({ type: "start", winScore: ROOM_WINS.includes(st.win) ? st.win : 5, custom: customPayload(), base: !!loadCustom().baseUse }); } }, "Avvia partita");
   setBlocked(startBtn, !!problemNow());
-  if (isHost) sendDecksInfo(st);
+  // Fuori dal ridisegno (la risposta della stanza ne farebbe partire un altro a metà di questo): appena dopo.
+  if (isHost) setTimeout(() => { const cur = online?.state; if (cur && hostRoom) sendDecksInfo(cur); }, 0);
   const jollyNow = st.jolly !== false;   // scelta dell'ospite: la vedono tutti
   const fastNow = !!st.fast, timeNow = Number(st.turnSeconds) || 0, winNow = ROOM_WINS.includes(st.win) ? st.win : 5;
   const rs = st.reshuffles ?? 3, tw = st.twists ?? 1;
@@ -9676,7 +9677,7 @@ function renderLobby() {
       tw > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
       el("p", { class: "hidden-msg" }, twistHint(tw, st.twistKinds))]),
     ruleGroup("cards", "Carte", "Quali mazzi entrano", I_DECKS, [
-      deckPicker(() => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(st); })]),
+      deckPicker(() => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(online?.state ?? st); })]),
     ruleGroup("room", "Stanza", "Nome e chi può entrare", I_GLOBE, [roomSettingsBox(st, true)]),
   ) : null;
   app.replaceChildren(
