@@ -46,6 +46,13 @@ const clampInt = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.min(hi
 // I nomi si accorciano con clipName (tools/room.js, caricato prima): lo stesso limite del profilo e della stanza.
 const cleanText = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
+/** La scheda di un profilo (titolo, cornice, sfondo) ripulita: solo id corti di lettere minuscole. Quali id esistono lo dice tools/goals.js (cleanLook). */
+function cleanLookIds(raw) {
+  const r = raw && typeof raw === "object" ? /** @type {any} */ (raw) : {};
+  const id = (/** @type {any} */ v) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : "");
+  return { ti: id(r.ti), fr: id(r.fr), bg: id(r.bg) };
+}
+
 /** Il profilo pubblico di un ID, ripulito (lo scrive chiunque nel database: si fida solo di numeri e testi corti). */
 function cleanPublicProfile(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -54,13 +61,28 @@ function cleanPublicProfile(raw) {
     name: clipName(r.n),
     avatar: clampInt(r.a, 0, 99),
     games: clampInt(r.g, 0, 99999), wins: clampInt(r.w, 0, 99999), rounds: clampInt(r.r, 0, 99999), jolly: clampInt(r.j, 0, 99999),
+    // Di più sulla scheda (le versioni vecchie non li mandano: restano a zero): partite e vittorie online, round Lampo, serie migliore, obiettivi, scheda.
+    og: clampInt(r.og, 0, 99999), ow: clampInt(r.ow, 0, 99999), fw: clampInt(r.fw, 0, 99999), bs: clampInt(r.bs, 0, 99999), ng: clampInt(r.ng, 0, 99),
+    look: cleanLookIds(r.lk),
     on: r.on === true,                                   // sta usando l'app adesso
     seen: Number.isFinite(Number(r.t)) ? Number(r.t) : 0,   // l'ultima volta che si è visto (ora del server)
   };
 }
-/** Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati). */
+/**
+ * Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati).
+ * Partite, vittorie e round sono i totali (locali + online); le voci in più (og, ow, fw, bs, ng, lk) ci sono solo se hanno un valore.
+ * `p.ng` (obiettivi sbloccati) e `p.look` (la scheda scelta) li prepara l'app.
+ */
 function publicProfileRecord(p) {
-  return { n: clipName(p.name), a: clampInt(p.avatar, 0, 99), g: clampInt(p.games, 0, 99999), w: clampInt(p.wins, 0, 99999), r: clampInt(p.rounds, 0, 99999), j: clampInt(p.jolly, 0, 99999) };
+  const sum = (/** @type {any} */ a, /** @type {any} */ b) => clampInt(clampInt(a, 0, 99999) + clampInt(b, 0, 99999), 0, 99999);
+  const out = /** @type {Record<string, any>} */ ({ n: clipName(p.name), a: clampInt(p.avatar, 0, 99), g: sum(p.games, p.og), w: sum(p.wins, p.ow), r: sum(p.rounds, p.or), j: clampInt(p.jolly, 0, 99999) });
+  for (const [k, v] of [["og", p.og], ["ow", p.ow], ["fw", p.fw], ["bs", p.bs]]) { const n = clampInt(v, 0, 99999); if (n) out[k] = n; }
+  const ng = clampInt(p.ng, 0, 99);
+  if (ng) out.ng = ng;
+  const lk = cleanLookIds(p.look);
+  const picked = Object.fromEntries(Object.entries(lk).filter(([, v]) => v));
+  if (Object.keys(picked).length) out.lk = picked;
+  return out;
 }
 
 const MAIL_TYPES = ["req", "acc", "dec", "rm", "inv"];

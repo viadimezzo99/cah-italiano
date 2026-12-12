@@ -138,3 +138,15 @@ test("nomi in stanza: al massimo 12 caratteri (persone e bot), con spazi ripulit
   const bots = a.last("state").players.filter((p) => p.isBot).map((p) => p.name);
   assert.ok(bots.every((n) => Array.from(n).length <= 12), "il nome del bot: " + bots.join(","));
 });
+
+test("la scheda estesa (online, Lampo, serie, obiettivi, titolo/cornice/sfondo) viaggia solo se c'è e solo con id sensati", () => {
+  const r = room("STDD", [
+    { games: 10, wins: 5, rounds: 20, jolly: 1, og: 6, ow: 3, fw: 2, bs: 4, ng: 7, look: { ti: "veterano", fr: "oro", bg: "" } },
+    { games: 1, wins: 0, rounds: 2, jolly: 0, og: -1, look: { ti: "<script>", fr: "x".repeat(30), bg: 4 } },
+    { games: 2, wins: 1, rounds: 3, jolly: 0 },
+  ]);
+  const ps = r.st(2).players;
+  assert.deepEqual(ps[0].stats, { games: 10, wins: 5, rounds: 20, jolly: 1, og: 6, ow: 3, fw: 2, bs: 4, ng: 7, look: { ti: "veterano", fr: "oro", bg: "" } });
+  assert.deepEqual(ps[1].stats, { games: 1, wins: 0, rounds: 2, jolly: 0 }, "valori e id non validi non passano");
+  assert.deepEqual(ps[2].stats, { games: 2, wins: 1, rounds: 3, jolly: 0 }, "chi non le manda non ne ha di inventate");
+});

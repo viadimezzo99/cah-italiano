@@ -3675,7 +3675,16 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
   function cleanStats(raw) {
     if (!raw || typeof raw !== "object") return null;
     const n = (v) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), 99999) : 0);
-    return { games: n(raw.games), wins: n(raw.wins), rounds: n(raw.rounds), jolly: n(raw.jolly) };
+    const out = { games: n(raw.games), wins: n(raw.wins), rounds: n(raw.rounds), jolly: n(raw.jolly) };
+    // Di più sulla scheda (vedi tools/goals.js): partite e vittorie online, round Lampo, serie migliore, obiettivi sbloccati e la scheda scelta.
+    // Ci sono solo se il telefono li ha mandati (chi ha una versione vecchia non li ha).
+    for (const k of ["og", "ow", "fw", "bs", "ng"]) { const v = n(raw[k]); if (v) out[k] = v; }
+    if (raw.look && typeof raw.look === "object") {
+      const id = (v) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : "");
+      const look = { ti: id(raw.look.ti), fr: id(raw.look.fr), bg: id(raw.look.bg) };
+      if (look.ti || look.fr || look.bg) out.look = look;
+    }
+    return out;
   }
 
   // L'ID pubblico di chi entra (quello degli amici): serve agli altri per aggiungerlo dalla sua scheda. Si accetta solo se ha la forma giusta.
@@ -4400,6 +4409,13 @@ const clampInt = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.min(hi
 // I nomi si accorciano con clipName (tools/room.js, caricato prima): lo stesso limite del profilo e della stanza.
 const cleanText = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
+/** La scheda di un profilo (titolo, cornice, sfondo) ripulita: solo id corti di lettere minuscole. Quali id esistono lo dice tools/goals.js (cleanLook). */
+function cleanLookIds(raw) {
+  const r = raw && typeof raw === "object" ? /** @type {any} */ (raw) : {};
+  const id = (/** @type {any} */ v) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : "");
+  return { ti: id(r.ti), fr: id(r.fr), bg: id(r.bg) };
+}
+
 /** Il profilo pubblico di un ID, ripulito (lo scrive chiunque nel database: si fida solo di numeri e testi corti). */
 function cleanPublicProfile(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -4408,13 +4424,28 @@ function cleanPublicProfile(raw) {
     name: clipName(r.n),
     avatar: clampInt(r.a, 0, 99),
     games: clampInt(r.g, 0, 99999), wins: clampInt(r.w, 0, 99999), rounds: clampInt(r.r, 0, 99999), jolly: clampInt(r.j, 0, 99999),
+    // Di più sulla scheda (le versioni vecchie non li mandano: restano a zero): partite e vittorie online, round Lampo, serie migliore, obiettivi, scheda.
+    og: clampInt(r.og, 0, 99999), ow: clampInt(r.ow, 0, 99999), fw: clampInt(r.fw, 0, 99999), bs: clampInt(r.bs, 0, 99999), ng: clampInt(r.ng, 0, 99),
+    look: cleanLookIds(r.lk),
     on: r.on === true,                                   // sta usando l'app adesso
     seen: Number.isFinite(Number(r.t)) ? Number(r.t) : 0,   // l'ultima volta che si è visto (ora del server)
   };
 }
-/** Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati). */
+/**
+ * Il profilo di questo telefono come va scritto nel database (nomi corti: ogni lettera si paga in dati).
+ * Partite, vittorie e round sono i totali (locali + online); le voci in più (og, ow, fw, bs, ng, lk) ci sono solo se hanno un valore.
+ * `p.ng` (obiettivi sbloccati) e `p.look` (la scheda scelta) li prepara l'app.
+ */
 function publicProfileRecord(p) {
-  return { n: clipName(p.name), a: clampInt(p.avatar, 0, 99), g: clampInt(p.games, 0, 99999), w: clampInt(p.wins, 0, 99999), r: clampInt(p.rounds, 0, 99999), j: clampInt(p.jolly, 0, 99999) };
+  const sum = (/** @type {any} */ a, /** @type {any} */ b) => clampInt(clampInt(a, 0, 99999) + clampInt(b, 0, 99999), 0, 99999);
+  const out = /** @type {Record<string, any>} */ ({ n: clipName(p.name), a: clampInt(p.avatar, 0, 99), g: sum(p.games, p.og), w: sum(p.wins, p.ow), r: sum(p.rounds, p.or), j: clampInt(p.jolly, 0, 99999) });
+  for (const [k, v] of [["og", p.og], ["ow", p.ow], ["fw", p.fw], ["bs", p.bs]]) { const n = clampInt(v, 0, 99999); if (n) out[k] = n; }
+  const ng = clampInt(p.ng, 0, 99);
+  if (ng) out.ng = ng;
+  const lk = cleanLookIds(p.look);
+  const picked = Object.fromEntries(Object.entries(lk).filter(([, v]) => v));
+  if (Object.keys(picked).length) out.lk = picked;
+  return out;
 }
 
 const MAIL_TYPES = ["req", "acc", "dec", "rm", "inv"];
@@ -4582,6 +4613,182 @@ function winRate(p) {
 /** Un elenco di amici in due gruppi: chi è in linea adesso e gli altri (già ordinati da sortedFriends). */
 function splitOnline(list) {
   return { online: list.filter((f) => f.live?.on), offline: list.filter((f) => !f.live?.on) };
+}
+
+// Obiettivi sbloccabili e premi di personalizzazione della scheda allenatore. Logica pura (nessun accesso alla pagina), provata in test/goals.test.js.
+// Ogni obiettivo conta un numero del profilo (partite, vittorie, round, Memory...) e, raggiunta la soglia, regala una cosa da mettere sulla propria scheda:
+// un titolo (la riga sotto il nome), una cornice (il bordo della scheda) o uno sfondo. Sono solo estetici: non cambiano nulla nel gioco.
+
+/** I contatori del profilo oltre ai quattro storici (games, wins, rounds, jolly, che restano quelli delle partite locali). */
+const PROFILE_COUNTERS = {
+  og: 0,   // partite online giocate
+  ow: 0,   // partite online vinte
+  or: 0,   // round online vinti
+  fw: 0,   // round vinti con il bonus Lampo
+  dw: 0,   // round a punti doppi vinti
+  sw: 0,   // punti rubati
+  jp: 0,   // jolly giocati
+  jd: 0,   // round giudicati da Re
+  ws: 0,   // vittorie di fila in questo momento
+  bs: 0,   // la serie di vittorie più lunga
+};
+
+// Premi: titoli, cornici e sfondi. L'id vuoto è quello di partenza (sempre disponibile). Le cornici e gli sfondi sono disegnati in design-v2.css
+// (classi fr-<id> e bg-<id>): qui c'è solo il nome.
+const LOOK_TITLES = [
+  { id: "", name: "Giocatore" },
+  { id: "esordiente", name: "Esordiente" },
+  { id: "veterano", name: "Veterano" },
+  { id: "vincitore", name: "Vincitore" },
+  { id: "redeiround", name: "Re dei round" },
+  { id: "giudice", name: "Giudice severo" },
+  { id: "penna", name: "Penna libera" },
+  { id: "doppio", name: "Doppio colpo" },
+  { id: "ladro", name: "Ladro gentiluomo" },
+  { id: "collez", name: "Collezionista" },
+  { id: "autore", name: "Autore" },
+];
+const LOOK_FRAMES = [
+  { id: "", name: "Nessuna" },
+  { id: "bronzo", name: "Bronzo" },
+  { id: "argento", name: "Argento" },
+  { id: "oro", name: "Oro" },
+  { id: "fulmine", name: "Fulmine" },
+  { id: "rete", name: "Rete" },
+];
+const LOOK_BGS = [
+  { id: "", name: "Del personaggio" },
+  { id: "brace", name: "Brace" },
+  { id: "notte", name: "Notte" },
+  { id: "aurora", name: "Aurora" },
+  { id: "fuoco", name: "Fuoco" },
+];
+const LOOK_KINDS = { title: LOOK_TITLES, frame: LOOK_FRAMES, bg: LOOK_BGS };
+const LOOK_KIND_LABEL = { title: "Titolo", frame: "Cornice", bg: "Sfondo" };
+
+/**
+ * Gli obiettivi. `stat`: il numero che si conta (vedi goalValue), `need`: la soglia, `reward`: cosa si sblocca.
+ * @type {{id: string, name: string, text: string, stat: string, need: number, reward: {kind: "title"|"frame"|"bg", id: string}}[]}
+ */
+const GOALS = [
+  { id: "esordio", name: "Si comincia", text: "Gioca la tua prima partita", stat: "tg", need: 1, reward: { kind: "title", id: "esordiente" } },
+  { id: "habitue", name: "Habitué", text: "Gioca 10 partite", stat: "tg", need: 10, reward: { kind: "frame", id: "bronzo" } },
+  { id: "veterano", name: "Veterano", text: "Gioca 50 partite", stat: "tg", need: 50, reward: { kind: "title", id: "veterano" } },
+  { id: "vittoria1", name: "Prima vittoria", text: "Vinci una partita", stat: "tw", need: 1, reward: { kind: "title", id: "vincitore" } },
+  { id: "vittoria10", name: "Sul podio", text: "Vinci 10 partite", stat: "tw", need: 10, reward: { kind: "frame", id: "argento" } },
+  { id: "vittoria50", name: "Leggenda", text: "Vinci 50 partite", stat: "tw", need: 50, reward: { kind: "frame", id: "oro" } },
+  { id: "round25", name: "Round in tasca", text: "Vinci 25 round", stat: "tr", need: 25, reward: { kind: "bg", id: "brace" } },
+  { id: "round100", name: "Re dei round", text: "Vinci 100 round", stat: "tr", need: 100, reward: { kind: "title", id: "redeiround" } },
+  { id: "re20", name: "Giudice severo", text: "Scegli la risposta migliore da Re 20 volte", stat: "jd", need: 20, reward: { kind: "title", id: "giudice" } },
+  { id: "memory3", name: "Memoria di ferro", text: "Vinci il jolly con il Memory 3 volte", stat: "jolly", need: 3, reward: { kind: "bg", id: "notte" } },
+  { id: "penna3", name: "Penna libera", text: "Gioca il jolly 3 volte", stat: "jp", need: 3, reward: { kind: "title", id: "penna" } },
+  { id: "lampo3", name: "Fulmine", text: "Vinci 3 round con il bonus Lampo", stat: "fw", need: 3, reward: { kind: "frame", id: "fulmine" } },
+  { id: "doppio3", name: "Doppio colpo", text: "Vinci 3 round a punti doppi", stat: "dw", need: 3, reward: { kind: "title", id: "doppio" } },
+  { id: "ladro3", name: "Ladro gentiluomo", text: "Rubi 3 punti con il round «Ruba punto»", stat: "sw", need: 3, reward: { kind: "title", id: "ladro" } },
+  { id: "online5", name: "Giocatore di rete", text: "Gioca 5 partite online", stat: "og", need: 5, reward: { kind: "frame", id: "rete" } },
+  { id: "online3w", name: "Re del tavolo", text: "Vinci 3 partite online", stat: "ow", need: 3, reward: { kind: "bg", id: "aurora" } },
+  { id: "serie3", name: "In serie", text: "Vinci 3 partite di fila", stat: "bs", need: 3, reward: { kind: "bg", id: "fuoco" } },
+  { id: "mazzi3", name: "Collezionista", text: "Gioca con 3 mazzi diversi", stat: "dp", need: 3, reward: { kind: "title", id: "collez" } },
+  { id: "autore1", name: "Autore", text: "Crea o importa un mazzo tuo", stat: "dc", need: 1, reward: { kind: "title", id: "autore" } },
+];
+
+const _int = (/** @type {any} */ v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
+
+/**
+ * Il numero che un obiettivo conta, dal profilo `p` (e da `extra`: {dc: mazzi miei, dp: mazzi diversi giocati}, che non stanno nel profilo).
+ * tg/tw/tr sono i totali (partite locali + online).
+ */
+function goalValue(/** @type {string} */ stat, /** @type {any} */ p, /** @type {any} */ extra = {}) {
+  switch (stat) {
+    case "tg": return _int(p?.games) + _int(p?.og);
+    case "tw": return _int(p?.wins) + _int(p?.ow);
+    case "tr": return _int(p?.rounds) + _int(p?.or);
+    case "dc": return _int(extra?.dc);
+    case "dp": return _int(extra?.dp);
+    default: return _int(p?.[stat]);
+  }
+}
+
+/** Per ogni obiettivo: quanto manca e se è già sbloccato (`at` = quando, se lo è). */
+function goalStates(/** @type {any} */ p, /** @type {any} */ extra = {}) {
+  const got = p?.goals && typeof p.goals === "object" ? p.goals : {};
+  return GOALS.map((g) => {
+    const value = goalValue(g.stat, p, extra);
+    const at = Number(got[g.id]) || 0;
+    return { goal: g, value: Math.min(value, g.need), need: g.need, reached: value >= g.need, unlocked: at > 0, at };
+  });
+}
+
+/** Gli obiettivi raggiunti ma non ancora registrati nel profilo: sono quelli da festeggiare adesso. */
+function newGoals(/** @type {any} */ p, /** @type {any} */ extra = {}) {
+  return goalStates(p, extra).filter((s) => s.reached && !s.unlocked).map((s) => s.goal);
+}
+
+/** I premi che il profilo ha sbloccato (registrati in `goals`), per tipo: gli id di partenza ci sono sempre. */
+function unlockedRewards(/** @type {any} */ p) {
+  const got = p?.goals && typeof p.goals === "object" ? p.goals : {};
+  /** @type {Record<string, Set<string>>} */
+  const out = { title: new Set([""]), frame: new Set([""]), bg: new Set([""]) };
+  for (const g of GOALS) if (Number(got[g.id]) > 0) out[g.reward.kind].add(g.reward.id);
+  return out;
+}
+
+/** L'id è uno dei premi conosciuti di quel tipo? */
+function knownReward(/** @type {string} */ kind, /** @type {any} */ id) {
+  return typeof id === "string" && (LOOK_KINDS[kind] ?? []).some((r) => r.id === id);
+}
+
+/** Il nome di un premio ("Veterano", "Oro"…). */
+function rewardName(/** @type {string} */ kind, /** @type {string} */ id) {
+  return (LOOK_KINDS[kind] ?? []).find((r) => r.id === id)?.name ?? "";
+}
+
+/**
+ * Come si presenta una scheda: titolo, cornice e sfondo. Con `p` dato conta solo ciò che il profilo ha davvero sbloccato (la scelta salvata);
+ * senza `p` (la scheda di un altro, arrivata dalla rete) basta che l'id sia conosciuto: è solo estetica.
+ * @param {any} raw @param {any} [p]
+ * @returns {{ti: string, fr: string, bg: string}}
+ */
+function cleanLook(raw, p) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const open = p ? unlockedRewards(p) : null;
+  const pick = (/** @type {string} */ kind, /** @type {any} */ v) => (knownReward(kind, v) && (!open || open[kind].has(v)) ? v : "");
+  return { ti: pick("title", r.ti), fr: pick("frame", r.fr), bg: pick("bg", r.bg) };
+}
+
+/** La scheda di questo profilo, con i premi che ha davvero (una scelta non più valida torna a quella di partenza). */
+function lookOf(/** @type {any} */ p) { return cleanLook(p?.look, p); }
+
+/** Come viaggia in rete: solo le voci diverse da quella di partenza (niente se è tutto di partenza). */
+function lookRecord(/** @type {any} */ p) {
+  const l = lookOf(p);
+  /** @type {Record<string, string>} */
+  const out = {};
+  if (l.ti) out.ti = l.ti;
+  if (l.fr) out.fr = l.fr;
+  if (l.bg) out.bg = l.bg;
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Quanti obiettivi ha sbloccato il profilo. */
+function goalsDone(/** @type {any} */ p) {
+  const got = p?.goals && typeof p.goals === "object" ? p.goals : {};
+  return GOALS.filter((g) => Number(got[g.id]) > 0).length;
+}
+
+/**
+ * Il profilo dopo una partita: serie di vittorie. Una vittoria allunga la serie (e la migliore), una sconfitta la azzera.
+ * @param {any} p @param {boolean} won
+ */
+function afterGame(p, won) {
+  const ws = won ? _int(p.ws) + 1 : 0;
+  return { ...p, ws, bs: Math.max(_int(p.bs), ws) };
+}
+
+/** Il testo di un premio, per dire cosa si guadagna ("Titolo «Veterano»"). */
+function rewardText(/** @type {{kind: string, id: string}} */ r) {
+  const nm = rewardName(r.kind, r.id);
+  return r.kind === "title" ? `Titolo «${nm}»` : r.kind === "frame" ? `Cornice ${nm}` : `Sfondo ${nm}`;
 }
 
 // Tutorial guidato: un giro dell'app e una partita di prova, fatti sulla schermata vera (non su un video).
@@ -5480,7 +5687,7 @@ function dealHome(cards, delay0) {
 
 // Profilo: avatar scelto tra le carte del Memory e statistiche di questo telefono.
 const PROFILE_KEY = "cah-profile";
-const EMPTY_PROFILE = { name: "", avatar: 0, games: 0, wins: 0, rounds: 0, jolly: 0 };
+const EMPTY_PROFILE = { name: "", avatar: 0, games: 0, wins: 0, rounds: 0, jolly: 0, ...PROFILE_COUNTERS };
 function loadProfile() {
   let p;
   try { p = { ...EMPTY_PROFILE, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}") }; } catch { p = { ...EMPTY_PROFILE }; }
@@ -5489,20 +5696,82 @@ function loadProfile() {
   if (!p.av3) { if (p.avatar > 3) p.avatar = 0; p.av2 = 1; p.av3 = 1; saveProfile(p); }
   p.avatar = Math.min(Math.max(0, p.avatar | 0), Math.max(0, AVATARS.length - 1));
   p.name = clipName(p.name); // un nome salvato da una versione che ne ammetteva di più si accorcia
+  // Obiettivi sbloccati (id → quando) e scheda scelta: oggetti nuovi a ogni lettura, e una scelta non più valida torna a quella di partenza.
+  p.goals = p.goals && typeof p.goals === "object" && !Array.isArray(p.goals) ? { ...p.goals } : {};
+  p.look = cleanLook(p.look, p);
   return p;
 }
 function saveProfile(p) {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* memoria del browser non disponibile */ }
   try { syncUserSoon(); } catch { /* la rete non è ancora pronta: si aggiorna alla prima connessione */ }
 }
-// Le quattro statistiche del profilo: viaggiano con l'ingresso in stanza, così gli altri le vedono sulla scheda del giocatore.
-function profileStats() { const p = loadProfile(); return { games: p.games, wins: p.wins, rounds: p.rounds, jolly: p.jolly }; }
+// Le statistiche del profilo: viaggiano con l'ingresso in stanza, così gli altri le vedono sulla scheda del giocatore.
+// Partite, vittorie e round sono i totali (locali + online); le voci in più (vedi tools/goals.js) ci sono solo se hanno un valore.
+function profileStats() {
+  const p = loadProfile();
+  /** @type {Record<string, any>} */
+  const out = { games: p.games + p.og, wins: p.wins + p.ow, rounds: p.rounds + p.or, jolly: p.jolly };
+  for (const k of ["og", "ow", "fw", "bs"]) if (p[k]) out[k] = p[k];
+  const ng = goalsDone(p);
+  if (ng) out.ng = ng;
+  const look = lookRecord(p);
+  if (look) out.look = { ti: "", fr: "", bg: "", ...look };
+  return out;
+}
 // Se il profilo non ha ancora un nome, quello scelto per giocare (in locale o in stanza) diventa anche il suo: si sceglie una volta sola.
 function rememberName(name) {
   const p = loadProfile();
   if (name && !p.name) { saveProfile({ ...p, name: clipName(name) }); refreshStatCard(); }
 }
-function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); }
+function bumpStat(key) { const p = loadProfile(); p[key] = (p[key] || 0) + 1; saveProfile(p); checkGoals(); }
+
+// Una partita finita: i contatori (locali o online) e la serie di vittorie; poi si guardano gli obiettivi.
+let countedOnlineGame = "";                 // l'ultima partita online già contata (stanza + seme della vittoria): un rientro non la conta due volte
+let jollyMine = /** @type {boolean|null} */ (null);   // online: il jolly è mio? (null = non lo so ancora, così un rientro non lo conta di nuovo)
+function countGame(/** @type {boolean} */ isOnline, /** @type {boolean} */ won) {
+  const p = loadProfile();
+  const [g, w] = isOnline ? ["og", "ow"] : ["games", "wins"];
+  saveProfile(afterGame({ ...p, [g]: p[g] + 1, [w]: p[w] + (won ? 1 : 0) }, won));
+  checkGoals();
+}
+// Un round finito: round vinti, round a punti doppi, punti rubati, bonus Lampo e round giudicati da Re. In locale contano le persone (il telefono passa di mano),
+// online solo io.
+function countRound(/** @type {any} */ s, /** @type {any} */ last) {
+  if (practice) return;
+  const me = online ? online.you : null;
+  const q = { ...loadProfile() };
+  const mine = online ? last.id === me : !last.isBot;
+  if (mine) {
+    q[online ? "or" : "rounds"] += 1;
+    if (s.twist === "double") q.dw += 1;
+    if (s.twist === "steal" && s.steal && s.steal.toId === last.id) q.sw += 1;
+    if (online && s.fast && s.fastResult?.won && s.fastResult.id === me) q.fw += 1;
+  }
+  if (online ? s.judgeId === me : !game.player(s.judgeId)?.isBot) q.jd += 1;
+  saveProfile(q);
+  deckRound();
+  checkGoals();
+}
+
+// ===== Obiettivi =====
+// Dopo ogni cambiamento dei numeri si guarda se ne è stato raggiunto uno nuovo: il premio si registra nel profilo e compare un avviso.
+// All'avvio si guarda anche per chi aveva già giocato: gli obiettivi sono retroattivi.
+const goalExtra = () => ({ dc: loadCustom().decks.filter((x) => x.id !== "senza").length, dp: deckPlayedCount() });
+function checkGoals(quiet = false) {
+  const p = loadProfile();
+  const fresh = newGoals(p, goalExtra());
+  if (!fresh.length) return;
+  const now = Date.now();
+  saveProfile({ ...p, goals: { ...p.goals, ...Object.fromEntries(fresh.map((g) => [g.id, now])) } });
+  if (!quiet) announceGoals(fresh);
+}
+function announceGoals(/** @type {typeof GOALS} */ list) {
+  const text = list.length === 1
+    ? `🏆 Obiettivo sbloccato: ${list[0].name} · ${rewardText(list[0].reward)}`
+    : `🏆 ${list.length} obiettivi sbloccati: i premi sono nel tuo profilo`;
+  // Dopo gli avvisi della partita (fine round, Lampo), che prendono lo stesso posto.
+  setTimeout(() => { Sound.play("pair"); toast(text); }, 1500);
+}
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
 function tintFrom(img, card) {
   try {
@@ -5567,20 +5836,44 @@ function fitNameLive(/** @type {HTMLElement} */ node, min = 14) {
 }
 if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll("[data-fit-min]").forEach((n) => fitName(/** @type {HTMLElement} */ (n))));
 
+// La scheda allenatore: titolo, cornice e sfondo scelti dal proprietario (si sbloccano con gli obiettivi, vedi tools/goals.js) e le voci in più dei suoi numeri.
+const LOOK_KEY = { title: "ti", frame: "fr", bg: "bg" };
+function applyLook(/** @type {HTMLElement} */ card, /** @type {{ti: string, fr: string, bg: string}} */ look) {
+  if (look.fr) card.dataset.fr = look.fr; else delete card.dataset.fr;
+  if (look.bg) card.dataset.bg = look.bg; else delete card.dataset.bg;
+}
+const lookTitle = (/** @type {{ti: string}} */ look) => (look.ti ? el("div", { class: "pcs-title" }, rewardName("title", look.ti)) : null);
+/** Le quattro voci principali di una scheda (partite, vittorie, round, Memory), dai numeri di un profilo. */
+const mainNums = (/** @type {any} */ st) => [["Partite", st.games], ["Vittorie", st.wins], ["Round", st.rounds], ["Memory", st.jolly]];
+const numSpan = (/** @type {string} */ l, /** @type {any} */ v) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l));
+/** Le voci in più: partite online (vinte/giocate), Lampo, serie migliore, obiettivi. Solo quelle che hanno un valore (le versioni vecchie non le mandano). */
+function moreNums(/** @type {any} */ st) {
+  if (!st) return null;
+  /** @type {[string, string][]} */
+  const rows = [];
+  if (st.og) rows.push(["Online", `${st.ow ?? 0}/${st.og}`]);
+  if (st.fw) rows.push(["Lampo", String(st.fw)]);
+  if (st.bs) rows.push(["Serie", String(st.bs)]);
+  if (st.ng) rows.push(["Obiettivi", `${st.ng}/${GOALS.length}`]);
+  return rows.length ? el("div", { class: "pcs-more", "aria-label": "Altri risultati" }, rows.map(([l, v]) => numSpan(l, v))) : null;
+}
+
 function statCard(p) {
-  const nums = [["Partite", p.games], ["Vittorie", p.wins], ["Round", p.rounds], ["Memory", p.jolly]];
+  const st = profileStats();
+  const nums = mainNums(st);
   const av = AVATARS[p.avatar];
   const img = av ? el("img", { class: "hc-avatar", src: av.cut, alt: "", draggable: "false" }) : null;
   const card = el("button", { type: "button", class: "hcard hc-stats", "aria-label": "Profilo e statistiche", onclick: openProfile },
     img ? el("span", { class: "hc-art" }, img) : null,
     el("span", { class: "hc-badge fr-badge" + (pendingRequests() ? " on" : ""), "aria-label": "Richieste di amicizia" }, String(pendingRequests())),
     fitNameLive(el("span", { class: "hc-title display" }, p.name || "Il tuo nome")),
-    el("span", { class: "hc-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l)))));
+    el("span", { class: "hc-nums" }, nums.map(([l, v]) => numSpan(l, v))));
   applyTint(card, p.avatar);
+  applyLook(card, cleanLook(st.look));
   card.dataset.avatar = String(p.avatar);
   return card;
 }
-// La scheda in home segue il profilo mentre lo si cambia (nome, avatar, statistiche), senza ricostruirla.
+// La scheda in home segue il profilo mentre lo si cambia (nome, avatar, statistiche, cornice e sfondo), senza ricostruirla.
 function refreshStatCard() {
   const card = /** @type {HTMLElement|null} */ (document.querySelector(".hc-stats"));
   if (!card) return;
@@ -5595,8 +5888,10 @@ function refreshStatCard() {
     card.dataset.avatar = String(p.avatar);
     applyTint(card, p.avatar);
   }
-  const vals = [p.games, p.wins, p.rounds, p.jolly];
+  const st = profileStats();
+  const vals = mainNums(st).map(([, v]) => v);
   card.querySelectorAll(".hc-num .n").forEach((n, i) => { const v = String(vals[i] ?? 0); if (n.textContent !== v) n.textContent = v; });
+  applyLook(card, cleanLook(st.look));
 }
 function openProfile() {
   let bg;
@@ -5604,7 +5899,12 @@ function openProfile() {
   const p = loadProfile();
   // Nome: si aggiorna mentre si scrive; sulla carta compare alla chiusura del foglio.
   const name = el("input", { type: "text", maxlength: String(PLAYER_NAME_MAX), value: p.name || "", placeholder: "Il tuo nome", "aria-label": "Il tuo nome",
-    oninput: (e) => { saveProfile({ ...loadProfile(), name: clipName(e.target.value) }); refreshStatCard(); } });
+    oninput: (e) => {
+      saveProfile({ ...loadProfile(), name: clipName(e.target.value) });
+      refreshStatCard();
+      const pn = lookBox.querySelector(".pcs-name");   // l'anteprima della scheda segue il nome mentre si scrive
+      if (pn) { pn.textContent = clipName(e.target.value) || "Il tuo nome"; fitName(/** @type {HTMLElement} */ (pn)); }
+    } });
   // Avatar: si scorrono le carte del Memory con le frecce, senza elenchi.
   const pv = el("img", { class: "prof-img", src: AVATARS[p.avatar]?.cut ?? "", alt: "", draggable: "false" });
   const step = (d) => () => {
@@ -5614,6 +5914,7 @@ function openProfile() {
     saveProfile({ ...q, avatar: a });
     pv.src = AVATARS[a].cut;
     paintBio(a);
+    paintLook();
     refreshStatCard();
   };
   // Il personaggio scelto: chi è, che umorismo ha e una descrizione (sono gli stessi dei bot).
@@ -5629,9 +5930,65 @@ function openProfile() {
     el("button", { type: "button", class: "ghost round", "aria-label": "Avatar precedente", onclick: step(-1) }, "‹"),
     pv,
     el("button", { type: "button", class: "ghost round", "aria-label": "Avatar successivo", onclick: step(1) }, "›"));
-  const reset = () => askConfirm("Azzerare le statistiche di questo telefono?", () => { saveProfile({ ...loadProfile(), games: 0, wins: 0, rounds: 0, jolly: 0 }); close(); });
-  const rows = [["Partite giocate", p.games], ["Partite vinte", p.wins], ["Round vinti", p.rounds], ["Memory vinti", p.jolly]]
-    .map(([l, v]) => el("div", { class: "srow" }, el("span", {}, l), el("strong", {}, String(v))));
+  const reset = () => askConfirm("Azzerare le statistiche di questo telefono? Gli obiettivi sbloccati e i premi restano tuoi.", () => {
+    const q = loadProfile();
+    saveProfile({ ...q, games: 0, wins: 0, rounds: 0, jolly: 0, ...PROFILE_COUNTERS });
+    saveDeckStats({});
+    close();
+  }, "Azzera");
+  // Le statistiche: le quattro di sempre (totali, locali + online) e, se hanno un valore, quelle in più.
+  const st = profileStats();
+  const mostPlayed = Object.entries(loadDeckStats()).filter(([id, e]) => e.g > 0 && decksList().some((d) => d.id === id)).sort((a, b) => b[1].g - a[1].g)[0];
+  /** @type {[string, string|number][]} */
+  const statRows = [["Partite giocate", st.games], ["Partite vinte", st.wins], ["Round vinti", st.rounds], ["Memory vinti", st.jolly]];
+  if (p.og) statRows.push(["Online: vinte su giocate", `${p.ow} su ${p.og}`]);
+  if (p.fw) statRows.push(["Round Lampo vinti", p.fw]);
+  if (p.dw) statRows.push(["Round a punti doppi", p.dw]);
+  if (p.sw) statRows.push(["Punti rubati", p.sw]);
+  if (p.jp) statRows.push(["Jolly giocati", p.jp]);
+  if (p.jd) statRows.push(["Round giudicati da Re", p.jd]);
+  if (p.bs) statRows.push(["Serie di vittorie più lunga", p.bs]);
+  if (mostPlayed) statRows.push(["Mazzo più giocato", `${decksList().find((d) => d.id === mostPlayed[0])?.name} (${mostPlayed[1].g})`]);
+  const rows = statRows.map(([l, v]) => el("div", { class: "srow" }, el("span", {}, l), el("strong", {}, String(v))));
+  // La scheda: anteprima viva e, sotto, titolo, cornice e sfondo. Si può scegliere solo ciò che si è sbloccato; il resto dice come si ottiene.
+  const lookBox = el("div", { class: "look-box" });
+  const paintLook = () => {
+    const q = loadProfile();
+    const stats = profileStats();
+    const look = cleanLook(stats.look);
+    const art = AVATARS[q.avatar];
+    const card = el("div", { class: "pcs pcs-mini", role: "img", "aria-label": "Anteprima della tua scheda" },
+      el("div", { class: "pcs-top short" },
+        art ? el("span", { class: "pcs-art" }, el("img", { src: art.cut, alt: "", draggable: "false" })) : null,
+        fitNameLive(el("div", { class: "pcs-name display" }, q.name || "Il tuo nome"), 17),
+        lookTitle(look)),
+      el("div", { class: "pcs-nums" }, mainNums(stats).map(([l, v]) => numSpan(l, v))),
+      moreNums(stats));
+    applyTint(card, q.avatar);
+    applyLook(card, look);
+    const open = unlockedRewards(q);
+    const pickers = /** @type {("title"|"frame"|"bg")[]} */ (["title", "frame", "bg"]).map((kind) => el("div", { class: "look-row" },
+      el("span", { class: "look-lab" }, LOOK_KIND_LABEL[kind]),
+      el("div", { class: "look-chips", role: "group", "aria-label": LOOK_KIND_LABEL[kind] }, LOOK_KINDS[kind].map((r) => {
+        const ok = open[kind].has(r.id);
+        const goal = GOALS.find((g) => g.reward.kind === kind && g.reward.id === r.id);
+        return el("button", { type: "button", class: "chip" + (ok ? "" : " locked"), "aria-pressed": String(look[LOOK_KEY[kind]] === r.id),
+          ...(ok ? {} : { "aria-disabled": "true", "aria-label": `${r.name}, bloccato` }),
+          onclick: () => {
+            if (!ok) { toast(`Si sblocca con «${goal?.name ?? "un obiettivo"}»: ${goal?.text ?? ""}`); return; }
+            const z = loadProfile();
+            saveProfile({ ...z, look: { ...z.look, [LOOK_KEY[kind]]: r.id } });
+            Sound.play("tap");
+            paintLook();
+            refreshStatCard();
+          } }, ok ? r.name : `🔒 ${r.name}`);
+      }))));
+    lookBox.replaceChildren(card, ...pickers);
+  };
+  paintLook();
+  const goalsBtn = el("button", { type: "button", class: "friends-btn", onclick: () => { close(); openGoals(); } },
+    el("span", { class: "fb-text" }, el("b", {}, "Obiettivi"), el("small", {}, `${goalsDone(p)} di ${GOALS.length} sbloccati · premi per la tua scheda`)),
+    el("span", { class: "fr-chev", "aria-hidden": "true" }, "›"));
   bg = openSheet({
     title: "Il tuo profilo",
     body: [
@@ -5641,11 +5998,33 @@ function openProfile() {
       el("span", { class: "label" }, "Il tuo ID per gli amici"), idBox(),
       el("p", { class: "hidden-msg" }, "Dallo a chi vuoi come amico: lo cerca con questo ID. Resta sempre lo stesso su questo telefono."),
       el("span", { class: "label" }, "Avatar"), stepper, bio,
+      el("span", { class: "label" }, "La tua scheda"), lookBox,
+      goalsBtn,
       el("span", { class: "label" }, "Statistiche"), el("div", { class: "slist" }, rows),
-      el("p", { class: "hidden-msg" }, "Contano solo le partite locali giocate su questo telefono."),
+      el("p", { class: "hidden-msg" }, "Contano le partite locali e online giocate su questo telefono."),
       el("div", { class: "actions" }, el("button", { type: "button", class: "ghost", onclick: reset }, "Azzera statistiche")),
     ],
     actions: [primaryBtn("Chiudi", close)],
+  });
+}
+
+// Gli obiettivi: avanzamento e premio di ciascuno. I premi sono solo estetici (titolo, cornice o sfondo della propria scheda).
+function openGoals() {
+  let bg;
+  const back = () => { closeSheet(bg); openProfile(); };
+  const p = loadProfile();
+  const states = goalStates(p, goalExtra());
+  const done = states.filter((x) => x.unlocked).length;
+  const rows = states.map((x) => el("div", { class: "goal" + (x.unlocked ? " done" : "") },
+    el("div", { class: "goal-top" }, el("b", {}, x.goal.name), el("span", { class: "goal-state" }, x.unlocked ? "✓ Sbloccato" : `${x.value} / ${x.need}`)),
+    el("p", { class: "goal-text" }, x.goal.text),
+    el("div", { class: "goal-bar", role: "progressbar", "aria-label": x.goal.name, "aria-valuemin": "0", "aria-valuemax": String(x.need), "aria-valuenow": String(x.value) },
+      el("i", { style: `width:${Math.round((100 * x.value) / x.need)}%` })),
+    el("p", { class: "goal-prize" }, "Premio: ", el("b", {}, rewardText(x.goal.reward)))));
+  bg = openSheet({
+    title: `Obiettivi · ${done} di ${GOALS.length}`,
+    body: [el("p", { class: "hidden-msg" }, "Contano anche le partite già giocate. I premi cambiano solo l'aspetto della tua scheda: si scelgono dal profilo."), el("div", { class: "goals" }, rows)],
+    actions: [primaryBtn("Torna al profilo", back)],
   });
 }
 
@@ -5662,7 +6041,8 @@ function openPlayerCard(p, s) {
   const tags = [p.id === s.judgeId ? "Re di questo turno" : "", s.jollyHolder === p.id ? "Ha il jolly" : "", mine ? "Sei tu" : "",
     p.isBot ? "Bot" : "", humor ? `Umorismo ${humor.nome.toLowerCase()}` : ""].filter(Boolean);
   const winScore = game?.opts?.winScore;
-  const nums = !p.isBot && stats ? [["Partite", stats.games], ["Vittorie", stats.wins], ["Round", stats.rounds], ["Memory", stats.jolly]] : null;
+  const nums = !p.isBot && stats ? mainNums(stats) : null;
+  const look = cleanLook(!p.isBot ? stats?.look : null);
   // In basso: per un bot la descrizione del personaggio, per una persona le statistiche. L'avatar non le copre mai.
   const below = persona
     ? el("div", { class: "pcs-bio" },
@@ -5670,7 +6050,7 @@ function openPlayerCard(p, s) {
       el("p", {}, persona.testo),
       humor ? el("p", { class: "pcs-taste" }, el("strong", {}, "Gli piace: "), humor.gusti, ". ", el("strong", {}, "Storce il naso davanti a: "), humor.storce, ".") : null)
     : nums
-      ? el("div", { class: "pcs-nums" }, nums.map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
+      ? [el("div", { class: "pcs-nums" }, nums.map(([l, v]) => numSpan(l, v))), moreNums(stats)]
       : el("p", { class: "pcs-none" }, "Statistiche non disponibili.");
   // Una persona che ha mandato il suo ID (entrando in stanza): dalla sua scheda la si aggiunge agli amici o se ne apre la scheda completa.
   const uid = !p.isBot && !mine && p.uid ? String(p.uid) : "";
@@ -5687,11 +6067,13 @@ function openPlayerCard(p, s) {
         av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
         allTags.length ? el("div", { class: "pcs-tags" }, allTags.map((t) => el("span", { class: "pcs-tag" }, t))) : null,
         fitNameLive(el("div", { class: "pcs-name display" }, p.name), 17),
+        lookTitle(look),
         el("div", { class: "pcs-pts" }, `${p.score} ${p.score === 1 ? "punto" : "punti"}${winScore ? ` su ${winScore}` : ""} in questa partita`)),
       below);
     applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+    applyLook(card, look);
     box.replaceChildren(...[card,
-      nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite locali giocate sul suo telefono.") : null,
+      nums ? el("p", { class: "hidden-msg" }, "Statistiche delle partite giocate sul suo telefono.") : null,
       uid ? el("div", { class: "fr-actions" }, ...relationButtons(uid, { name: p.name, avatar: idx }, { done: paint }),
         el("button", { type: "button", class: "ghost", onclick: () => openUserCard(uid, { name: p.name, avatar: idx, stats }) }, "Scheda completa")) : null].filter(Boolean));
   };
@@ -5769,7 +6151,11 @@ async function syncUser() {
         ref = fbDb.ref(`${USERS_PATH}/${me.id}`);
       }
     }
-    await ref.update(fbPlain({ ...publicProfileRecord(loadProfile()), k: key, on: true, t: awayStamp() }));
+    // `update` lascia le voci che non si scrivono: quelle in più (online, Lampo, serie, obiettivi, scheda) che non ci sono più si tolgono con null.
+    const pr = loadProfile();
+    const rec = /** @type {Record<string, any>} */ (publicProfileRecord({ ...pr, ng: goalsDone(pr), look: lookRecord(pr) }));
+    for (const k of ["og", "ow", "fw", "bs", "ng", "lk"]) if (!(k in rec)) rec[k] = null;
+    await ref.update(fbPlain({ ...rec, k: key, on: true, t: awayStamp() }));
     ref.onDisconnect().update({ on: false, t: awayStamp() });
     if (!me.reg) { me.reg = true; saveUser(); }
     watchBox(me.id);
@@ -5962,22 +6348,25 @@ function openUserCard(/** @type {string} */ id, /** @type {{name?: string, avata
     const rate = stats ? winRate(stats) : null;
     const since = rel === "friend" ? friendSinceText(stored?.t, serverNow()) : "";
     const meta = [rate === null ? "" : `Vince il ${rate}% delle partite`, since].filter(Boolean).join(" · ");
+    const look = cleanLook(stats?.look);
     const card = el("div", { class: "pcs", role: "group", "aria-label": `Scheda di ${name}` },
       el("div", { class: "pcs-top" },
         av ? el("span", { class: "pcs-art" }, el("img", { src: av.cut, alt: "", draggable: "false" })) : null,
         el("div", { class: "pcs-tags" },
           el("span", { class: "pcs-tag" + (live?.on ? " on" : "") }, status),
           relTag ? el("span", { class: "pcs-tag" }, relTag) : null),
-        fitNameLive(el("div", { class: "pcs-name display" }, name), 17)),
+        fitNameLive(el("div", { class: "pcs-name display" }, name), 17),
+        lookTitle(look)),
       el("div", { class: "pcs-bio" },
         el("p", { class: "pcs-persona" }, persona.nome, el("span", { class: "pcs-humor" }, `Umorismo ${humor.nome.toLowerCase()}`)),
         el("p", {}, persona.testo)),
       stats
-        ? el("div", { class: "pcs-nums" }, [["Partite", stats.games], ["Vittorie", stats.wins], ["Round", stats.rounds], ["Memory", stats.jolly]]
-          .map(([l, v]) => el("span", { class: "hc-num" }, el("span", { class: "n" }, String(v)), el("span", { class: "l" }, l))))
+        ? el("div", { class: "pcs-nums" }, mainNums(stats).map(([l, v]) => numSpan(l, v)))
         : el("p", { class: "pcs-none" }, loading ? "Carico le statistiche…" : "Statistiche non disponibili (serve la connessione)."),
+      moreNums(stats),
       meta ? el("p", { class: "pcs-meta" }, meta) : null);
     applyTint(card, ((idx % AVATARS.length) + AVATARS.length) % AVATARS.length);
+    applyLook(card, look);
     box.replaceChildren(card,
       el("div", { class: "fr-id" }, el("span", {}, "ID ", el("b", {}, formatUserId(id))),
         el("button", { type: "button", class: "ghost sm", onclick: () => { copyText(id, "ID copiato"); } }, "Copia")));
@@ -6387,6 +6776,7 @@ function start(over = null) {
   wins = [];
   practice = !!over;
   game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, twistKinds: c.twistKinds, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
+  if (!practice) deckGameStart();
   selected = [];
   judgeSel = null;
   viewer = null;
@@ -6711,6 +7101,53 @@ function decksList() {
   return [{ id: BASE_ID, name: "Base", official: true, use: d.baseUse }, ...d.decks.map((x) => ({ ...x, official: false }))];
 }
 
+// ---- Statistiche d'uso dei mazzi, su questo telefono: partite giocate (g), vinte (w), round giocati (r) e l'ultima volta (t) per mazzo.
+// Contano le partite che il telefono avvia (locali o come ospite di una stanza): chi entra in una stanza non conosce i mazzi dell'ospite, se non il numero di carte.
+const DECKSTATS_KEY = "cah-deckstats";
+/** @returns {Record<string, {g: number, w: number, r: number, t: number}>} */
+function loadDeckStats() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(DECKSTATS_KEY) || "null"); } catch { raw = null; }
+  /** @type {Record<string, {g: number, w: number, r: number, t: number}>} */
+  const out = {};
+  const n = (/** @type {any} */ v) => (Number.isFinite(Number(v)) ? Math.min(999999, Math.max(0, Math.floor(Number(v)))) : 0);
+  if (raw && typeof raw === "object") for (const [id, v] of Object.entries(raw).slice(0, 120)) {
+    if (id.length > 40 || !v || typeof v !== "object") continue;
+    out[id] = { g: n(/** @type {any} */ (v).g), w: n(/** @type {any} */ (v).w), r: n(/** @type {any} */ (v).r), t: Math.max(0, Math.floor(Number(/** @type {any} */ (v).t)) || 0) };
+  }
+  return out;
+}
+function saveDeckStats(/** @type {any} */ o) { try { localStorage.setItem(DECKSTATS_KEY, JSON.stringify(o)); } catch { /* niente memoria: si perde solo il conteggio */ } }
+/** Con quanti mazzi diversi si è giocato almeno una partita. */
+const deckPlayedCount = () => Object.values(loadDeckStats()).filter((x) => x.g > 0).length;
+// I mazzi della partita in corso su questo telefono (con la partita a cui appartengono: se è un'altra, non si contano).
+let gameDecks = /** @type {{key: string, ids: string[]}} */ ({ key: "", ids: [] });
+const deckGameKey = () => (online ? `o:${online.code}` : `l:${localGameSeq}`);
+function deckGameStart() {
+  // Contano i mazzi che hanno davvero carte (il contenitore «Senza mazzo», vuoto, non è un mazzo giocato).
+  const { orig, mine } = allCards();
+  const ids = decksList().filter((d) => d.use && deckPool(d, orig, mine).length > 0).map((d) => d.id);
+  gameDecks = { key: deckGameKey(), ids };
+  const o = loadDeckStats();
+  const now = Date.now();
+  for (const id of ids) { const e = o[id] ?? { g: 0, w: 0, r: 0, t: 0 }; o[id] = { ...e, g: e.g + 1, t: now }; }
+  saveDeckStats(o);
+}
+function deckBump(/** @type {"w"|"r"} */ field) {
+  if (!gameDecks.ids.length || gameDecks.key !== deckGameKey()) return;
+  const o = loadDeckStats();
+  for (const id of gameDecks.ids) if (o[id]) o[id] = { ...o[id], [field]: o[id][field] + 1 };
+  saveDeckStats(o);
+}
+function deckRound() { deckBump("r"); }
+function deckGameOver(/** @type {boolean} */ won) { if (won) deckBump("w"); gameDecks = { key: "", ids: [] }; }
+/** "Giocato 12 volte · 5 vinte · 87 round", o "" se non è mai stato usato. */
+function deckUseText(/** @type {string} */ id) {
+  const e = loadDeckStats()[id];
+  if (!e || !e.g) return "";
+  return `Giocato ${e.g} ${e.g === 1 ? "volta" : "volte"} · ${e.w} ${e.w === 1 ? "vinta" : "vinte"} · ${e.r} round`;
+}
+
 // Conteggi con il singolare giusto: "1 bianca", "0 nere".
 const nBianche = (n) => `${n} ${n === 1 ? "bianca" : "bianche"}`;
 const nNere = (n) => `${n} ${n === 1 ? "nera" : "nere"}`;
@@ -6825,12 +7262,13 @@ function deckMenu(dk, deckId) {
   const x = loadCustom();
   const hidden = Object.keys(x.hidden).length;
   const removable = !dk.official && dk.id !== "senza";
+  const use = deckUseText(dk.id);
   openMenu(dk.name, [
     !dk.official ? { label: "Rinomina", run: () => openDeckForm(dk, () => cardsScreen({ keep: true })) } : null,
     { label: "Condividi o importa", run: () => openPackSheet(dk, deckId) },
     dk.official && hidden ? { label: `Ripristina ${hidden} ${hidden === 1 ? "carta eliminata" : "carte eliminate"}`, run: () => { const y = loadCustom(); y.hidden = {}; saveCustom(y); cardsScreen(); } } : null,
     removable ? { label: "Elimina mazzo", danger: true, run: () => deleteDeck(dk) } : null,
-  ]);
+  ], use ? [el("p", { class: "hidden-msg" }, use)] : []);
 }
 
 // ---- Passare un mazzo a un altro telefono con un codice breve: niente file, niente messaggi troppo lunghi.
@@ -7102,10 +7540,10 @@ function openMenu(title, items, extra = []) {
 }
 
 // Conferma dentro la pagina: confirm() del browser non funziona nelle anteprime.
-function askConfirm(text, yes) {
+function askConfirm(text, yes, label = "Elimina") {
   let bg;
   const close = () => closeSheet(bg);
-  bg = openSheet({ title: text, actions: [cancelBtn(close), primaryBtn("Elimina", () => { close(); yes(); })] });
+  bg = openSheet({ title: text, actions: [cancelBtn(close), primaryBtn(label, () => { close(); yes(); })] });
 }
 
 // keep: ridisegno dentro la stessa schermata (ricerca, filtri, tab): la pagina resta dov'è.
@@ -7144,7 +7582,8 @@ function renderDecks() {
     const open = el("button", { type: "button", class: "dpk mg" + (dk.use ? " on" : ""), "aria-label": `Apri il mazzo ${dk.name}`, onclick: go },
       deckStack(dk.name),
       el("span", { class: "dpk-name display" }, dk.name),
-      el("span", { class: "dpk-count" }, countText(nW, nB)));
+      el("span", { class: "dpk-count" }, countText(nW, nB)),
+      deckUseText(dk.id) ? el("span", { class: "dpk-use" }, deckUseText(dk.id).replace(/ · \d+ round$/, "")) : null);
     const label = (on) => `${dk.name}: ${on ? "in partita" : "escluso"}. Tocca per cambiare`;
     const toggle = el("button", { type: "button", class: "dpk-toggle", "aria-pressed": String(dk.use), "aria-label": label(dk.use),
       onclick: () => {
@@ -7753,8 +8192,10 @@ function memoryBoard(s) {
 function humanPlay() {
   if (selected.length !== game.currentBlack.blanks) return;
   if (selected.includes(JOLLY) && !jollyDraft.trim()) return;
+  const usedJolly = selected.includes(JOLLY);
   try {
     game.play(viewer, selected, jollyDraft.trim());
+    if (usedJolly && !practice) bumpStat("jp");
     selected = [];
     jollyDraft = "";
     Sound.play("confirm");
@@ -8306,11 +8747,21 @@ function render() {
   if (s.phase !== "roundEnd") document.querySelectorAll(".shrink-ghost").forEach((n) => n.remove());
   if (s.phase === "playing" && selected.length === 0) wordsShown = 0;
   if (s.phase === "playing") stripShown = -1;   // nuovo giro: le combinazioni ripartono coperte
+  // Il jolly vinto con il Memory si conta quando lo stato dice che è mio (non quando lo si gioca, né di nuovo a ogni rientro nella stanza).
+  if (online) {
+    const holds = s.jollyHolder === online.you;
+    if (jollyMine === false && holds) bumpStat("jolly");
+    jollyMine = holds;
+  } else jollyMine = null;
   if (s.phase === "over") {
     if (!online && !practice && countedSeq !== localGameSeq) {
       countedSeq = localGameSeq;
-      bumpStat("games");
-      if (!game.player(game.winner).isBot) bumpStat("wins");
+      countGame(false, !game.player(game.winner).isBot);
+      deckGameOver(!game.player(game.winner).isBot);
+    } else if (online && s.winnerSeed != null && countedOnlineGame !== `${online.code}#${s.winnerSeed}`) {
+      countedOnlineGame = `${online.code}#${s.winnerSeed}`;
+      countGame(true, game.winner === online.you);
+      deckGameOver(game.winner === online.you);
     }
     recordWin(s, game.player(game.winner).name);   // l'ultimo turno passa direttamente a "finita": la combinazione che ha chiuso la partita
     return renderWinner();
@@ -8405,7 +8856,7 @@ function render() {
     const last = game.lastWinner ? game.player(game.lastWinner) : null;
     if (wonRound !== s.round && last) {
       wonRound = s.round;
-      if (!online && !practice && !last.isBot) bumpStat("rounds");
+      countRound(s, last);
       recordWin(s, last.name);
       Sound.play("win");
       fastResultToast(s, me.id);
@@ -9810,7 +10261,7 @@ function renderLobby() {
   // Mazzi: li sceglie l'ospite con le stesse tessere del locale. Il Base, se spento, viaggia nel messaggio di avvio.
   const problemNow = () => (!ok ? `Servono almeno 3 giocatori (ora ${total})` : deckProblemShort());
   const startBtn = el("button", { type: "button", class: "primary", "aria-live": "polite",
-    onclick: () => { const why = problemNow(); if (why) nudge(startBtn, why); else netSend({ type: "start", winScore: ROOM_WINS.includes(st.win) ? st.win : 5, custom: customPayload(), base: !!loadCustom().baseUse }); } }, "Avvia partita");
+    onclick: () => { const why = problemNow(); if (why) nudge(startBtn, why); else { deckGameStart(); netSend({ type: "start", winScore: ROOM_WINS.includes(st.win) ? st.win : 5, custom: customPayload(), base: !!loadCustom().baseUse }); } } }, "Avvia partita");
   setBlocked(startBtn, !!problemNow());
   // Fuori dal ridisegno (la risposta della stanza ne farebbe partire un altro a metà di questo): appena dopo.
   if (isHost) setTimeout(() => { const cur = online?.state; if (cur && hostRoom) sendDecksInfo(cur); }, 0);
@@ -10050,6 +10501,8 @@ document.head.append(el("style", {}, `
 
 applySettings();
 boot();
+// Gli obiettivi sono retroattivi: chi aveva già giocato li trova sbloccati al primo avvio dopo l'aggiornamento.
+setTimeout(() => { try { checkGoals(); } catch { /* pagina non pronta: si riprova alla prossima partita */ } }, 1000);
 
 document.head.append(el("style", {}, `
 /* Transizioni e feedback: brevi, con il rispetto dell'impostazione "Movimento". */
@@ -11174,6 +11627,51 @@ body.no-motion .rg-chev { transition: none; }
 .rg-body > .seg.time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .rg-body > .seg.time > button:first-child { grid-column: 1 / -1; }
 .rg-body > .seg.time > button { white-space: nowrap; }
+
+/* ===== Scheda allenatore: titolo, righe in più, sfondi e cornici dei premi (gli id sono quelli di tools/goals.js) ===== */
+.pcs-title { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.4; max-width: 54%; }
+.pcs-top.short { min-height: 150px; }
+.pcs-mini .pcs-art { width: 34%; max-width: 118px; }
+.pcs-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .14); }
+.pcs-more .hc-num .n { font-size: 16px; text-shadow: 0 1px 6px #000c; }
+.pcs-more .hc-num .l { font-size: 10.5px; }
+/* Sfondi: scuri, perché il testo della scheda è chiaro. Al posto del colore del personaggio. */
+.pcs[data-bg="brace"], .hc-stats[data-bg="brace"] { background: linear-gradient(155deg, #2a1310 0%, #6e2a12 58%, #b8501d 135%); }
+.pcs[data-bg="notte"], .hc-stats[data-bg="notte"] { background: linear-gradient(155deg, #080d26 0%, #1b2a66 62%, #3d2f80 135%); }
+.pcs[data-bg="aurora"], .hc-stats[data-bg="aurora"] { background: linear-gradient(155deg, #071f27 0%, #11625a 58%, #4a3a96 135%); }
+.pcs[data-bg="fuoco"], .hc-stats[data-bg="fuoco"] { background: linear-gradient(155deg, #2e0a0a 0%, #9c2a0d 55%, #f08a1c 140%); }
+.hc-stats[data-bg] { border-color: transparent; }
+/* Cornici: il bordo della scheda (mai la cornice dell'avatar). Più forti della regola dei temi, che mette l'ombra di base. */
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr] { position: relative; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="bronzo"] { box-shadow: inset 0 0 0 3px #b8742f, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #b8742f; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="argento"] { box-shadow: inset 0 0 0 3px #cfd5dc, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #cfd5dc; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="oro"] { box-shadow: inset 0 0 0 3px #f0c24a, inset 0 0 0 5px rgba(0, 0, 0, .35), 0 0 18px -2px rgba(240, 194, 74, .55); border-color: #f0c24a; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="fulmine"] { box-shadow: inset 0 0 0 3px #ffd23a, inset 0 0 26px rgba(255, 170, 0, .45); border-color: #ffd23a; }
+:root:not([data-x]) :is(.pcs, .hc-stats)[data-fr="rete"] { box-shadow: inset 0 0 0 3px #46c2b0, inset 0 0 0 5px rgba(0, 0, 0, .35); border-color: #46c2b0; }
+:is(.pcs, .hc-stats)[data-fr="fulmine"]::after, :is(.pcs, .hc-stats)[data-fr="rete"]::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
+:is(.pcs, .hc-stats)[data-fr="fulmine"]::after { background: linear-gradient(115deg, transparent 38%, rgba(255, 230, 120, .2) 50%, transparent 62%); }
+:is(.pcs, .hc-stats)[data-fr="rete"]::after { background: repeating-linear-gradient(45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px), repeating-linear-gradient(-45deg, rgba(70, 194, 176, .14) 0 2px, transparent 2px 11px); }
+/* Profilo: anteprima della scheda e scelte (quelle bloccate dicono come si sbloccano). */
+.look-box { display: flex; flex-direction: column; gap: 6px; }
+.look-box .pcs-mini { margin-bottom: 4px; }
+.look-row { display: grid; gap: 6px; margin-top: 6px; }
+.look-lab { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.look-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.look-chips .chip.locked { opacity: .55; }
+/* Obiettivi. */
+.goals { display: flex; flex-direction: column; gap: 10px; }
+.goal { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-l, 14px); }
+.goal.done { border-color: var(--accent); }
+.goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.goal-state { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.goal.done .goal-state { color: var(--accent-ink, var(--accent)); }
+.goal-text, .goal-prize { margin: 0; font-size: 13.5px; line-height: 1.35; }
+.goal-prize { color: var(--muted); }
+.goal-prize b { color: var(--fg); }
+.goal-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.goal-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+/* Mazzi: quante volte si è giocato. */
+.dpk-use { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--accent-ink, var(--accent)); }
 `));
 
 </script>

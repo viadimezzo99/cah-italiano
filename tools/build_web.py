@@ -41,7 +41,7 @@ tracks = {n: {"src": "data:audio/mpeg;base64," + base64.b64encode((root / "tools
           for n, m in tracks_meta.items()}
 audio = read("tools/audio.js").replace("/*TRACKS*/{}", json.dumps(tracks))
 spell = read("tools/spell.js")
-app = spell + "\n" + read("tools/room.js") + "\n" + read("tools/friends.js") + "\n" + read("tools/tutorial.js") + "\n" + read("tools/share.js") + "\n" + read("tools/app.js")
+app = spell + "\n" + read("tools/room.js") + "\n" + read("tools/friends.js") + "\n" + read("tools/goals.js") + "\n" + read("tools/tutorial.js") + "\n" + read("tools/share.js") + "\n" + read("tools/app.js")
 # Immagini del Memory, incorporate come data URI (nessun file esterno).
 mem_names = ["gatto", "cactus", "patata", "pinguino", "fantasma", "frigorifero", "ombrello", "vasca"]
 mem_uris = ["data:image/jpeg;base64," + base64.b64encode((root / f"tools/memory/{n}.jpg").read_bytes()).decode() for n in mem_names]

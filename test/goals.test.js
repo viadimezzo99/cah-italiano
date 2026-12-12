@@ -1,0 +1,134 @@
+// Obiettivi e premi della scheda allenatore. Logica pura di tools/goals.js (+ il tratto di rete di friends.js e room.js che porta la scheda agli altri).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { webcrypto } from "node:crypto";
+import vm from "node:vm";
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+const root = new URL("../", import.meta.url);
+const load = (files) => files.map((f) => readFileSync(new URL(f, root), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "")).join("\n");
+vm.runInThisContext(load(["tools/room.js", "tools/friends.js", "tools/goals.js"]) + `
+globalThis.__G = { PROFILE_COUNTERS, LOOK_TITLES, LOOK_FRAMES, LOOK_BGS, LOOK_KINDS, GOALS, goalValue, goalStates, newGoals, unlockedRewards, knownReward, rewardName,
+  cleanLook, lookOf, lookRecord, goalsDone, afterGame, rewardText, cleanPublicProfile, publicProfileRecord };`);
+const G = /** @type {any} */ (globalThis).__G;
+
+const base = () => ({ name: "A", avatar: 0, games: 0, wins: 0, rounds: 0, jolly: 0, ...G.PROFILE_COUNTERS, goals: {}, look: { ti: "", fr: "", bg: "" } });
+
+test("ogni obiettivo ha un premio che esiste, gli id sono unici e ogni premio si sblocca da un solo obiettivo", () => {
+  const ids = new Set(), prizes = new Set();
+  for (const g of G.GOALS) {
+    assert.ok(!ids.has(g.id), `id doppio ${g.id}`);
+    ids.add(g.id);
+    assert.ok(g.need > 0 && g.name && g.text, g.id);
+    assert.ok(G.knownReward(g.reward.kind, g.reward.id) && g.reward.id !== "", `premio sconosciuto per ${g.id}`);
+    const key = `${g.reward.kind}:${g.reward.id}`;
+    assert.ok(!prizes.has(key), `premio dato due volte: ${key}`);
+    prizes.add(key);
+  }
+  for (const kind of Object.keys(G.LOOK_KINDS)) assert.equal(G.LOOK_KINDS[kind][0].id, "", "il primo è quello di partenza, sempre disponibile");
+  // Tutti i premi (tranne quelli di partenza) hanno un obiettivo che li regala.
+  for (const kind of Object.keys(G.LOOK_KINDS)) for (const r of G.LOOK_KINDS[kind]) if (r.id) assert.ok(prizes.has(`${kind}:${r.id}`), `nessun obiettivo regala ${kind}:${r.id}`);
+});
+
+test("goalValue: partite, vittorie e round sommano locale e online; i mazzi vengono da fuori", () => {
+  const p = { ...base(), games: 4, og: 3, wins: 2, ow: 1, rounds: 10, or: 5, jolly: 2, fw: 7 };
+  assert.equal(G.goalValue("tg", p), 7);
+  assert.equal(G.goalValue("tw", p), 3);
+  assert.equal(G.goalValue("tr", p), 15);
+  assert.equal(G.goalValue("jolly", p), 2);
+  assert.equal(G.goalValue("fw", p), 7);
+  assert.equal(G.goalValue("dc", p, { dc: 2, dp: 9 }), 2);
+  assert.equal(G.goalValue("dp", p, { dc: 2, dp: 9 }), 9);
+  assert.equal(G.goalValue("dp", p), 0, "senza dati dei mazzi vale zero");
+  assert.equal(G.goalValue("tg", { games: "x", og: -4 }), 0, "numeri strani valgono zero");
+  assert.equal(G.goalValue("tg", null), 0);
+});
+
+test("newGoals: dice solo quelli raggiunti e non ancora registrati; sono sbloccati anche in blocco (retroattivi)", () => {
+  assert.deepEqual(G.newGoals(base()), []);
+  const first = { ...base(), games: 1 };
+  assert.deepEqual(G.newGoals(first).map((g) => g.id), ["esordio"]);
+  // Un profilo vecchio con tante partite sblocca tutto ciò che ha già raggiunto in una volta sola.
+  const old = { ...base(), games: 12, wins: 3, rounds: 30 };
+  assert.deepEqual(G.newGoals(old).map((g) => g.id).sort(), ["esordio", "habitue", "round25", "vittoria1"].sort());
+  // Una volta registrati non si festeggiano più.
+  const done = { ...old, goals: Object.fromEntries(G.newGoals(old).map((g) => [g.id, 123])) };
+  assert.deepEqual(G.newGoals(done), []);
+  assert.equal(G.goalsDone(done), 4);
+  // Il mazzo mio e quelli giocati vengono dai dati dei mazzi.
+  assert.deepEqual(G.newGoals(base(), { dc: 1 }).map((g) => g.id), ["autore1"]);
+  assert.deepEqual(G.newGoals(base(), { dp: 3 }).map((g) => g.id), ["mazzi3"]);
+});
+
+test("goalStates: avanzamento limitato alla soglia, 'unlocked' solo se registrato", () => {
+  const st = G.goalStates({ ...base(), games: 4, goals: { esordio: 5 } });
+  const by = Object.fromEntries(st.map((s) => [s.goal.id, s]));
+  assert.deepEqual([by.esordio.value, by.esordio.reached, by.esordio.unlocked], [1, true, true]);
+  assert.deepEqual([by.habitue.value, by.habitue.need, by.habitue.reached, by.habitue.unlocked], [4, 10, false, false]);
+  assert.equal(by.veterano.value, 4);
+  const huge = G.goalStates({ ...base(), games: 5000 });
+  assert.equal(huge.find((s) => s.goal.id === "veterano").value, 50, "l'avanzamento non supera la soglia");
+});
+
+test("unlockedRewards e cleanLook: si può scegliere solo ciò che si è sbloccato", () => {
+  const p = { ...base(), goals: { esordio: 1, habitue: 1, round25: 1 }, look: { ti: "esordiente", fr: "bronzo", bg: "brace" } };
+  const open = G.unlockedRewards(p);
+  assert.ok(open.title.has("") && open.title.has("esordiente") && !open.title.has("veterano"));
+  assert.ok(open.frame.has("bronzo") && !open.frame.has("oro"));
+  assert.ok(open.bg.has("brace"));
+  assert.deepEqual(G.lookOf(p), { ti: "esordiente", fr: "bronzo", bg: "brace" });
+  // Una scelta non sbloccata (o inventata) torna a quella di partenza.
+  assert.deepEqual(G.lookOf({ ...p, look: { ti: "veterano", fr: "oro", bg: "boh" } }), { ti: "", fr: "", bg: "" });
+  assert.deepEqual(G.lookOf({ ...base(), look: null }), { ti: "", fr: "", bg: "" });
+  assert.deepEqual(G.lookOf({}), { ti: "", fr: "", bg: "" });
+  // La scheda di un altro (senza profilo) basta che usi id conosciuti.
+  assert.deepEqual(G.cleanLook({ ti: "veterano", fr: "oro", bg: "fuoco" }), { ti: "veterano", fr: "oro", bg: "fuoco" });
+  assert.deepEqual(G.cleanLook({ ti: "<b>", fr: 5, bg: "inesistente" }), { ti: "", fr: "", bg: "" });
+  assert.deepEqual(G.cleanLook(null), { ti: "", fr: "", bg: "" });
+  // Un titolo non può finire in cornice.
+  assert.deepEqual(G.cleanLook({ fr: "veterano" }), { ti: "", fr: "", bg: "" });
+});
+
+test("lookRecord: solo le voci scelte; niente se è tutto di partenza", () => {
+  assert.equal(G.lookRecord(base()), undefined);
+  const p = { ...base(), goals: { esordio: 1, vittoria50: 1 }, look: { ti: "esordiente", fr: "oro", bg: "" } };
+  assert.deepEqual(G.lookRecord(p), { ti: "esordiente", fr: "oro" });
+  assert.equal(G.lookRecord({ ...p, goals: {} }), undefined, "senza gli obiettivi la scelta non vale");
+});
+
+test("afterGame: la serie di vittorie cresce, la sconfitta la azzera, la migliore resta", () => {
+  let p = base();
+  p = G.afterGame(p, true); p = G.afterGame(p, true);
+  assert.deepEqual([p.ws, p.bs], [2, 2]);
+  p = G.afterGame(p, true);
+  assert.deepEqual([p.ws, p.bs], [3, 3]);
+  p = G.afterGame(p, false);
+  assert.deepEqual([p.ws, p.bs], [0, 3]);
+  p = G.afterGame(p, true);
+  assert.deepEqual([p.ws, p.bs], [1, 3]);
+  assert.deepEqual(G.newGoals({ ...base(), bs: 3 }).map((g) => g.id), ["serie3"]);
+  assert.equal(G.afterGame({ ws: "x" }, true).ws, 1, "un contatore guasto riparte da zero");
+});
+
+test("rewardText dice cosa si guadagna", () => {
+  assert.equal(G.rewardText({ kind: "title", id: "veterano" }), "Titolo «Veterano»");
+  assert.equal(G.rewardText({ kind: "frame", id: "oro" }), "Cornice Oro");
+  assert.equal(G.rewardText({ kind: "bg", id: "notte" }), "Sfondo Notte");
+});
+
+test("in rete: i totali sommano locale e online; le voci in più viaggiano solo se ci sono", () => {
+  // Un profilo senza nulla di nuovo scrive lo stesso record di sempre.
+  assert.deepEqual(G.publicProfileRecord({ name: "Anna", avatar: 3, games: 4, wins: 2, rounds: 9, jolly: 1 }), { n: "Anna", a: 3, g: 4, w: 2, r: 9, j: 1 });
+  const p = { ...base(), name: "Anna", avatar: 3, games: 4, og: 6, wins: 2, ow: 3, rounds: 9, or: 11, jolly: 1, fw: 2, bs: 3, ng: 5, look: { ti: "veterano", fr: "", bg: "notte" } };
+  const rec = G.publicProfileRecord(p);
+  assert.deepEqual(rec, { n: "Anna", a: 3, g: 10, w: 5, r: 20, j: 1, og: 6, ow: 3, fw: 2, bs: 3, ng: 5, lk: { ti: "veterano", bg: "notte" } });
+  // Chi legge (anche un profilo scritto da altri) riceve numeri e id ripuliti.
+  const back = G.cleanPublicProfile(rec);
+  assert.deepEqual([back.games, back.wins, back.rounds, back.og, back.ow, back.fw, back.bs, back.ng], [10, 5, 20, 6, 3, 2, 3, 5]);
+  assert.deepEqual(back.look, { ti: "veterano", fr: "", bg: "notte" });
+  const evil = G.cleanPublicProfile({ n: "X", a: 1, lk: { ti: "<img onerror=1>", fr: "x".repeat(40), bg: 7 }, og: -3, ng: 1e9 });
+  assert.deepEqual(evil.look, { ti: "", fr: "", bg: "" });
+  assert.deepEqual([evil.og, evil.ng], [0, 99]);
+  assert.deepEqual(G.cleanPublicProfile({ n: "Vecchio", a: 1, g: 3 }).look, { ti: "", fr: "", bg: "" }, "una versione vecchia non manda la scheda");
+});
