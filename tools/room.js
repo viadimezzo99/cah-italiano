@@ -115,6 +115,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       turnSeconds: answerOf(room),   // 0 = nessun limite per rispondere (lo sceglie l'ospite)
       win: room.winChoice ?? room.winScore ?? 5,   // punti per vincere (scelta dell'ospite per la prossima partita)
       decks: room.decksInfo ?? null,    // i mazzi scelti dall'ospite, in numeri (quanti, bianche, nere): solo per il riepilogo di chi aspetta
+      share: room.shareInfo ?? null,    // se l'ospite condivide i suoi mazzi: { decks: [{ name, code, w, b }] } (il codice si scrive in "Ricevi mazzo"); null = non li condivide
       fast: room.fastChoice === true,   // Lampo: chi risponde per primo e vince prende 2 punti (scelta dell'ospite, la vedono tutti)
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
@@ -148,6 +149,21 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       const id = (v) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : "");
       const look = { ti: id(raw.look.ti), fr: id(raw.look.fr), bg: id(raw.look.bg) };
       if (look.ti || look.fr || look.bg) out.look = look;
+    }
+    return out;
+  }
+
+  // I mazzi condivisi dall'ospite, ripuliti: al massimo 8, nome corto, codice della forma giusta, conteggi sensati.
+  function cleanShareDecks(raw) {
+    const n = (v) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), 9999) : 0);
+    const out = [];
+    for (const d of Array.isArray(raw) ? raw : []) {
+      if (!d || typeof d !== "object") continue;
+      const code = typeof d.code === "string" ? d.code.toUpperCase() : "";
+      const name = String(d.name ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+      if (!/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/.test(code) || !name || out.some((x) => x.code === code)) continue;
+      out.push({ name, code, w: n(d.w), b: n(d.b) });
+      if (out.length >= 8) break;
     }
     return out;
   }
@@ -654,6 +670,17 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         broadcast(room);
         return;
       }
+      case "setShare": {
+        // L'ospite sceglie di condividere i mazzi che usa: chi non li ha li salva sul proprio telefono. I mazzi stanno già online
+        // (codice breve, come "Passa un mazzo"): qui viaggiano solo nome, codice e numero di carte. Spento di default.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può condividere i mazzi");
+        if (room.game) return;
+        if (msg.on !== true) { room.shareInfo = null; broadcast(room); return; }
+        room.shareInfo = { decks: cleanShareDecks(msg.decks) };
+        broadcast(room);
+        return;
+      }
       case "setFast": {
         // Modalità Lampo: chi risponde per primo e poi vince prende 2 punti (altrimenti niente). La sceglie l'ospite nella lobby.
         const { room, player } = requireRoom(conn);
@@ -744,7 +771,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       players: room.players.map((p) => ({ id: p.id, name: p.name, token: p.token ?? null, net: p.net ?? null, ready: !!p.ready, isBot: !!p.isBot,
         avatar: p.avatar ?? 0, stats: p.stats ?? null, uid: p.uid ?? null, awayAt: p.awayAt ?? null, left: !!p.left })),
       jollyChoice: room.jollyChoice !== false, reshufflesChoice: room.reshufflesChoice ?? null, twistsChoice: room.twistsChoice ?? null, twistKinds: room.twistKinds ?? null,
-      answerChoice: room.answerChoice ?? null, fastChoice: room.fastChoice === true, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null,
+      answerChoice: room.answerChoice ?? null, fastChoice: room.fastChoice === true, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null, shareInfo: room.shareInfo ?? null,
       winScore: room.winScore ?? null, custom: room.custom ?? null, jolly: room.jolly !== false, base: room.base !== false,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },
       game: room.game ? room.game.snapshot() : null,
@@ -771,6 +798,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     if (ROOM_ANSWER_TIMES.includes(snap.answerChoice)) room.answerChoice = snap.answerChoice;
     if (snap.fastChoice === true) room.fastChoice = true;
     if (ROOM_WIN_SCORES.includes(snap.winChoice)) room.winChoice = snap.winChoice;
+    if (snap.shareInfo && typeof snap.shareInfo === "object") room.shareInfo = { decks: cleanShareDecks(snap.shareInfo.decks) };
     if (snap.decksInfo && typeof snap.decksInfo === "object") room.decksInfo = { n: snap.decksInfo.n | 0, w: snap.decksInfo.w | 0, b: snap.decksInfo.b | 0 };
     if (snap.winScore) { room.winScore = snap.winScore; room.custom = snap.custom; room.jolly = snap.jolly !== false; room.base = snap.base !== false; }
     if (snap.game) {

@@ -3650,6 +3650,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       turnSeconds: answerOf(room),   // 0 = nessun limite per rispondere (lo sceglie l'ospite)
       win: room.winChoice ?? room.winScore ?? 5,   // punti per vincere (scelta dell'ospite per la prossima partita)
       decks: room.decksInfo ?? null,    // i mazzi scelti dall'ospite, in numeri (quanti, bianche, nere): solo per il riepilogo di chi aspetta
+      share: room.shareInfo ?? null,    // se l'ospite condivide i suoi mazzi: { decks: [{ name, code, w, b }] } (il codice si scrive in "Ricevi mazzo"); null = non li condivide
       fast: room.fastChoice === true,   // Lampo: chi risponde per primo e vince prende 2 punti (scelta dell'ospite, la vedono tutti)
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
@@ -3683,6 +3684,21 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       const id = (v) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : "");
       const look = { ti: id(raw.look.ti), fr: id(raw.look.fr), bg: id(raw.look.bg) };
       if (look.ti || look.fr || look.bg) out.look = look;
+    }
+    return out;
+  }
+
+  // I mazzi condivisi dall'ospite, ripuliti: al massimo 8, nome corto, codice della forma giusta, conteggi sensati.
+  function cleanShareDecks(raw) {
+    const n = (v) => (Number.isFinite(v) ? Math.min(Math.max(0, Math.floor(v)), 9999) : 0);
+    const out = [];
+    for (const d of Array.isArray(raw) ? raw : []) {
+      if (!d || typeof d !== "object") continue;
+      const code = typeof d.code === "string" ? d.code.toUpperCase() : "";
+      const name = String(d.name ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+      if (!/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/.test(code) || !name || out.some((x) => x.code === code)) continue;
+      out.push({ name, code, w: n(d.w), b: n(d.b) });
+      if (out.length >= 8) break;
     }
     return out;
   }
@@ -4189,6 +4205,17 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         broadcast(room);
         return;
       }
+      case "setShare": {
+        // L'ospite sceglie di condividere i mazzi che usa: chi non li ha li salva sul proprio telefono. I mazzi stanno già online
+        // (codice breve, come "Passa un mazzo"): qui viaggiano solo nome, codice e numero di carte. Spento di default.
+        const { room, player } = requireRoom(conn);
+        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può condividere i mazzi");
+        if (room.game) return;
+        if (msg.on !== true) { room.shareInfo = null; broadcast(room); return; }
+        room.shareInfo = { decks: cleanShareDecks(msg.decks) };
+        broadcast(room);
+        return;
+      }
       case "setFast": {
         // Modalità Lampo: chi risponde per primo e poi vince prende 2 punti (altrimenti niente). La sceglie l'ospite nella lobby.
         const { room, player } = requireRoom(conn);
@@ -4279,7 +4306,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       players: room.players.map((p) => ({ id: p.id, name: p.name, token: p.token ?? null, net: p.net ?? null, ready: !!p.ready, isBot: !!p.isBot,
         avatar: p.avatar ?? 0, stats: p.stats ?? null, uid: p.uid ?? null, awayAt: p.awayAt ?? null, left: !!p.left })),
       jollyChoice: room.jollyChoice !== false, reshufflesChoice: room.reshufflesChoice ?? null, twistsChoice: room.twistsChoice ?? null, twistKinds: room.twistKinds ?? null,
-      answerChoice: room.answerChoice ?? null, fastChoice: room.fastChoice === true, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null,
+      answerChoice: room.answerChoice ?? null, fastChoice: room.fastChoice === true, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null, shareInfo: room.shareInfo ?? null,
       winScore: room.winScore ?? null, custom: room.custom ?? null, jolly: room.jolly !== false, base: room.base !== false,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },
       game: room.game ? room.game.snapshot() : null,
@@ -4306,6 +4333,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     if (ROOM_ANSWER_TIMES.includes(snap.answerChoice)) room.answerChoice = snap.answerChoice;
     if (snap.fastChoice === true) room.fastChoice = true;
     if (ROOM_WIN_SCORES.includes(snap.winChoice)) room.winChoice = snap.winChoice;
+    if (snap.shareInfo && typeof snap.shareInfo === "object") room.shareInfo = { decks: cleanShareDecks(snap.shareInfo.decks) };
     if (snap.decksInfo && typeof snap.decksInfo === "object") room.decksInfo = { n: snap.decksInfo.n | 0, w: snap.decksInfo.w | 0, b: snap.decksInfo.b | 0 };
     if (snap.winScore) { room.winScore = snap.winScore; room.custom = snap.custom; room.jolly = snap.jolly !== false; room.base = snap.base !== false; }
     if (snap.game) {
@@ -7401,6 +7429,99 @@ async function receiveDeck(raw) {
   return { id, name, w, b };
 }
 
+// ---- Condividere i mazzi in stanza (scelta dell'ospite, spenta all'inizio). L'ospite carica i suoi mazzi personali accesi con lo stesso
+// servizio dei codici (sendDeckCode) e la stanza dice a tutti nome, codice e numero di carte; chi non li ha li salva sul proprio telefono.
+// Il mazzo Base ce l'hanno tutti e non viaggia. I codici si ritirano quando si spegne o si chiude la stanza.
+/** @type {Map<string, {sig: string, code: string, name: string, w: number, b: number}>} */
+const shareCache = new Map();
+let shareBusy = false, shareDirty = false;
+/** I mazzi che l'ospite può dare: personali, accesi, con delle carte. */
+function shareableDecks() {
+  const { orig, mine } = allCards();
+  return decksList().filter((d) => !d.official && d.use && deckPool(d, orig, mine).length > 0);
+}
+function stopShare() {
+  for (const hit of shareCache.values()) retractDeckCode(hit.code).catch(() => {});
+  shareCache.clear();
+}
+/** Allinea la stanza ai mazzi accesi: carica quelli nuovi o cambiati, ritira quelli spenti. `force`: anche se la stanza non lo sa ancora (appena acceso). */
+async function syncShare(force = false) {
+  if (!hostRoom) return;
+  if (!force && !online?.state?.share) return;
+  if (shareBusy) { shareDirty = true; return; }
+  shareBusy = true;
+  try {
+    const before = (online?.state?.share?.decks ?? []).map((d) => d.code);
+    const list = [];
+    for (const dk of shareableDecks()) {
+      const pack = packOf(dk);
+      const sig = sha256Hex(JSON.stringify(pack));
+      let hit = shareCache.get(dk.id);
+      if (!hit || hit.sig !== sig) {
+        if (hit) retractDeckCode(hit.code).catch(() => {});
+        const code = await sendDeckCode(pack);
+        hit = { sig, code, name: pack.name, w: pack.white.length, b: pack.black.length };
+        shareCache.set(dk.id, hit);
+      }
+      list.push({ name: hit.name, code: hit.code, w: hit.w, b: hit.b });
+    }
+    const live = new Set(list.map((d) => d.code));
+    for (const [id, hit] of [...shareCache]) if (!live.has(hit.code)) { retractDeckCode(hit.code).catch(() => {}); shareCache.delete(id); }
+    if (JSON.stringify(list) !== JSON.stringify(online?.state?.share?.decks ?? null)) netSend({ type: "setShare", on: true, decks: list });
+    // Codici di una stanza ripresa dopo la chiusura dell'app (la cache era vuota): non servono più.
+    for (const c of before) if (!live.has(c)) retractDeckCode(c).catch(() => {});
+  } catch (e) {
+    toast(shareError(e));
+    stopShare();
+    netSend({ type: "setShare", on: false });
+  } finally {
+    shareBusy = false;
+    if (shareDirty) { shareDirty = false; syncShare(); }
+  }
+}
+function setShare(/** @type {boolean} */ on) {
+  if (!on) { stopShare(); netSend({ type: "setShare", on: false }); return; }
+  netSend({ type: "setShare", on: true, decks: [] });
+  syncShare(true);
+}
+const shareHint = (/** @type {any} */ share) => !share
+  ? "Spento: gli altri giocano con i tuoi mazzi ma non li ricevono."
+  : share.decks.length
+    ? `Gli altri vedono ${share.decks.length === 1 ? "il tuo mazzo" : `i tuoi ${share.decks.length} mazzi`} personali in sala e possono salvarli sul loro telefono. Si ritirano quando chiudi la stanza.`
+    : "Acceso, ma non hai mazzi personali accesi da condividere (il Base ce l'hanno tutti).";
+/** Per chi non è l'ospite: i mazzi che l'ospite condivide, con «Salva sul mio telefono» (o «Già sul tuo telefono» se ce l'ha già). */
+function sharedDecksBox(/** @type {any} */ st) {
+  const list = st.share?.decks;
+  if (!list?.length) return null;
+  const { orig, mine } = allCards();
+  const have = decksList().filter((d) => !d.official).map((d) => {
+    const cs = deckPool(d, orig, mine);
+    return { name: d.name.toLowerCase(), w: cs.filter((c) => c.color === "w").length, b: cs.filter((c) => c.color === "b").length };
+  });
+  const rows = list.map((d) => {
+    const there = have.some((h) => h.name === d.name.toLowerCase() && h.w === d.w && h.b === d.b);
+    const btn = el("button", { type: "button", class: "ghost sm", disabled: there }, there ? "Già sul tuo telefono" : "Salva sul mio telefono");
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = "Salvo…";
+      try {
+        const r = await receiveDeck(d.code);
+        Sound.play("saved");
+        toast(`Mazzo «${r.name}» salvato: ${nBianche(r.w)}, ${nNere(r.b)}`);
+        btn.textContent = "Già sul tuo telefono";
+      } catch (e) {
+        toast(shareError(e));
+        btn.disabled = false; btn.textContent = "Salva sul mio telefono";
+      }
+    };
+    return el("div", { class: "sd-row" },
+      el("span", { class: "sd-t" }, el("b", {}, d.name), el("small", {}, countText(d.w, d.b))), btn);
+  });
+  return el("div", { class: "rules-card shared-decks" },
+    el("span", { class: "label" }, "Mazzi dell'ospite"),
+    el("p", { class: "hidden-msg" }, "L'ospite gioca con questi mazzi. Se non li hai, puoi salvarli sul tuo telefono."),
+    ...rows);
+}
+
 async function copyText(text, okMsg, field = null) {
   try { await navigator.clipboard.writeText(text); toast(okMsg); return; } catch { /* ripiego sotto */ }
   const box = field ?? el("textarea", { readonly: "", style: "position:fixed;opacity:0;pointer-events:none" });
@@ -9413,6 +9534,7 @@ function netSend(obj) {
 
 // Esce dalla stanza: chi ospita la chiude per tutti; gli altri lasciano il proprio posto.
 function leaveNet() {
+  if (hostCode) stopShare();   // i mazzi condivisi in stanza si ritirano: il codice smette di funzionare
   if (hostCode && fbDb) {
     unpublishLobby(hostCode);
     const ref = fbDb.ref(`rooms/${hostCode}`);
@@ -10291,7 +10413,10 @@ function renderLobby() {
       tw > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
       el("p", { class: "hidden-msg" }, twistHint(tw, st.twistKinds))]),
     ruleGroup("cards", "Carte", "Quali mazzi entrano", I_DECKS, [
-      deckPicker(() => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(online?.state ?? st); })]),
+      deckPicker(() => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(online?.state ?? st); syncShare(); }),
+      el("span", { class: "label" }, "Condividi i mazzi con gli altri"),
+      segRow([["No", false], ["Sì", true]], !!st.share, (v) => setShare(v)),
+      el("p", { class: "hidden-msg" }, shareHint(st.share))]),
     ruleGroup("room", "Stanza", "Nome e chi può entrare", I_GLOBE, [roomSettingsBox(st, true)]),
   ) : null;
   app.replaceChildren(
@@ -10321,6 +10446,7 @@ function renderLobby() {
               : isHost && p.id !== online.you ? el("button", { type: "button", class: "pl-x", "aria-label": `Espelli ${p.name}`, onclick: () => askKick(p) }, "✕") : null);
         })),
         ruleSummary(st, isHost),
+        isHost ? null : sharedDecksBox(st),
         groups,
         // Dopo una partita la stanza resta aperta: ognuno si dichiara pronto, e quando lo sono tutti si ricomincia.
         me ? el("button", { type: "button", class: me.ready ? "ghost" : "primary", onclick: () => netSend({ type: "ready" }) },
@@ -11672,6 +11798,13 @@ body.no-motion .rg-chev { transition: none; }
 .goal-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 /* Mazzi: quante volte si è giocato. */
 .dpk-use { font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--accent-ink, var(--accent)); }
+/* Mazzi condivisi dall'ospite, in sala d'attesa. */
+.shared-decks { display: flex; flex-direction: column; gap: 8px; }
+.sd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sd-t { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.sd-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-t small { font-size: 12px; color: var(--muted); }
+.sd-row button { flex: 0 0 auto; }
 `));
 
 </script>
