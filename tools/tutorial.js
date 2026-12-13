@@ -1,6 +1,8 @@
 // Tutorial guidato: un giro dell'app e una partita di prova, fatti sulla schermata vera (non su un video).
 // Un riflettore scurisce tutto tranne ciò di cui si parla e una scheda lo spiega. Alcuni passi vanno avanti con "Avanti"; altri aspettano
 // che sia tu a fare il gesto (toccare Locale, scegliere una carta, confermare...) e lasciano passare i tocchi dentro il riflettore.
+// Dopo la partita di prova il giro continua con le altre schermate, una per una: le carte (mazzi, filtro, opzioni), Online, il profilo (nome, ID, scheda,
+// personalizzazione, obiettivi, amici) e le impostazioni.
 // Parte da solo alla prima apertura (flag TUT_KEY), si salta quando si vuole ("Salta", Indietro, Esc) e si rifà da Impostazioni.
 // Il file sta prima di app.js nella pagina: usa i suoi nomi (game, viewer, homeTab, start, setup...) solo dentro le funzioni, a pagina già pronta.
 
@@ -20,13 +22,25 @@ function tutorialStartGame() {
 }
 const tutorialHumanRe = () => !!game && game.judge?.id === "h0" && game.phase === "judging";
 
+// I fogli (profilo, amici, obiettivi, impostazioni...): si riconoscono dal titolo. `tutSheet` dà il foglio aperto con quel titolo, `tutDismiss` lo chiude
+// come farebbe chi lo usa (con il suo pulsante principale, se c'è, così la schermata sotto si aggiorna: «Torna al profilo» riapre il profilo).
+const tutSheet = (/** @type {string} */ title) => /** @type {HTMLElement|null} */ ([...document.querySelectorAll(".sheet-bg:not([data-closing]) .sheet")]
+  .find((x) => x.getAttribute("aria-label") === title || x.querySelector(":scope > .label")?.textContent === title) ?? null);
+const tutIn = (/** @type {string} */ title, /** @type {string} */ sel) => () => tutSheet(title)?.querySelector(sel) ?? null;
+function tutDismiss(/** @type {string} */ title) {
+  const sh = tutSheet(title);
+  const btn = /** @type {HTMLElement|null} */ (sh?.querySelector(".actions .primary") ?? null);
+  if (btn) btn.click();
+  else { const bg = sh?.closest(".sheet-bg"); if (bg) closeSheet(bg); }
+}
+
 // I passi. title/text: la scheda. target: ciò che resta illuminato (selettore CSS); senza target la scheda sta al centro.
 // ok: etichetta del pulsante (senza ok il passo aspetta until). pass: i tocchi nel riflettore arrivano all'app (il passo è "fai tu").
 // done: eseguito premendo il pulsante (false = non avanzare). enter/tick: si eseguono all'ingresso e a ogni controllo.
 function tutorialSteps() {
   return [
     { title: "Benvenuto!", ok: "Iniziamo",
-      text: "Ti faccio fare un giro dell'app e una partita di prova: bastano due minuti. Puoi saltare quando vuoi e rifarlo da Impostazioni." },
+      text: "Ti faccio fare un giro dell'app, una partita di prova e poi tutte le schermate, una alla volta: le carte, l'online, il profilo, le impostazioni. Ci vogliono pochi minuti. Puoi saltare quando vuoi e rifarlo da Impostazioni." },
     { title: "Come si gioca", ok: "Avanti",
       text: "A ogni turno c'è un Re. Legge una carta nera con degli spazi vuoti; gli altri rispondono con una carta bianca della loro mano. Il Re sceglie la combinazione più divertente e chi l'ha giocata prende un punto. Vince il primo che arriva al punteggio deciso a inizio partita." },
     { title: "Locale", target: ".hcard.hc-black", ok: "Avanti",
@@ -46,15 +60,17 @@ function tutorialSteps() {
       text: "Qui ci sei tu. Puoi aggiungere amici, che si passano il telefono, e dei bot: ognuno ha un personaggio e un suo tipo di umorismo. Servono almeno 3 giocatori in tutto." },
     { title: "Punti, cambia mano, mazzi", target: ".panel .seg", ok: "Avanti",
       text: "Qui decidi a quanti punti si vince e, più sotto, quante volte a testa si può cambiare tutta la mano. In fondo scegli i mazzi con cui giocare." },
+    { title: "Round speciali", target: () => document.querySelectorAll(".panel .seg")[2] ?? null, ok: "Avanti",
+      text: "Ogni tanto un turno cambia regola: punto doppio, vince la peggiore, ruba punto o carta al buio. Qui scegli quanto spesso (Mai, Ogni tanto, Spesso) e, se li accendi, quali. Un'icona sopra la mano avvisa tutti e, toccandola, si legge la regola." },
     { title: "Si parte!", target: ".panel > button.primary", ok: "Avanti",
       text: "Per la prova ho preparato io una partita facile: tu e due bot, si vince a 3 punti. Premi «Avanti» e comincia.",
       done: () => tutorialStartGame() },
     { title: "I giocatori", target: ".board", ok: "Avanti",
-      text: "La tua scheda è arancione. Il martelletto nel tondo dei punti indica il Re di questo turno: lui non risponde e, mentre giudica, non fa punti. Un cerchio verde attorno al volto vuol dire che ha già risposto." },
+      text: "La tua scheda è arancione. Il martelletto nel tondo dei punti indica il Re di questo turno: lui non risponde e, mentre giudica, non fa punti. Un cerchio verde attorno al volto vuol dire che ha già risposto. Toccando un volto vedi la scheda: per un bot, chi è e che umorismo ha." },
     { title: "La carta nera", target: ".black-wrap", ok: "Avanti",
       text: "Gli spazi vuoti vanno riempiti con le tue carte. In basso vedi quante risposte servono e a che turno siamo." },
     { title: "Le tue carte", target: ".rail", ok: "Avanti",
-      text: "Queste sono le tue carte bianche: scorri di lato per vederle tutte. In alto a sinistra di ognuna c'è la categoria (Soggetto, Luogo, Azione…)." },
+      text: "Queste sono le tue carte bianche: scorri di lato per vederle tutte. In alto a sinistra di ognuna c'è la categoria (Soggetto, Luogo, Azione…). Tenendone una premuta la leggi ingrandita." },
     { title: "Cambia mano", target: ".reshuffle", ok: "Avanti",
       text: "Se le carte non ti convincono, questo tondo le scarta tutte e ne pesca di nuove. Il numerino dice quanti cambi ti restano (∞ se si può a ogni turno); quando diventa grigio non si può più." },
     { title: "Scegli una carta", target: ".rail", pass: true, hint: "Tocca una carta bianca",
@@ -82,8 +98,111 @@ function tutorialSteps() {
       enter: () => setTimeout(() => { if (inGame() && !openSheets().length) openGameMenu(); }, 500),
       tick: () => { if (inGame() && !openSheets().length && !document.querySelector(".sheet-bg")) openGameMenu(); },
       until: () => !inGame() },
+    ...tutorialRest(),
     { title: "Tutto qui!", ok: "Fine",
-      text: "Ora sai giocare. Per rivedere questo giro: Impostazioni → Avvia tutorial. Buon divertimento!" },
+      text: "Ora conosci tutto: la partita, le carte, l'online, il profilo con amici e obiettivi, le impostazioni. A fine partita puoi anche condividere la combinazione vincente come immagine. Per rivedere questo giro: Impostazioni → Avvia tutorial. Buon divertimento!" },
+  ];
+}
+
+// Dopo la partita: il resto dell'app, una schermata alla volta. I passi «Tocca…» aspettano il gesto; negli altri «Avanti» chiude da solo il foglio aperto
+// (così non resta niente in giro) o riporta alla home.
+function tutorialRest() {
+  const goHome = () => { cardsView.deck = null; homeTab = "home"; setup(); };
+  const profile = "Il tuo profilo";
+  return [
+    { title: "Ora il resto dell'app", ok: "Andiamo",
+      text: "Sai giocare. Adesso ti mostro tutto il resto, una schermata alla volta: le carte, l'online, il profilo con amici e obiettivi, le impostazioni. Dove c'è scritto «Tocca…» tocchi tu; altrimenti basta «Avanti». Puoi fermarti quando vuoi con «Salta»." },
+
+    // ---- Le carte
+    { title: "Le carte", target: ".hcard.hc-accent", pass: true, hint: "Tocca «Le carte»",
+      text: "Cominciamo dai mazzi: tocca «Le carte».",
+      enter: () => { cardsView.deck = null; },
+      until: () => !!document.querySelector(".cards-screen .dpk-grid") },
+    { title: "I mazzi", target: ".dpk-wrap.base", ok: "Avanti",
+      text: "Ogni tessera è un mazzo, con quante carte bianche e nere ha. «Base» è quello ufficiale. La spunta in alto a destra decide se il mazzo entra nelle partite: spenta, le sue carte non escono." },
+    { title: "Nuovo mazzo e Ricevi mazzo", target: () => [...document.querySelectorAll(".dpk-grid .dpk-wrap")].slice(-2), ok: "Avanti",
+      text: "«Nuovo mazzo» ne crea uno tuo, da riempire con le tue carte. «Ricevi mazzo» ne importa uno che un amico ti ha passato con un codice di 6 caratteri." },
+    { title: "Apri un mazzo", target: ".dpk-wrap.base .dpk", pass: true, hint: "Tocca il mazzo «Base»",
+      text: "Vediamo cosa c'è dentro: tocca il mazzo «Base».",
+      until: () => !!document.querySelector(".deck-shell") },
+    { title: "Bianche e nere", target: [".deck-body .tabs", ".deck-body .chips"], ok: "Avanti",
+      text: "Le carte bianche sono le risposte; le nere le domande, con gli spazi da riempire. Sotto ci sono le categorie: toccane una per vedere solo quelle." },
+    { title: "Cerca e filtra", target: ".searchrow", ok: "Avanti",
+      text: "Cerchi una carta scrivendo una parola. Il pulsante a destra apre il filtro: per ogni categoria e per ogni tipo di umorismo dice quante carte ci sono, così vedi subito se il mazzo è equilibrato." },
+    { title: "Le carte del mazzo", target: ".deck-body .pcard", ok: "Avanti",
+      text: "Tocca una carta per leggerla e modificarla: testo, categoria e umorismo. Tienila premuta per eliminarla (una carta ufficiale si nasconde, e la ripristini dalle Opzioni)." },
+    { title: "Aggiungi una carta", target: ".fab", ok: "Avanti",
+      text: "Il + in basso a destra aggiunge una carta. Scegli se è bianca o nera, la categoria e che umorismo ha: i bot giocano più volentieri le carte del loro tipo. Nelle nere ogni ____ è uno spazio da riempire." },
+    { title: "Opzioni del mazzo", target: '[aria-label="Opzioni del mazzo"]', ok: "Avanti",
+      text: "Qui rinomini o elimini un mazzo tuo e trovi «Condividi o importa»: crei un codice di 6 caratteri (vale 14 giorni) per passare il mazzo a un altro telefono, oppure copi e incolli le carte come testo, una per riga." },
+    { title: "Tornare indietro", target: ".topbar .ghost", ok: "Avanti",
+      text: "Per tornare indietro si usa «← Mazzi» in alto a sinistra e poi «← Home» (o Indietro del telefono). Ti riporto io alla home.",
+      done: () => { goHome(); } },
+
+    // ---- Online
+    { title: "Online", target: ".hcard.hc-white", pass: true, hint: "Tocca «Online»",
+      text: "Ora la parte online: tocca «Online».",
+      until: () => homeTab === "online" && !!document.querySelector(".subscreen .panel") },
+    { title: "Crea una stanza", target: ".panel .vis-box", ok: "Avanti",
+      text: "Pubblica: la vedono tutti. Privata: serve la password che scegli tu. Poi «Crea una stanza» ti dà un codice di 4 lettere da dire agli altri." },
+    { title: "Stanze degli altri", target: () => [...document.querySelectorAll(".panel > button")].find((b) => /^Stanze pubbliche/.test(b.textContent ?? "")) ?? null, ok: "Avanti",
+      text: "L'elenco delle stanze aperte: quelle private hanno il lucchetto e chiedono la password. Quando la partita è già iniziata non si può più entrare." },
+    { title: "Con un codice", target: () => [...document.querySelectorAll(".panel .nrow")].pop() ?? null, ok: "Avanti",
+      text: "Se un amico ti ha dato il codice della sua stanza, scrivilo qui e premi «Entra»." },
+    { title: "Amici", target: ".panel .friends-btn", ok: "Avanti",
+      text: "Gli amici si aggiungono con il loro ID di 6 caratteri: li vedi in linea e puoi invitarli nella tua stanza. Lo guardiamo meglio nel profilo." },
+    { title: "La sala d'attesa", ok: "Avanti",
+      text: "Dentro la stanza (fino a 10 giocatori) chi l'ha creata è l'ospite e decide le regole: punti per vincere, cambia mano, round speciali, modalità Lampo (chi risponde per primo e vince fa 2 punti), tempo per rispondere e mazzi da usare, che può anche condividere con gli altri. Aggiunge bot ed espelle chi disturba. Online c'è anche il jolly: mentre aspetta, il Re gioca al Memory e, se lo finisce prima degli altri, vince una carta in cui scrive quello che vuole.",
+      done: () => { goHome(); } },
+
+    // ---- Il profilo
+    { title: "Il tuo profilo", target: ".hcard.hc-stats", pass: true, hint: "Tocca la tua scheda",
+      text: "Ora il profilo: tocca la tua scheda.",
+      until: () => !!tutSheet(profile) },
+    { title: "Il tuo nome", target: tutIn(profile, "input"), ok: "Avanti",
+      text: "Il nome (al massimo 12 caratteri) lo scegli una volta sola e vale in locale e online. Lo cambi qui." },
+    { title: "Il tuo ID", target: tutIn(profile, ".uid-box"), ok: "Avanti",
+      text: "È il tuo ID di 6 caratteri: con questo gli amici ti trovano. «Copia» lo copia, «Condividi» lo manda con le app del telefono. Resta sempre lo stesso su questo telefono." },
+    { title: "La tua scheda", target: tutIn(profile, ".me-box"), ok: "Avanti",
+      text: "È la scheda che vedono gli altri: personaggio, nome, titolo e i tuoi numeri (partite, vittorie, round, Memory). Contano le partite locali e online giocate su questo telefono." },
+    { title: "Cambia personaggio", target: tutIn(profile, ".me-btns .ghost:first-child"), ok: "Avanti",
+      text: "Scegli il tuo personaggio: è il volto della tua scheda. Sono gli stessi che trovi come bot, ognuno con il suo nome e il suo tipo di umorismo." },
+    { title: "Personalizza la scheda", target: tutIn(profile, ".me-btns .ghost:last-child"), pass: true, hint: "Tocca «Personalizza la scheda»",
+      text: "Qui cambi l'aspetto della scheda: tocca «Personalizza la scheda».",
+      until: () => !!tutSheet("Personalizza la scheda") },
+    { title: "Sfondo, cornice e titolo", target: [".look-pre", ".look-groups"].map((q) => tutIn("Personalizza la scheda", q)), ok: "Avanti",
+      text: "In alto l'anteprima; sotto scegli sfondo, cornice e titolo. Ci sono solo i premi che hai già sbloccato: gli altri si sbloccano con gli obiettivi.",
+      done: () => { tutDismiss("Personalizza la scheda"); } },
+    { title: "Obiettivi", target: tutIn(profile, ".goals-btn"), pass: true, hint: "Tocca «Obiettivi»",
+      text: "Gli obiettivi: tocca la riga.",
+      until: () => !!tutSheet("Obiettivi") },
+    { title: "Gli obiettivi", target: tutIn("Obiettivi", ".goals-sum"), ok: "Avanti",
+      text: `Sono ${GOALS.length} e contano anche le partite già giocate. Ogni obiettivo sbloccato regala un premio solo estetico per la tua scheda: un titolo, una cornice o uno sfondo.` },
+    { title: "Si possono rifare", target: tutIn("Obiettivi", ".goal.again"), ok: "Avanti",
+      text: "Quasi tutti si possono rifare: ogni volta il numero accanto (×2, ×3…) sale, ma il premio si prende solo la prima volta. L'ultimo, «Hai finito il gioco», si sblocca completando almeno una volta tutti gli altri.",
+      done: () => { tutDismiss("Obiettivi"); } },
+    { title: "Amici", target: tutIn(profile, ".friends-btn"), pass: true, hint: "Tocca «Amici»",
+      text: "Ultima cosa del profilo: tocca «Amici».",
+      until: () => !!tutSheet("Amici") },
+    { title: "Aggiungi un amico", target: tutIn("Amici", ".fr-search"), ok: "Avanti",
+      text: "Scrivi l'ID di un amico (6 caratteri) e premi «Cerca»: se lo trovi, mandi la richiesta; quando la accetta siete amici." },
+    { title: "La lista degli amici", target: tutIn("Amici", ".fr-list"), ok: "Avanti",
+      text: "Qui compaiono le richieste che ricevi (accetta o rifiuta), quelle che hai mandato e i tuoi amici, con il pallino verde se sono in linea. Toccandone uno vedi la sua scheda; dalla sala d'attesa di una stanza puoi invitarlo. Richieste e inviti arrivano solo quando l'altro ha l'app aperta.",
+      done: () => { tutDismiss("Amici"); } },
+
+    // ---- Impostazioni
+    { title: "Impostazioni", target: ".home-settings", pass: true, hint: "Tocca l'ingranaggio",
+      text: "Per finire le impostazioni: tocca l'ingranaggio in alto.",
+      until: () => !!tutSheet("Impostazioni") },
+    { title: "Tema, font e dimensioni", target: () => [...(tutSheet("Impostazioni")?.querySelectorAll(".group") ?? [])].slice(1, 4), ok: "Avanti",
+      text: "Tema chiaro, scuro o quello del telefono; il font delle carte; la grandezza delle carte." },
+    { title: "Audio", target: () => [...(tutSheet("Impostazioni")?.querySelectorAll(".group") ?? [])][4] ?? null, ok: "Avanti",
+      text: "Musica di sottofondo (con il volume e «Prossimo brano»), effetti sonori, suoni dei tocchi e vibrazione: ognuno si accende e si spegne da solo." },
+    { title: "Animazioni e aggiornamenti", target: () => [...(tutSheet("Impostazioni")?.querySelectorAll(".group") ?? [])].slice(5, 7), ok: "Avanti",
+      text: "Le animazioni si possono spegnere. Più sotto vedi la versione dell'app e controlli se ce n'è una nuova." },
+    { title: "Il tutorial", target: () => [...(tutSheet("Impostazioni")?.querySelectorAll(".group") ?? [])][0] ?? null, ok: "Avanti",
+      text: "Per rivedere questo giro basta «Avvia tutorial», da qui, fuori da una partita o da una stanza.",
+      done: () => { tutDismiss("Impostazioni"); } },
   ];
 }
 
@@ -181,21 +300,49 @@ function tutorialTick() {
   tutorialLayout();
 }
 
+/**
+ * Gli elementi di un bersaglio: un selettore CSS, una funzione che li trova al momento (per i fogli, che si aprono dopo), un elemento, o una lista di queste cose.
+ * @param {any} target @returns {Element[]}
+ */
+function tutorialNodes(target) {
+  const raw = typeof target === "function" ? target() : target;
+  const list = Array.isArray(raw) ? raw : [raw];
+  /** @type {Element[]} */
+  const out = [];
+  for (const x of list) {
+    const n = typeof x === "string" ? document.querySelector(x) : typeof x === "function" ? x() : x;
+    if (n instanceof Element) out.push(n);
+  }
+  return out;
+}
+
 // Riflettore, quattro blocchi (che fermano i tocchi fuori dal riflettore) e posizione della scheda: sopra o sotto, dove c'è più posto.
 function tutorialLayout() {
   const t = tut;
   if (!t) return;
   const st = t.steps[t.i], ui = t.ui;
   const vw = window.innerWidth, vh = window.innerHeight;
-  const node = st.target ? document.querySelector(st.target) : null;
-  let box = node ? node.getBoundingClientRect() : null;
-  if (box && (box.width < 2 || box.height < 2)) box = null;
+  const nodes = tutorialNodes(st.target);
+  const node = nodes[0] ?? null;
+  // Più elementi: il riflettore è il rettangolo che li contiene tutti.
+  /** @type {{left: number, top: number, right: number, bottom: number}|null} */
+  let box = null;
+  for (const n of nodes) {
+    const r = n.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
+      : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  }
   if (st.target && !box) { if (!t.lostSince) t.lostSince = Date.now(); } else t.lostSince = 0;
   // Un bersaglio che non c'è più (si è ridisegnato, lo schermo è cambiato) non lascia la schermata scura e bloccata: dopo un attimo resta la sola scheda.
   const lost = !!st.target && !box && Date.now() - t.lostSince > 1200;
   if (node && box && t.scrolled !== t.i) {
     t.scrolled = t.i;
-    const out = box.top < 70 || box.bottom > vh - 20;
+    // Dentro un foglio i pulsanti fissi in basso («Chiudi», «Fatto») coprono il fondo: il bersaglio deve restare sopra.
+    const sheet = node.closest(".sheet");
+    const act = /** @type {HTMLElement|null|undefined} */ (sheet?.querySelector(":scope > .actions:last-child"));   // la barra fissa in fondo (non altre file di pulsanti dentro il foglio)
+    const floor = Math.min(vh - 20, sheet && act && getComputedStyle(act).position === "sticky" ? Math.min(vh, sheet.getBoundingClientRect().bottom) - act.offsetHeight - 8 : vh);
+    const out = box.top < 70 || box.bottom > floor;
     if (out && node.scrollIntoView) node.scrollIntoView({ block: "center", behavior: motionOn() ? "smooth" : "auto" });
   }
   const pad = st.pad ?? 8;

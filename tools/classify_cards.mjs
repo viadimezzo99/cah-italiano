@@ -3,7 +3,7 @@
 //
 //   node tools/classify_cards.mjs [lexicon_dir] [cards.json]
 //
-// lexicon_dir: cartella con lex.json (default data/lexicon_it). Senza lessico il comando si ferma.
+// lexicon_dir: cartella con solo lex.json (facoltativa; di default il lessico completo dell'app). Senza lessico il comando si ferma.
 // Le famiglie sono in ordine di priorità: la prima regola che combacia vince.
 // Una carta che nessuna regola riconosce resta "SCONOSCIUTA" e va rivista a mano.
 
@@ -15,15 +15,20 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const lexDir = process.argv[2] || join(HERE, "..", "data", "lexicon_it");
 const cardsPath = process.argv[3] || join(HERE, "..", "data", "cards.json");
 
-const lexFile = join(lexDir, "lex.json");
-if (!existsSync(lexFile)) {
-  console.error(`Lessico non trovato: ${lexFile}. Passa la cartella come primo argomento.`);
-  process.exit(1);
+// Senza cartella indicata si usa lo stesso lessico dell'app (Morph-it, nomi aggiunti a mano e nomi di Universal Dependencies, come tools/load_lexicon.mjs):
+// con il solo lex.json alcune carte («Mutilati.», «Flato vaginale.») prenderebbero una famiglia diversa da quella che l'app calcola.
+if (process.argv[2]) {
+  const lexFile = join(lexDir, "lex.json");
+  if (!existsSync(lexFile)) {
+    console.error(`Lessico non trovato: ${lexFile}. Passa la cartella come primo argomento.`);
+    process.exit(1);
+  }
+  globalThis.LEX = JSON.parse(readFileSync(lexFile, "utf8"));
+} else {
+  await import("./load_lexicon.mjs");
 }
-const LEX = JSON.parse(readFileSync(lexFile, "utf8"));
 
 // La regola vive in src/agreement.js (la usa anche l'app per le carte scritte dai giocatori): qui si carica il lessico e la si chiama.
-globalThis.LEX = LEX;
 const { familyOf } = await import("../src/agreement.js");
 
 const cards = JSON.parse(readFileSync(cardsPath, "utf8"));

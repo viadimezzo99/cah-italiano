@@ -389,6 +389,13 @@ function loadProfile() {
   p.name = clipName(p.name); // un nome salvato da una versione che ne ammetteva di più si accorcia
   // Obiettivi sbloccati (id → quando) e scheda scelta: oggetti nuovi a ogni lettura, e una scelta non più valida torna a quella di partenza.
   p.goals = p.goals && typeof p.goals === "object" && !Array.isArray(p.goals) ? { ...p.goals } : {};
+  // Quante volte è stato completato ogni obiettivo (id → numero). Senza (profilo di una versione vecchia) resta assente: il primo controllo lo riempie senza festeggiare.
+  if (p.gt && typeof p.gt === "object" && !Array.isArray(p.gt)) {
+    /** @type {Record<string, number>} */
+    const gt = {};
+    for (const g of GOALS) { const n = Math.max(0, Math.floor(Number(p.gt[g.id]) || 0)); if (n > 0) gt[g.id] = n; }
+    p.gt = gt;
+  } else delete p.gt;
   p.look = cleanLook(p.look, p);
   return p;
 }
@@ -450,17 +457,25 @@ function countRound(/** @type {any} */ s, /** @type {any} */ last) {
 const goalExtra = () => { const c = loadCustom(); return { dc: c.decks.filter((x) => x.id !== "senza").length, dp: deckPlayedCount(), cc: c.white.length + c.black.length }; };
 function checkGoals(quiet = false) {
   const p = loadProfile();
-  const fresh = newGoals(p, goalExtra());
-  if (!fresh.length) return;
+  const up = goalUpdate(p, goalExtra());
+  if (!up.changed) return;
   const now = Date.now();
-  saveProfile({ ...p, goals: { ...p.goals, ...Object.fromEntries(fresh.map((g) => [g.id, now])) } });
-  if (!quiet) announceGoals(fresh);
+  saveProfile({ ...p, goals: { ...p.goals, ...Object.fromEntries(up.fresh.map((g) => [g.id, now])) }, gt: up.gt });
+  if (quiet) return;
+  if (up.fresh.length) announceGoals(up.fresh);
+  if (up.again.length) announceAgain(up.again, up.fresh.length ? 3600 : 1500);
 }
 function announceGoals(/** @type {typeof GOALS} */ list) {
   const title = list.length === 1 ? "Obiettivo sbloccato" : `${list.length} obiettivi sbloccati`;
   const text = list.length === 1 ? `${list[0].name} · ${rewardText(list[0].reward)}` : "I premi sono nel tuo profilo";
   // Dopo gli avvisi della partita (fine round, Lampo), che prendono lo stesso posto.
   setTimeout(() => { Sound.play("pair"); toast(text, "goal", title); }, 1500);
+}
+// Un obiettivo già sbloccato e rifatto: il contatore sale (×2, ×3...), il premio era già tuo.
+function announceAgain(/** @type {{goal: any, times: number}[]} */ list, /** @type {number} */ delay) {
+  const title = list.length === 1 ? "Obiettivo rifatto" : `${list.length} obiettivi rifatti`;
+  const text = list.length === 1 ? `${list[0].goal.name} · ×${list[0].times}` : list.slice(0, 3).map((x) => `${x.goal.name} ×${x.times}`).join(" · ") + (list.length > 3 ? "…" : "");
+  setTimeout(() => { Sound.play("pair"); toast(text, "goal", title); }, delay);
 }
 // Colore medio dell'immagine: la carta profilo prende quella tinta, così l'immagine si fonde con lo sfondo.
 function tintFrom(img, card) {
@@ -707,6 +722,7 @@ const GOAL_ICONS = {
   flag: '<path d="M5.5 21.5v-18"/><path d="M5.5 4h12.2l-2.7 4.2 2.7 4.2H5.5"/>',
   play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.4 5.6 3.6-5.6 3.6z"/>',
   shield: '<path d="M12 2.8 19.5 6v5.6c0 4.7-3.1 7.9-7.5 9.6-4.4-1.7-7.5-4.9-7.5-9.6V6z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/>',
+  medal: '<circle cx="12" cy="14.6" r="5.6"/><path d="m8.7 10 -2.6-6.5h4.5l1.5 3.6M15.3 10l2.6-6.5h-4.5l-1.5 3.6"/><path d="m12 12.2.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z"/>',
   trophy: '<path d="M8 3.5h8v5.6a4 4 0 0 1-8 0z"/><path d="M8 5.5H4.8a3 3 0 0 0 3.4 4.2M16 5.5h3.2a3 3 0 0 1-3.4 4.2"/><path d="M12 13.2v4M8.2 20.5h7.6M9.6 17.2h4.8"/>',
   podium: '<path d="M3 21h18"/><rect x="9" y="9" width="6" height="12" rx="1"/><rect x="3" y="14" width="6" height="7" rx="1"/><rect x="15" y="16.5" width="6" height="4.5" rx="1"/><path d="m12 3.4.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z"/>',
   crown: '<path d="M3.2 8.2 7.6 12 12 5l4.4 7 4.4-3.8-1.8 11H5z"/><path d="M5.6 20.4h12.8"/>',
@@ -761,26 +777,37 @@ function openGoals() {
   let bg;
   const back = () => { closeSheet(bg); openProfile(); };
   const p = loadProfile();
-  const states = goalStates(p, goalExtra());
+  const extra = goalExtra();
+  const states = goalStates(p, extra);
   const done = states.filter((x) => x.unlocked).length;
+  const total = states.reduce((n, x) => n + x.times, 0);
   const bar = (/** @type {number} */ value, /** @type {number} */ need, /** @type {string} */ label) =>
     el("div", { class: "goal-bar", role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": String(need), "aria-valuenow": String(value) },
       el("i", { style: `width:${Math.round((100 * value) / need)}%` }));
   const summary = el("div", { class: "goals-sum" },
     el("span", { class: "goal-ic ic-l done", "aria-hidden": "true" }, goalIcon("trophy")),
     el("div", { class: "goals-sum-t" },
-      el("b", {}, `${done} di ${GOALS.length}`), el("small", {}, done === GOALS.length ? "Hai sbloccato tutto!" : "obiettivi sbloccati"),
+      el("b", {}, `${done} di ${GOALS.length}`),
+      el("small", {}, done === GOALS.length ? "Hai sbloccato tutto!" : "obiettivi sbloccati"),
+      total > done ? el("small", { class: "goals-total" }, `${total} completamenti in tutto`) : null,
       bar(done, GOALS.length, "Obiettivi sbloccati")));
-  const rows = states.map((x) => el("div", { class: "goal" + (x.unlocked ? " done" : "") },
-    el("span", { class: "goal-ic", "aria-hidden": "true" }, goalIcon(x.goal.icon), x.unlocked ? el("i", { class: "goal-tick" }, "✓") : null),
-    el("div", { class: "goal-body" },
-      el("div", { class: "goal-top" }, el("b", {}, x.goal.name), el("span", { class: "goal-state" }, x.unlocked ? "Sbloccato" : `${x.value} / ${x.need}`)),
-      el("p", { class: "goal-text" }, x.goal.text),
-      x.unlocked ? null : bar(x.value, x.need, x.goal.name),
-      el("p", { class: "goal-prize" }, prizeSwatch(x.goal.reward), el("span", {}, "Premio: ", el("b", {}, rewardText(x.goal.reward)))))));
+  const rows = states.map((x) => {
+    const again = !x.goal.once;   // si può rifare: il contatore (×2, ×3...) sale a ogni volta
+    return el("div", { class: "goal" + (x.unlocked ? " done" : "") + (again ? " again" : ""), "data-goal": x.goal.id },
+      el("span", { class: "goal-ic", "aria-hidden": "true" }, goalIcon(x.goal.icon), x.unlocked ? el("i", { class: "goal-tick" }, "✓") : null),
+      el("div", { class: "goal-body" },
+        el("div", { class: "goal-top" }, el("b", {}, x.goal.name),
+          el("span", { class: "goal-state" }, x.unlocked ? (again ? `×${x.times}` : "Sbloccato") : `${x.value} / ${x.need}`)),
+        el("p", { class: "goal-text" }, x.goal.text),
+        x.unlocked && !again ? null : bar(x.value, x.need, x.goal.name),
+        x.unlocked && again ? el("p", { class: "goal-next" }, x.goal.streak ? `Serie in corso: ${x.value} / ${x.need}` : `Prossima volta: ${x.value} / ${x.need}`) : null,
+        el("p", { class: "goal-prize" }, prizeSwatch(x.goal.reward), el("span", {}, "Premio: ", el("b", {}, rewardText(x.goal.reward)), x.unlocked && again ? " (già tuo)" : ""))));
+  });
   bg = openSheet({
     title: "Obiettivi",
-    body: [summary, el("p", { class: "hidden-msg" }, "Contano anche le partite già giocate. I premi cambiano solo l'aspetto della tua scheda: si scelgono dal profilo."), el("div", { class: "goals" }, rows)],
+    body: [summary,
+      el("p", { class: "hidden-msg" }, "Contano anche le partite già giocate. Quasi tutti si possono rifare: ogni volta il numero accanto (×2, ×3…) sale; il premio si prende solo la prima volta. L'ultimo obiettivo si sblocca completando almeno una volta tutti gli altri. I premi cambiano solo l'aspetto della tua scheda: si scelgono dal profilo."),
+      el("div", { class: "goals" }, rows)],
     actions: [primaryBtn("Torna al profilo", back)],
   });
 }

@@ -153,7 +153,7 @@ In partita in alto c'è solo la fila delle schede dei giocatori: niente freccia,
 
 ## Tutorial
 
-Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial.js`.
+Un giro guidato dell'app (60 passi): prima la partita di prova, poi tutte le altre schede, in `tools/tutorial.js`.
 
 - **Quando parte**: da solo la prima volta che si apre l'app (3,4 secondi dopo l'apertura, quando il marchio è sparito) e ogni volta da
   **Impostazioni → Tutorial → Avvia tutorial**. Il segno è `localStorage["cah-tutorial"]` ("done" o "skipped"): una volta messo non riparte da solo.
@@ -165,8 +165,19 @@ Un giro guidato dell'app (24 passi) con una partita di prova, in `tools/tutorial
   e segue ridimensionamenti e scorrimenti; se il bersaglio sparisce per più di 1,2 secondi resta la sola scheda.
 - **Partita di prova**: vera partita locale con te e due bot, si vince a 3 punti, 3 cambi mano e tu sei il Re al secondo turno (`firstJudge`, opzione del motore
   che fissa il primo Re; di norma lo sceglie il caso). È marcata `practice`: non tocca statistiche né il nome del profilo, e alla fine si torna alla home.
-- **Contenuto**: benvenuto, le quattro schede della home, Impostazioni, partita (punti, cambia mano, mazzi), poi in gioco le schede dei giocatori, il Re e il
-  martelletto, "TURNO N", Cambia mano, rispondere con le carte, la V di conferma, leggere le combinazioni, scegliere la migliore, come si esce e il saluto.
+- **Contenuto**: benvenuto, le quattro schede della home, Impostazioni, partita (punti, cambia mano, mazzi, round speciali), poi in gioco le schede dei giocatori
+  (toccando un volto si vede la sua scheda), il Re e il martelletto, "TURNO N", Cambia mano, rispondere con le carte (tenendole premute si ingrandiscono), la V di
+  conferma, leggere le combinazioni, scegliere la migliore e come si esce. Poi, dopo la partita (`tutorialRest()`, 35 passi), **il resto dell'app**:
+  - **Le carte**: i mazzi, Nuovo mazzo e Ricevi mazzo, aprire un mazzo (bianche e nere, cerca e filtra, le carte, aggiungere una carta, opzioni del mazzo);
+  - **Online**: crea una stanza (pubblica o privata), stanze degli altri, con un codice, Amici, la sala d'attesa (regole, bot, espulsioni, jolly);
+  - **Profilo**: nome, ID per gli amici, scheda, cambia personaggio, personalizza (sfondo, cornice, titolo), obiettivi (anche quelli che si rifanno), amici
+    (aggiungi, richieste e lista);
+  - **Impostazioni**: tema, font e dimensioni, audio, animazioni e aggiornamenti, e dove si rifà il tutorial.
+- **Passi fuori dalla home**: `target` può essere un selettore CSS, una funzione che trova l'elemento al momento (per i fogli, che si aprono dopo), un elemento
+  o una lista di queste cose (il riflettore è allora il rettangolo che le contiene). `tutSheet(titolo)` trova il foglio aperto, `tutIn(titolo, selettore)` un
+  elemento dentro, `tutDismiss(titolo)` lo chiude (con il suo pulsante principale, altrimenti `closeSheet`). Il passo "fai tu" apre il foglio e quelli dopo
+  lo spiegano; quando il foglio finisce, il passo lo chiude da solo. Se il bersaglio sta dietro i pulsanti fissi in fondo al foglio («Chiudi», «Fatto»)
+  lo schermo scorre finché si vede tutto.
 
 ## Condividere la combinazione
 
@@ -335,9 +346,16 @@ con più amici in linea, ha "Invita tutti quelli in linea".
 
 ## Obiettivi, scheda allenatore e statistiche
 
-**Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 39, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
+**Obiettivi** (`tools/goals.js`, logica pura provata da `test/goals.test.js`): 40, ognuno conta un numero del profilo e regala un premio **solo estetico** per la propria scheda. Sono retroattivi:
 all'avvio (e dopo ogni partita o round) l'app guarda quanti ne sono stati raggiunti, li registra nel profilo (`goals`: id → quando) e avvisa con un solo messaggio (trofeo, «Obiettivo sbloccato» e sotto nome e premio; o «N obiettivi sbloccati»).
-Il profilo (scheda in home → riga «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 39» in cima; «Azzera statistiche» azzera i numeri ma lascia obiettivi e scelte.
+Il profilo (scheda in home → riga «Obiettivi») mostra, per ciascuno, un disegno a linea (`icon` in `tools/goals.js`, disegnato da `GOAL_ICONS` in `tools/app.js`: arancione con la spunta se sbloccato, spento altrimenti), l'avanzamento e l'anteprima del premio (colore della cornice, sfondo vero o scritta del titolo), con un riepilogo «N di 40» in cima (e «N completamenti in tutto» quando ce ne sono di rifatti); «Azzera statistiche» azzera i numeri ma lascia obiettivi, completamenti e scelte.
+
+**Cumulabili.** Quasi tutti gli obiettivi si possono **rifare**: ogni volta che il numero arriva a un'altra soglia (10 partite, poi 20, poi 30…) il contatore accanto all'obiettivo sale (**×2, ×3…**); il premio si prende solo la prima volta
+(«(già tuo)») e sotto c'è «Prossima volta: 5 / 10». Il profilo conta i completamenti in `gt` (id → volte; si tiene il massimo, quindi azzerare le statistiche non li toglie) e, a ogni controllo, `goalUpdate` dice quali obiettivi sono nuovi (`fresh`,
+con il premio), quali sono stati rifatti (`again`, un avviso «Obiettivo rifatto · nome ×N» dopo quello degli sbloccati) e cosa scrivere; la prima volta che si guarda dopo un aggiornamento (nessun `gt`) i conteggi si registrano
+senza festeggiarli. Non si rifanno (`once`) «La prima volta», «Fortuna del principiante» e quelli che contano ciò che si possiede (mazzi tuoi, mazzi giocati, carte tue): sarebbero solo un altro modo di dire quanti ne hai.
+Gli obiettivi «di fila» (3, 5, 10 vittorie) contano quante volte la serie ha toccato la soglia (contatori `s3`, `s5`, `s10`, aggiornati da `afterGame`) e mostrano «Serie in corso: 2 / 3»; chi aveva già una serie lunga vale come una volta.
+L'ultimo, **«Hai finito il gioco»** (titolo «Maniaco del 100%»), si sblocca completando almeno una volta tutti gli altri 39 (anche nello stesso controllo dell'ultimo che manca).
 
 | Obiettivo | Cosa fare | Premio |
 | --- | --- | --- |
@@ -380,11 +398,12 @@ Il profilo (scheda in home → riga «Obiettivi») mostra, per ciascuno, un dise
 | Fuori dalle palle | espellere una persona da una stanza che ospiti | titolo «Buttafuori» |
 | Persona non gradita | farsi espellere da una stanza | titolo «Persona non gradita» |
 | Esibizionista | condividere 3 combinazioni come immagine | titolo «Esibizionista» |
+| Hai finito il gioco | completare almeno una volta tutti gli altri obiettivi | titolo «Maniaco del 100%» |
 
-I nomi e i titoli sono irriverenti ma uguali per chiunque (niente maschile o femminile). In tutto: 22 titoli, 9 cornici e 8 sfondi da sbloccare (più quelli di partenza). Tre contatori sono nuovi e restano su questo telefono (`kx` espulsioni fatte, `ke` subite, `sh` combinazioni condivise); `tl` (partite perse) si ricava da giocate meno vinte e `cc` (carte mie) dalle carte personali salvate. Gli id (`esordiente`, `veterano`…) non cambiano mai: sono quelli salvati nei profili e mandati agli altri telefoni, il nome si legge da `tools/goals.js`.
+I nomi e i titoli sono irriverenti ma uguali per chiunque (niente maschile o femminile). In tutto: 23 titoli, 9 cornici e 8 sfondi da sbloccare (più quelli di partenza). Tre contatori sono nuovi e restano su questo telefono (`kx` espulsioni fatte, `ke` subite, `sh` combinazioni condivise); `tl` (partite perse) si ricava da giocate meno vinte e `cc` (carte mie) dalle carte personali salvate. Gli id (`esordiente`, `veterano`…) non cambiano mai: sono quelli salvati nei profili e mandati agli altri telefoni, il nome si legge da `tools/goals.js`.
 
 **Il profilo** (si apre toccando la scheda in home; `openProfile` in `tools/app.js`) ha, in ordine: il **nome**, la riga **Amici**, il **tuo ID**, **La tua scheda**, due pulsanti («Cambia personaggio»,
-«Personalizza la scheda»), la riga **Obiettivi** (con il trofeo e «N di 39 sbloccati») e «Azzera statistiche». Non c'è un elenco di statistiche che ripete la scheda, né pulsantini dei premi, né freccette.
+«Personalizza la scheda»), la riga **Obiettivi** (con il trofeo e «N di 40 sbloccati») e «Azzera statistiche». Non c'è un elenco di statistiche che ripete la scheda, né pulsantini dei premi, né freccette.
 La scheda (`profileCard`, classe `.pcs-me`) mostra il personaggio **al centro**, il nome sotto (su una riga, si rimpicciolisce se serve), il titolo scelto, chi è il personaggio con il suo umorismo, i quattro numeri
 (Partite, Vittorie, Round, Memory) e le voci in più (Online, Lampo, Serie, Obiettivi) se ci sono. Una riga sotto dice quali partite contano e, se si è giocato, il «Mazzo più giocato».
 

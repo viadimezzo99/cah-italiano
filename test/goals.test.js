@@ -9,7 +9,7 @@ if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const root = new URL("../", import.meta.url);
 const load = (files) => files.map((f) => readFileSync(new URL(f, root), "utf8").replace(/^export /gm, "").replace(/^import .*$/gm, "")).join("\n");
 vm.runInThisContext(load(["tools/room.js", "tools/friends.js", "tools/goals.js"]) + `
-globalThis.__G = { PROFILE_COUNTERS, LOOK_TITLES, LOOK_FRAMES, LOOK_BGS, LOOK_KINDS, GOALS, goalValue, goalStates, newGoals, unlockedRewards, knownReward, rewardName,
+globalThis.__G = { PROFILE_COUNTERS, LOOK_TITLES, LOOK_FRAMES, LOOK_BGS, LOOK_KINDS, GOALS, goalValue, goalCount, goalStates, goalUpdate, goalsTotal, newGoals, unlockedRewards, knownReward, rewardName,
   cleanLook, lookOf, lookRecord, goalsDone, afterGame, rewardText, cleanPublicProfile, publicProfileRecord };`);
 const G = /** @type {any} */ (globalThis).__G;
 
@@ -68,7 +68,9 @@ test("goalStates: avanzamento limitato alla soglia, 'unlocked' solo se registrat
   assert.deepEqual([by.habitue.value, by.habitue.need, by.habitue.reached, by.habitue.unlocked], [4, 10, false, false]);
   assert.equal(by.veterano.value, 4);
   const huge = G.goalStates({ ...base(), games: 5000 });
-  assert.equal(huge.find((s) => s.goal.id === "veterano").value, 50, "l'avanzamento non supera la soglia");
+  assert.equal(huge.find((s) => s.goal.id === "esordio").value, 1, "un obiettivo che non si rifà non supera la soglia");
+  assert.equal(huge.find((s) => s.goal.id === "esordio").times, 1);
+  assert.deepEqual([huge.find((s) => s.goal.id === "veterano").times, huge.find((s) => s.goal.id === "veterano").value], [100, 0], "uno che si rifà conta le volte e riparte da zero");
 });
 
 test("unlockedRewards e cleanLook: si può scegliere solo ciò che si è sbloccato", () => {
@@ -185,12 +187,102 @@ test("ogni premio (tranne quelli di partenza) lo dà un obiettivo, uno solo; ogn
 test("ogni obiettivo: id unico, soglia positiva, statistica nota", () => {
   const ids = G.GOALS.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length, "id unici");
-  const known = new Set([...Object.keys(G.PROFILE_COUNTERS), "tg", "tw", "tr", "tl", "dc", "dp", "cc", "games", "wins", "rounds", "jolly"]);
+  const known = new Set([...Object.keys(G.PROFILE_COUNTERS), "tg", "tw", "tr", "tl", "dc", "dp", "cc", "games", "wins", "rounds", "jolly", "rest"]);
   for (const g of G.GOALS) {
     assert.ok(g.need > 0 && Number.isInteger(g.need), `${g.id}: soglia`);
     assert.ok(known.has(g.stat), `${g.id}: statistica ${g.stat}`);
+    if (g.streak) assert.ok(g.streak in G.PROFILE_COUNTERS && g.stat === "ws", `${g.id}: contatore delle serie`);
   }
-  assert.equal(G.GOALS.length, 39);
+  assert.equal(G.GOALS.length, 40);
+  // L'ultimo si sblocca completando tutti gli altri: la soglia è il loro numero.
+  const last = G.GOALS[G.GOALS.length - 1];
+  assert.deepEqual([last.id, last.stat, last.once, last.need], ["completo", "rest", true, G.GOALS.length - 1]);
+});
+
+test("obiettivi cumulabili: si rifanno e il contatore sale, tranne quelli che si fanno una volta sola", () => {
+  const p = { ...base(), games: 25, wins: 3 };
+  const by = Object.fromEntries(G.goalStates(p).map((s) => [s.goal.id, s]));
+  assert.deepEqual([by.habitue.times, by.habitue.value, by.habitue.need], [2, 5, 10], "25 partite: due volte «Gioca 10 partite» e 5 su 10 alla prossima");
+  assert.deepEqual([by.veterano.times, by.veterano.value], [0, 25], "50 partite non ancora raggiunte: avanzamento normale");
+  assert.deepEqual([by.esordio.times, by.vittoria1.times], [1, 1], "«la prima volta» si prende una volta sola");
+  assert.equal(G.GOALS.find((g) => g.id === "esordio").once, true);
+  // Quelli che contano ciò che si possiede (mazzi, carte) non si rifanno: sarebbero solo un altro modo di dire quanti ne hai.
+  for (const id of ["esordio", "vittoria1", "autore1", "mazzi3", "mazzi5", "mazzi6", "carte20", "completo"]) assert.equal(G.GOALS.find((g) => g.id === id).once, true, id);
+  assert.equal(G.goalStates(base(), { dc: 12 }).find((s) => s.goal.id === "autore1").times, 1);
+  assert.equal(G.goalsTotal(p), by.esordio.times + by.habitue.times + by.vittoria1.times + G.goalStates(p).filter((s) => !["esordio", "habitue", "vittoria1"].includes(s.goal.id)).reduce((n, s) => n + s.times, 0));
+  assert.equal(G.goalsTotal(base()), 0);
+});
+
+test("goalUpdate: festeggia una volta chi si sblocca, segnala chi si rifà e la prima volta non festeggia i conteggi", () => {
+  // Profilo di una versione vecchia: nessun conteggio registrato. Si registra tutto senza dire «rifatto».
+  const old = { ...base(), games: 25, wins: 3, goals: { esordio: 5, habitue: 5, vittoria1: 5 } };
+  const first = G.goalUpdate(old);
+  assert.deepEqual(first.again, [], "dopo un aggiornamento non si festeggia il passato");
+  assert.ok(first.changed);
+  assert.deepEqual(Object.fromEntries(Object.entries(first.gt).filter(([k]) => ["esordio", "habitue", "vittoria1"].includes(k))), { esordio: 1, habitue: 2, vittoria1: 1 });
+  // Registrati i conteggi, 5 partite in più: «Gioca 10 partite» sale a ×3, e arriva «Gioca 50»? No: serve ancora.
+  const next = { ...old, games: 30, gt: first.gt, goals: { ...old.goals, ...Object.fromEntries(first.fresh.map((g) => [g.id, 6])) } };
+  const up = G.goalUpdate(next);
+  assert.deepEqual(up.again.map((x) => [x.goal.id, x.times]), [["habitue", 3]]);
+  assert.deepEqual(up.fresh, []);
+  assert.equal(up.gt.habitue, 3);
+  // Senza cambiamenti non c'è niente da scrivere.
+  const same = G.goalUpdate({ ...next, gt: up.gt });
+  assert.deepEqual([same.fresh, same.again, same.changed], [[], [], false]);
+  // Un obiettivo che si sblocca ora è «nuovo», non «rifatto», anche se i numeri lo contano già più volte.
+  const jump = G.goalUpdate({ ...base(), gt: {}, games: 30 });
+  assert.deepEqual(jump.fresh.map((g) => g.id).sort(), ["esordio", "habitue", "perse10"].sort());
+  assert.deepEqual(jump.again, []);
+  assert.equal(jump.gt.habitue, 3);
+  // Quelli che si fanno una volta sola non risultano mai «rifatti».
+  const onceAgain = G.goalUpdate({ ...base(), gt: { esordio: 1 }, goals: { esordio: 1 }, games: 9 });
+  assert.deepEqual(onceAgain.again, []);
+});
+
+test("i completamenti restano anche se si azzerano le statistiche", () => {
+  const reset = { ...base(), ...G.PROFILE_COUNTERS, games: 0, wins: 0, rounds: 0, jolly: 0, gt: { habitue: 3, esordio: 1 }, goals: { habitue: 5, esordio: 5 } };
+  const by = Object.fromEntries(G.goalStates(reset).map((s) => [s.goal.id, s]));
+  assert.deepEqual([by.habitue.times, by.esordio.times], [3, 1]);
+  assert.equal(by.habitue.value, 0);
+  assert.equal(G.goalUpdate(reset).changed, false, "azzerare non cancella i completamenti registrati");
+});
+
+test("obiettivi «di fila»: contano quante volte la serie ha toccato la soglia e mostrano la serie in corso", () => {
+  let p = base();
+  for (const won of [true, true, true]) p = G.afterGame(p, won);
+  assert.deepEqual([p.ws, p.s3, p.s5, p.s10], [3, 1, 0, 0]);
+  p = G.afterGame(p, true); p = G.afterGame(p, true);
+  assert.deepEqual([p.ws, p.s3, p.s5], [5, 1, 1], "la serie che continua non rifà il 3");
+  p = G.afterGame(p, false);
+  for (const won of [true, true, true]) p = G.afterGame(p, won);
+  assert.deepEqual([p.ws, p.s3, p.s5, p.bs], [3, 2, 1, 5], "una nuova serie di 3 vale un'altra volta");
+  const by = Object.fromEntries(G.goalStates(p).map((s) => [s.goal.id, s]));
+  assert.deepEqual([by.serie3.times, by.serie3.value, by.serie3.need], [2, 3, 3]);
+  assert.deepEqual([by.serie5.times, by.serie5.value], [1, 3]);
+  assert.equal(by.serie10.times, 0);
+  // Chi aveva già una serie lunga ma nessun contatore vale come una volta.
+  const oldP = { ...base(), bs: 6 };
+  assert.deepEqual([G.goalCount(G.GOALS.find((g) => g.id === "serie3"), oldP), G.goalCount(G.GOALS.find((g) => g.id === "serie5"), oldP), G.goalCount(G.GOALS.find((g) => g.id === "serie10"), oldP)], [1, 1, 0]);
+});
+
+test("«Hai finito il gioco»: si sblocca con tutti gli altri completati almeno una volta (anche nello stesso controllo)", () => {
+  const others = G.GOALS.filter((g) => g.id !== "completo");
+  const allButOne = Object.fromEntries(others.slice(1).map((g) => [g.id, 1]));
+  const p = { ...base(), goals: allButOne };
+  let by = Object.fromEntries(G.goalStates(p).map((s) => [s.goal.id, s]));
+  assert.deepEqual([by.completo.reached, by.completo.value, by.completo.need], [false, others.length - 1, others.length]);
+  assert.ok(!G.newGoals(p).some((g) => g.id === "completo"));
+  // Manca l'ultimo ma i numeri lo raggiungono adesso: sbloccati insieme.
+  const first = others[0];
+  const reaching = { ...p, ...(first.stat === "tg" ? { games: first.need } : {}) };
+  assert.equal(first.id, "esordio");
+  assert.deepEqual(G.newGoals(reaching).map((g) => g.id).sort(), ["completo", "esordio"].sort());
+  // Tutti sbloccati: il completo è raggiunto, poi registrato non si ripete.
+  const all = { ...base(), goals: Object.fromEntries(others.map((g) => [g.id, 1])) };
+  assert.deepEqual(G.newGoals(all).map((g) => g.id), ["completo"]);
+  assert.equal(G.goalsDone({ ...all, goals: { ...all.goals, completo: 9 } }), G.GOALS.length);
+  assert.deepEqual(G.newGoals({ ...all, goals: { ...all.goals, completo: 9 } }), []);
+  assert.equal(G.rewardText(G.GOALS.at(-1).reward), "Titolo «Maniaco del 100%»");
 });
 
 test("i contatori nuovi sono collegati: espulsioni fatte e subite, combinazioni condivise", () => {

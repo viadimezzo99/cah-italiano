@@ -53,11 +53,11 @@ test("gli infiniti riflessivi sono infiniti", () => {
 });
 
 test("le carte bianche del mazzo base hanno la famiglia che il motore calcola dal testo", async () => {
-  // Una carta classificata a mano resta com'è: qui solo «Mutilati.» (la forma participiale).
-  const A_MANO = new Set(["w348"]);
   const { readFileSync } = await import("node:fs");
   const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
-  const storte = cards.white.filter((c) => c.cat !== "Frasi" && !A_MANO.has(c.id) && c.family !== familyOf(c.text)).map((c) => `${c.id} «${c.text}» ${c.family} ≠ ${familyOf(c.text)}`);
+  const storte = cards.white.filter((c) => c.cat !== "Frasi" && c.family !== familyOf(c.text)).map((c) => `${c.id} «${c.text}» ${c.family} ≠ ${familyOf(c.text)}`);
   assert.deepEqual(storte, []);
   for (const id of ["w029", "w030", "w061", "w066", "w180", "w211", "w272", "w355", "w403"]) assert.equal(cards.white.find((c) => c.id === id)?.family, "INFINITO", id);
+  // «Mutilati.» sono persone (nome plurale, «i mutilati»): non è un aggettivo, e può stare negli spazi dei nomi.
+  assert.equal(cards.white.find((c) => c.id === "w348")?.family, "NOME_NUDO");
 });
