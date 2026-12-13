@@ -1825,7 +1825,7 @@
    "id": "w263",
    "text": "Troppo gel per capelli.",
    "cat": "Oggetti",
-   "family": "PARTICIPIO_AGGETTIVO",
+   "family": "NOME_NUDO",
    "hum": "i"
   },
   {
@@ -1951,7 +1951,7 @@
    "id": "w281",
    "text": "Super Quark.",
    "cat": "Oggetti",
-   "family": "PARTICIPIO_AGGETTIVO",
+   "family": "NOME_NUDO",
    "hum": "fn"
   },
   {
@@ -2840,7 +2840,7 @@
    "id": "w408",
    "text": "Addominali spettacolari.",
    "cat": "Oggetti",
-   "family": "PARTICIPIO_AGGETTIVO",
+   "family": "NOME_NUDO",
    "hum": "s"
   },
   {

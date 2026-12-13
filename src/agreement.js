@@ -202,6 +202,9 @@ const DET_FORMS = (() => {
 
 // Genere e numero della risposta, dalla prima parola (articolo o nome).
 export function whiteAgreement(text) {
+  // Numero in cifre ("72 vergini", "141.078 anni di carcere"): le cifre non sono lettere, quindi si leggono prima di scartarle. Solo "1" è singolare.
+  const digits = text.trim().match(/^(\d[\d.,]*)\s+(\p{L}.*)$/u);
+  if (digits) return { g: nounOf(digits[2])?.g ?? "m", n: Number(digits[1].replace(/\./g, "").replace(",", ".")) === 1 ? "s" : "p" };
   const words = text.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return null;
   const first = words[0].toLowerCase();
@@ -321,7 +324,7 @@ function properAfterArticle(white) {
 // Riscrive l'articolo che precede lo spazio, in base alla risposta scelta.
 export function fixArticle(before, white) {
   const agr = whiteAgreement(white);
-  const proper = isProperName(white) || TITLE_NAME.test(white.trim());
+  const proper = isProperName(white) || TITLE_NAME.test(white.trim()) || isCounted(white);
   if (!agr && !proper) {
     // Risposta di cui non so il numero: un articolo indeterminativo sarebbe quasi sempre sbagliato, lo tolgo.
     const bare = before.match(/(^|[\s(])((?:di|a|da|in|su)\s+)?(un'|un|uno|una)(\s*)$/i);
@@ -552,6 +555,7 @@ const FORCE_NOUN = new Map(/** @type {[string, string][]} */ ([
   ["preadolescente", "Nms"], ["adolescente", "Nms"], ["mutilato", "Nms"], ["mutilata", "Nfs"], ["mutilati", "Nmp"], ["mutilate", "Nfp"],
   ["ubriaco", "Nms"], ["sconosciuto", "Nms"], ["colpevole", "Nms"], ["innocente", "Nms"],
   ["montante", "Nms"], ["montanti", "Nmp"],   // gli elementi verticali di un infisso (e il gancio al mento): «Montanti.» è un nome
+  ["addominale", "Nms"], ["addominali", "Nmp"],   // i muscoli: «Addominali spettacolari.» è un nome con il suo aggettivo
 ]));
 // Il lessico ha queste parole solo come aggettivi: per le carte valgono anche come nomi.
 for (const [w, code] of FORCE_NOUN) {
@@ -817,7 +821,7 @@ const COPULA = /^(è|sono|era|erano|sarà|saranno|fu|furono|sarebbe|sarebbero|re
 /** @param {string} text @param {string} white @param {{g:string, n:string}} [feat] */
 function agreeCopula(text, white, feat) {
   const m = text.match(/(\p{L}+)(\s*)$/u);
-  if (!m || !COPULA.test(m[1]) || /^\d/.test(white.trim())) return null;
+  if (!m || !COPULA.test(m[1]) || (/^\d/.test(white.trim()) && !isCounted(white))) return null;
   const n = (feat ?? subjectFeatures(white)).n;
   if (n !== "p") return null;
   const repl = verbAgree(m[1], "p");
@@ -957,6 +961,8 @@ function phaseStructure(st, sl) {
   // Due nomi coordinati senza articolo ("Sole e arcobaleni"): restano nudi, senza articolo davanti al primo soltanto.
   sl.coord = !sl.hasArt && !!nominalCoordination(white);
   sl.noCapsInside = !/\s\p{Lu}/u.test(white.trim());
+  // «72 vergini», «Otto abbonamenti», «Tutti gli ex»: il numero fa da determinante, la risposta resta com'è e non vuole articolo né partitivo.
+  sl.counted = isCounted(white);
 }
 
 // Preposizione unita al nome: "di pane" → "del pane"; "pensare a un genocidio" → "pensare al genocidio"; "ad abbuffarsi" davanti a vocale.
@@ -1033,6 +1039,7 @@ function phaseNounAgreement(st, sl) {
     const f = subjectFeatures(sl.white);
     sl.before = sl.before.slice(0, signed.index) + signed[1] + signed[2] + agreeEnding(signed[2] + "o", f.g, f.n).slice(-1) + signed[4];
   }
+  if (sl.counted) return;
   if (!((!sl.hasArt || sl.noCapsInside) && !sl.verbFirst && !sl.fusedPrep && !sl.adjAfterCopula)) return;
   // Il numero lo dice la risposta ("calze" è plurale), non la sola desinenza.
   const own0 = nounOf(sl.stripped);
@@ -1143,7 +1150,7 @@ function phaseGovernPreposition(st, sl) {
   const govWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
   const trailPrep = !gov ? before.match(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i) : null;
   const prepKey = gov ?? (trailPrep ? trailPrep[2].toLowerCase() : null);
-  const barePlain = !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
+  const barePlain = !sl.counted && !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
   // Il sostantivo in -e (pane, latte) non ha desinenza che dica il genere: lo tratto come singolare maschile.
   const barInfo = barePlain ? (whiteAgreement(white.trim()) ?? nounOf(white.trim()) ?? (/^\p{Ll}+e[.!?]*$/u.test(white.trim()) && !/(ole|ile|ule|ate|ose)[.!?]*$/.test(white.trim()) ? { g: "m", n: "s" } : null)) : null;
   // "ripiena di caccole", "un pizzico di sale", "si è trasformata in caccole": qui il nome resta nudo.
@@ -1183,7 +1190,7 @@ function phaseGovernPreposition(st, sl) {
     // Nome comune senza articolo ("A cosa ...? Ditalini"): la preposizione si unisce all'articolo giusto ("Ai Ditalini").
     // Non con determinanti e negazione ("Di sua altezza", "Di quella cosa", "Di non fregarsene"): lì la preposizione resta semplice.
     const qWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
-    const qFunc = /^\d/.test(white.trim()) || POSSESSIVE_OR_DEMONSTRATIVE.test(qWord) || /^(non|ogni|qualche|alcun[ei]|alcune|molt[ie]|tant[ie]|poch[ie]|tutt[ie]|nessun[oa]?)$/.test(qWord);
+    const qFunc = sl.counted || /^\d/.test(white.trim()) || POSSESSIVE_OR_DEMONSTRATIVE.test(qWord) || /^(non|ogni|qualche|alcun[ei]|alcune|molt[ie]|tant[ie]|poch[ie]|tutt[ie]|nessun[oa]?)$/.test(qWord);
     const qInfo = !sl.pre && CONTRACT[prep] && !sl.hasArt && !sl.verbFirst && !qFunc && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[qWord] && !/^(l'|un')/i.test(white.trim()) ? whiteAgreement(white.trim()) : null;
     const qJoined = qInfo ? CONTRACT[prep][defForm(qInfo.g, qInfo.n, qWord, null)] : null;
     if (qJoined) sl.pre = { before: qJoined.endsWith("'") ? qJoined : qJoined + " ", white };
@@ -1303,18 +1310,18 @@ export function adaptationMarks(blackText, whitesIn, segs = fillSentence(blackTe
 // Spazi e carte bianche: quale tipo di risposta entra in ogni spazio della carta nera.
 // Dopo "che" entrano solo frasi; in inizio frase, dopo due punti o nelle liste entrano nomi, infiniti e frasi;
 // dopo una preposizione, un verbo o una congiunzione entrano quasi tutti; dopo un nome solo nomi.
-export const ALL_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO", "INFINITO", "FRASE"];
+export const ALL_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO", "NUMERO_NOME", "INFINITO", "FRASE"];
 // Le carte "Frasi" (esclamazioni, meme, battute famose) stanno solo dentro le virgolette: «____». Lì entrano anche gli infiniti ("Bere da solo.").
 export const QUOTE_FAMILIES = ["CITAZIONE", "INFINITO"];
 /** Lo spazio che segue `before` sta dentro virgolette basse o alte aperte: una citazione. */
 export const isQuoteSlot = (before) => /[«“]\s*$/.test(before);
-export const NOUN_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO"];
+export const NOUN_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO", "NUMERO_NOME"];
 const SLOT_PREP = new Set("a da di in con su per tra fra nel nella nei sul sulla dopo prima senza contro verso sotto sopra".split(" "));
 // Dopo "è", "sono", "vorrei", "sa", "dice" entra anche un infinito ("è dividere le acque", "vorrei bere"); dopo un verbo che vuole l'oggetto
 // ("ho bevuto", "hanno votato", "ha promesso", "prevede", "regalo") entrano solo nomi e frasi nominali: "ho bevuto dividere le acque" non si dice.
 const SLOT_VERB = new Set("è sono vorrei sa dice".split(" "));
 const SLOT_OBJECT = new Set("ho ha hanno cerco regalo prevede consiglia chiede compaiono promesso votato bevuto usare parla".split(" "));
-const OBJECT_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO", "FRASE"];
+const OBJECT_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO", "NUMERO_NOME", "FRASE"];
 const SLOT_LIST = new Set(["e", "o", "ma", "oppure"]);
 // Parole che reggono una preposizione + nome, mai un infinito: "davanti a un cane", "scorta di pasta", "pieno di guai", "crede a un complotto".
 const NOUN_ONLY_BEFORE = /(?:\b(?:davanti|dietro|accanto|vicino|lontano|insieme|oltre|intorno|attorno|rispetto|grazie)\s+(?:a|di|da)|\bdi fronte\s+a|\b(?:scorta|incetta|pieno|piena|pieni|piene|colmo|colma|ricco|ricca|privo|priva|carico|carica|vuoto|vuota)\s+di|\b(?:crede|credo|credi|credono|credere)\s+a)$/i;
@@ -1355,6 +1362,17 @@ const famIsN = (w) => famCodes(w).some((c) => c.startsWith("N"));
 const famIsA = (w) => famCodes(w).some((c) => c.startsWith("A"));
 const famIsInf = (w) => /(are|ere|ire|arsi|ersi|irsi)$/.test(famLow(w)) && famLow(w).length > 3;
 
+/** La risposta comincia con un numero o una quantità seguita dal nome ("72 vergini", "Otto abbonamenti allo streaming", "Tutti gli ex")?
+ *  Il numero è già il suo determinante: nello spazio non vuole articolo ("con 72 vergini", non "con le 72 vergini") né partitivo. @param {string} text */
+export function isCounted(text) {
+  const w = text.trim().replace(/[.!?]+$/, "");
+  const ws = w.split(/\s+/);
+  if (ws.length < 2 || !FAM_NUM.test(w)) return false;
+  // "sei" è anche il verbo ("Sei un genio", "Sei stupido"): è il numero solo davanti a un nome senza determinante.
+  if (/^sei$/i.test(ws[0])) return !FAM_DET.test(ws[1]) && famIsN(ws[1]) && !famIsA(ws[1]);
+  return true;
+}
+
 /** Il lessico è caricato? Senza, la famiglia non si può calcolare. */
 export const hasLexicon = () => !!LEX_DB["casa"];
 
@@ -1367,11 +1385,17 @@ export function familyOf(text) {
   // Prima della regola sulla lunghezza, altrimenti finisce tra le frasi e entra dove si aspetta un verbo coniugato ("... che Essere uno stronzo").
   if (isInfinitiveWord(f) && !FAM_DET.test(w) && (ws.length > 1 || !famIsN(f))) return "INFINITO";
   if (ws.length >= 6 || (/,/.test(w) && ws.length >= 5) || FAM_CLAUSE.test(w)) return "FRASE";
-  if (FAM_NUM.test(w) && ws.length >= 2) return "NUMERO_NOME";
+  if (isCounted(w)) return "NUMERO_NOME";
+  // «Sei un genio», «Sei stupido»: "sei" è il verbo, non il numero. Una frase, non un nome con la quantità.
+  if (/^sei$/i.test(f) && ws.length >= 2) return "FRASE";
   if (FAM_DET.test(w)) return "NOME_DETERMINATO";
   if (FAM_PREP.test(w)) return "PREPOSIZIONALE";
   if (famIsInf(f) && !FAM_DET.test(w) && !famIsN(f)) return "INFINITO";
   if (/^(far|avere|essere|andare|fare|dare|dire|stare|mettere)$/i.test(f) && ws.length > 1) return "INFINITO";
+  // «Troppo gel per capelli»: la quantità davanti a un nome non è un aggettivo, la risposta è il nome.
+  if (ws.length > 1 && QUANT_SG.test(famLow(f)) && famIsN(ws[1])) return "NOME_NUDO";
+  // «Super Quark»: due parole con la maiuscola, una prima dell'altra, sono un titolo o un nome proprio, non un aggettivo.
+  if (ws.length > 1 && /^\p{Lu}/u.test(f) && /^\p{Lu}/u.test(ws[1]) && !FAM_PARTICIPLE.test(famLow(f)) && !famIsN(f)) return "NOME_NUDO";
   if (ws.length > 1 && FAM_PARTICIPLE.test(famLow(f)) && !famIsN(f)) return "PARTICIPIO_AGGETTIVO";
   if (famIsN(f)) return "NOME_NUDO";
   if (famIsA(f) && ws.length === 1) return "AGGETTIVO";

@@ -528,10 +528,11 @@ Lo stesso numero vale per un mazzo condiviso con un codice (`DECK_SHARE_MAX`). P
   interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Possibile estensione, non fatta: giocare in automatico solo per chi è scollegato.
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
-- Carte che non entrano in nessuno spazio: sei carte bianche del mazzo base hanno una famiglia che nessuna carta nera accetta (`NUMERO_NOME`: «72 vergini.», «Otto abbonamenti allo streaming.», «141.078 anni di carcere.»;
-  `PARTICIPIO_AGGETTIVO`: «Troppo gel per capelli.», «Super Quark.», «Addominali spettacolari.», che in realtà sono nomi e basterebbe riclassificarle). Il motore non sa dare l'articolo giusto a un numero («gli 141.078 anni»),
-  quindi `ensureFit` le tratta come carte che non entrano (le scambia per prime e i bot le evitano), ma restano nel mazzo. Provato ad accettarle ovunque: le frasi vengono male. «Baldanzoso.» e «Oberato dai debiti.»
-  (aggettivi, che il motore non sa concordare con il soggetto) sono state tolte dal mazzo.
+- Carte che non entrano in nessuno spazio: nel mazzo base non ce ne sono più (c'è un test che lo controlla). Le carte che cominciano con un numero o una quantità («72 vergini.», «Otto abbonamenti allo streaming.»,
+  «141.078 anni di carcere.», famiglia `NUMERO_NOME`, `isCounted` in `src/agreement.js`) entrano in tutti gli spazi dei nomi **senza articolo**: il numero è già il determinante, quindi l'articolo che il nero ha davanti allo spazio cade
+  («con il ____» → «con 72 vergini»), la preposizione articolata torna semplice («del» → «di») e il verbo va al plurale anche con le cifre («sono 72 vergini», «c'erano 141.078 anni di carcere»). «Sei» vale come numero solo davanti a un nome
+  («Sei cugini.»); «Sei un genio.» è una frase. «Baldanzoso.» e «Oberato dai debiti.» (aggettivi, che il motore non sa concordare con il soggetto) sono state tolte dal mazzo; «Troppo gel per capelli.», «Super Quark.» e
+  «Addominali spettacolari.» erano classificate aggettivi per errore e ora sono nomi.
 - Non ancora fatto (rimandato a un aggiornamento successivo): vetrina online dei mazzi degli utenti con «mi piace» e filtri, classifica dei mazzi più giocati tra tutti gli utenti (le statistiche d'uso oggi sono solo
   sul singolo telefono), vetrina dei mazzi pubblicati sulla scheda allenatore, microfono acceso/spento dall'ospite e dai singoli giocatori.
 

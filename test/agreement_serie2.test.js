@@ -41,7 +41,7 @@ test("dopo «davanti a», «scorta di», «crede a» entrano solo i nomi, non gl
   // un infinito resta possibile dopo "di" / "a" in generale
   assert.ok(acceptsAt("Ho voglia di ").includes("INFINITO"));
   assert.ok(acceptsAt("Sono pronto a ").includes("INFINITO"));
-  assert.deepEqual(blankAccepts("Ho fatto in tempo a ____."), [["NOME_NUDO", "NOME_DETERMINATO", "INFINITO", "FRASE"]]);
+  assert.deepEqual(blankAccepts("Ho fatto in tempo a ____."), [["NOME_NUDO", "NOME_DETERMINATO", "NUMERO_NOME", "INFINITO", "FRASE"]]);
 });
 
 test("un nome di massa dopo «Come si fa» prende l'articolo, non il partitivo", () => {
