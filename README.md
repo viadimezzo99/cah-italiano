@@ -211,10 +211,15 @@ Un giro guidato dell'app (60 passi): prima la partita di prova, poi tutte le alt
 Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). Tutti stanno sulla frase completata, quella di `sentencePlain`.
 
 **Lettura ad alta voce** (`tools/speech.js`, provato da `test/speech.test.js`).
-- **Dove**: sempre due **tondi bianchi in alto a destra sulla carta nera** (altoparlante e bandierina; il testo gira attorno al segnaposto, quando l'altoparlante è acceso diventa un quadratino di stop).
+- **Dove**: sempre due **tondi bianchi in alto a destra sulla carta nera** (altoparlante e bandierina; quando l'altoparlante è acceso diventa un quadratino di stop). Stanno in una **riga propria in cima al testo**
+  (`.sl-tools` dentro `.text`, misure in `cqi` con un minimo toccabile), non sopra la carta: il testo si dispone sotto e `fitText` conta quella riga, quindi su una carta rimpicciolita (320 px di telefono, carte al 80 %) i tondi non toccano mai le parole.
+  Si possono **spegnere a parte** (Impostazioni: «Pulsante «Leggi» sulla carta» nel gruppo della voce, «Pulsante «Segnala» sulla carta» in «Frasi»; `settings.sayBtn` e `flagBtn`, accesi di default): spento uno resta l'altro, spenti tutti e due la carta non ha nessuna barra.
   Li ha **chi compone la risposta**, appena la frase è completa (non con il jolly, che è testo libero, né nel round «Al buio», dove leggere svelerebbe la carta); **il Re**, sulla combinazione che sfoglia e poi su quella scelta con «Vedi tutte»;
   **chi guarda** mentre il Re sceglie, sulla combinazione che il Re sta guardando o ha selezionato (anche con un Re bot).
-  Cambiando combinazione, scegliendo o cominciando un nuovo turno la lettura si ferma da sola. Nelle Impostazioni, gruppo **«Lettura ad alta voce»**: elenco delle voci italiane del dispositivo, tre modi di leggere
+  Cambiando combinazione, scegliendo o cominciando un nuovo turno la lettura si ferma da sola.
+  **Il Re bot aspetta**: finché si ascolta una frase, e per un attimo dopo (3 s dopo l'ascolto, 4 s dopo una segnalazione), non passa alla combinazione dopo. In locale lo decide `armLocalJudge` in `tools/app.js` (`judgeHold`,
+  `holdBotJudge`); online chi guarda manda `{type: "hold", ms}` e l'ospite, che comanda i bot, rimanda il passo del Re (`armBotJudge` in `tools/room.js`). Limiti perché nessuno blocchi la partita: `HOLD_MAX_MS` (15 s) per richiesta
+  e `HOLD_TURN_MS` (90 s) di pausa in tutto per turno; `ms: 0` toglie la pausa, e una pausa più corta non anticipa il passo normale. Con un Re umano o fuori dal giudizio il messaggio non fa nulla. Nelle Impostazioni, gruppo **«Lettura ad alta voce»**: elenco delle voci italiane del dispositivo, tre modi di leggere
   (**Normale** 1,00/1,00, **Seria TG** velocità 0,93 e tono 0,85, **Veloce** velocità 1,25 e tono 1,05) e «Prova la voce». Voce e modo restano in `localStorage` (`cah-speech`); una voce che su questo telefono non c'è più si ignora e si usa quella di partenza.
 - **Su Android** parla `TextToSpeech` con l'italiano (`Locale.ITALIAN`), tramite `AndroidBridge`: `ttsVoices()` (JSON `{ready, failed, voices:[{id, lang, local, quality}]}`; il motore parte alla prima richiesta e, quando è pronto, il Java chiama `window.onTtsReady()`),
   `ttsSpeak(testo, voce, velocità, tono, id)` e `ttsStop()`; la fine di ogni frase torna con `window.onTtsEvent(id, "done" | "stop" | "error")`. Se manca la voce italiana compare un avviso (`onNativeError`). Il manifesto dichiara `<queries>` per `TTS_SERVICE`:
@@ -234,13 +239,23 @@ Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). T
   il tocco copia di nuovo la riga e lo dice. La bandierina resta piena se la combinazione è già segnalata; il jolly ha come id `jolly:<testo>`.
 - **Impostazioni → Frasi → «Frasi strane segnalate»**: il numero, **«Copia tutte»** (una riga per segnalazione) e **«Svuota»** (con conferma).
 
+**Testo delle carte e telefono girato** (note di questo giro): le risposte dentro la carta nera (`.word`) sono **in linea**, non più blocchi: una risposta lunga va a capo come il resto del testo e non lascia righe quasi vuote davanti a sé
+(«prevede» da sola, «con» da sola). Il piede della carta (`.black .foot`) segue la larghezza della carta (7–11 px, senza andare a capo, «Turno N» sempre intero). Girando il telefono la fila delle combinazioni spariva (altezza 0): in `tools/app.js`
+le regole di `.combo-row` e `.rv-*` stavano per sbaglio dentro `@media (orientation: portrait)` e valevano solo in verticale; ora sono fuori, e dentro restano solo la mano e le sue carte.
+
 ## Round speciali
 
 Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `src/game.js`) all'inizio del turno; l'interfaccia le mostra con un'icona sopra la mano che si apre al tocco.
 
-- **Le quattro varianti** (`TWISTS`): `double` **Punto doppio** (chi vince prende 2 punti); `worst` **Vince la peggiore** (il Re sceglie la risposta più brutta: i bot
-  Re invertono il gusto); `steal` **Ruba punto** (chi vince prende anche 1 punto al giocatore più avanti; a pari merito a caso; se nessuno ha punti, niente da rubare);
+- **Le quattro varianti** (`TWISTS`): `double` **Punto doppio** (chi vince prende 2 punti); `fast` **Lampo** (chi risponde per primo, se poi vince il turno, prende 2 punti: vedi sotto);
+  `steal` **Ruba punto** (chi vince prende anche 1 punto al giocatore più avanti; a pari merito a caso; se nessuno ha punti, niente da rubare);
   `blind` **Al buio** (si risponde senza leggere la carta nera: resta coperta, con solo un punto di domanda arancione e il numero di risposte da dare, e si scopre quando comincia il giudizio; la spiegazione sta nell'icona del round).
+  «Vince la peggiore» non c'è più: chi l'aveva acceso (`worst` in un salvataggio o in una stanza) trova al suo posto il Lampo (`normalizeTwistKinds`).
+- **Lampo** (`fast`): il primo che risponde, **se poi vince il turno, prende 2 punti invece di 1** (`FAST_BONUS` = 1 in più); se non vince non prende nulla; chi vince senza essere il più veloce
+  prende il punto di sempre. Un turno ha un solo round speciale, quindi non si somma a «Punto doppio». Il più veloce lo decide l'ordine d'arrivo delle risposte (`Game.fastId`); una giocata
+  automatica a tempo scaduto non conta (`play(…, { late })`), quella di un bot sì. Chi ha risposto per primo lo sa subito (`fastMine`: «⚡ Hai risposto per primo…»); **al Re non si dice** chi è, e a turno concluso
+  lo sanno tutti (`fastResult`, un avviso e la frase dell'icona). Esce solo se c'è una persona (non Re) che può fare la gara (`pickTwist`: altrimenti vincerebbe sempre un bot); **in locale con più persone
+  sullo stesso telefono non c'è**, perché il telefono passa di mano e nessuno è più veloce (l'app lo toglie dalla scelta e dalle varianti di quella partita).
 - **Quando**: opzione `twists` del motore, 0 = mai, 1 = ogni tanto (40% dei turni), 2 = spesso (70%). Ogni turno normale di fila alza la probabilità del successivo di 15 punti
   (`twistDry`, fino al 95%), così non passano partite intere senza: in una partita da 6 turni escono in media 2,4 round speciali con «ogni tanto» e 3,6 con «spesso».
   Mai al turno 1, mai la stessa due volte di fila, `steal` solo se qualcuno ha punti. Con `twists: 0` il motore non estrae numeri casuali in più: le partite con seme restano identiche a prima. Il valore predefinito nell'app è
@@ -282,25 +297,21 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 - **Prove**: `test/room_presence.test.js` (perdita e ritorno, avvisi, interruzione, istantanea che passa per JSON); la prova a più telefoni (finto Firebase condiviso) simula
   chiusura e riapertura dell'app di ospite e host.
 
-## Sala d'attesa: regole della stanza, tempo e Lampo
+## Sala d'attesa: regole della stanza e tempo
 
-La sala d'attesa mostra a **tutti** un riepilogo "Come si gioca" (`ruleSummary` in `tools/app.js`): otto riquadri (Vittoria, Tempo, Lampo, Jolly, Cambia mano, Round speciali, Carte, Stanza), uno per
-regola, aggiornati dal vivo; quello di Lampo si accende in arancione quando è attivo e sotto compare la spiegazione. Un tocco su un riquadro **spiega la regola** a chi gioca; all'ospite apre il gruppo
-che la cambia. L'ospite le regola in **quattro gruppi** a fisarmonica (`ruleGroup`, uno aperto per volta, lo stato sta in `lobbyGroup` perché la sala si ridisegna a ogni cambiamento): **Partita** (vittoria,
-tempo, Lampo), **Regole di gioco** (jolly, cambia mano, round speciali e quali), **Carte** (i mazzi) e **Stanza** (nome, pubblica/privata). Messaggi dell'ospite, tutti validi solo prima della partita:
-`setWin` (3/5/8; vale anche per il nuovo giro dopo una partita), `setTime`, `setFast`, `setDecks` (solo numeri: quanti mazzi e quante carte, per il riquadro Carte degli altri), oltre ai già esistenti
-`setJolly`, `setReshuffles`, `setTwists`, `setTwistKinds`, `setVisibility`. Stanno nello stato (`win`, `turnSeconds`, `fast`, `decks`, …), nella fotografia della stanza (`answerChoice`, `fastChoice`,
-`winChoice`, `decksInfo`) e nella riga dell'elenco delle stanze (`time`, `fast`, `win`: tre pillole "5 punti · Senza limite · ⚡ Lampo" sotto il nome, ripulite da `cleanLobby`).
+La sala d'attesa mostra a **tutti** un riepilogo "Come si gioca" (`ruleSummary` in `tools/app.js`): sette riquadri (Vittoria, Tempo, Jolly, Cambia mano, Round speciali, Carte, Stanza), uno per
+regola, aggiornati dal vivo. Un tocco su un riquadro **spiega la regola** a chi gioca; all'ospite apre il gruppo
+che la cambia. L'ospite le regola in **quattro gruppi** a fisarmonica (`ruleGroup`, uno aperto per volta, lo stato sta in `lobbyGroup` perché la sala si ridisegna a ogni cambiamento): **Partita** (vittoria
+e tempo), **Regole di gioco** (jolly, cambia mano, round speciali e quali), **Carte** (i mazzi) e **Stanza** (nome, pubblica/privata). Messaggi dell'ospite, tutti validi solo prima della partita:
+`setWin` (3/5/8; vale anche per il nuovo giro dopo una partita), `setTime`, `setDecks` (solo numeri: quanti mazzi e quante carte, per il riquadro Carte degli altri), oltre ai già esistenti
+`setJolly`, `setReshuffles`, `setTwists`, `setTwistKinds`, `setVisibility`. Stanno nello stato (`win`, `turnSeconds`, `decks`, …), nella fotografia della stanza (`answerChoice`,
+`winChoice`, `decksInfo`) e nella riga dell'elenco delle stanze (`time`, `win`: due pillole "5 punti · Senza limite" sotto il nome, ripulite da `cleanLobby`).
 Su 320 px le icone piccole dei riquadri spariscono per lasciare spazio alle etichette; il tempo ha "Nessun limite" a tutta riga e 30 s / 60 s / 90 s / 2 min sotto.
 
 - **Tempo** (`ROOM_ANSWER_TIMES` = 0, 30, 60, 90, 120 secondi): vale per rispondere e per scegliere. Di default **senza limite** (`answerSeconds: 0` in `startHosting`); se l'ospite ne sceglie uno,
   a scadenza il motore gioca una carta a caso per chi non ha risposto (`autoPlay(id, true)`) e sceglie a caso per il Re (`autoPick`). Un valore non previsto torna a "senza limite". La pausa tra
   i round (4 s) c'è sempre.
-- **Lampo** (`fast`, solo online): il primo che risponde, **se poi vince il turno, prende 2 punti invece di 1** (`FAST_BONUS` = 1 in più); se non vince non prende nulla; chi vince senza essere il più veloce
-  prende il punto di sempre. Si somma a "Punto doppio" (2 + 1 = 3). Il più veloce lo decide l'ordine d'arrivo delle risposte (`Game.fastId`); una giocata automatica a tempo scaduto non conta (`play(…, { late })`),
-  quella di un bot sì. Chi ha risposto per primo lo sa subito (`fastMine`: "⚡ Hai risposto per primo…"); **al Re non si dice** chi è, e a turno concluso lo sanno tutti (`fastResult`, un avviso:
-  "⚡ Lampo! … 2 punti" oppure "… era il più veloce, ma non ha vinto: niente bonus"). Spento, il motore non tiene traccia di nulla e le partite restano identiche a prima.
-- **Prove**: `test/room_rules.test.js` (punti, tempo, Lampo nel motore e nella stanza, snapshot, elenco, mazzi).
+- **Prove**: `test/room_rules.test.js` (punti, tempo, snapshot, elenco, mazzi); il Lampo come round speciale è in `test/game.test.js` e `test/twists_room.test.js`.
 
 ## Carta jolly: scrivere il testo
 
@@ -517,6 +528,9 @@ Lo stesso numero vale per un mazzo condiviso con un codice (`DECK_SHARE_MAX`). P
   interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Possibile estensione, non fatta: giocare in automatico solo per chi è scollegato.
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
+- Carte che non entrano in nessuno spazio: nove carte bianche del mazzo base hanno una famiglia che nessuna carta nera accetta (`NUMERO_NOME`: «72 vergini.», «Otto abbonamenti allo streaming.», «141.078 anni di carcere.»;
+  `AGGETTIVO`/`PARTICIPIO_AGGETTIVO`: «Baldanzoso.», «Oberato dai debiti.», «Troppo gel per capelli.», «Super Quark.», «Addominali spettacolari.»). Il motore non sa dare l'articolo giusto a un numero («gli 141.078 anni»)
+  né concordare un aggettivo con il soggetto, quindi `ensureFit` le tratta come carte che non entrano (le scambia per prime e i bot le evitano), ma restano nel mazzo. Provato ad accettarle ovunque: le frasi vengono male.
 - Non ancora fatto (rimandato a un aggiornamento successivo): vetrina online dei mazzi degli utenti con «mi piace» e filtri, classifica dei mazzi più giocati tra tutti gli utenti (le statistiche d'uso oggi sono solo
   sul singolo telefono), vetrina dei mazzi pubblicati sulla scheda allenatore, microfono acceso/spento dall'ospite e dai singoli giocatori.
 

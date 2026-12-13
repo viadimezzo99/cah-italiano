@@ -100,7 +100,8 @@ test("espulsione: chi ha il jolly lo toglie dal tavolo e il jolly torna libero",
 });
 
 test("espulsione: il più veloce del Lampo che esce non lascia il bonus a nessuno", () => {
-  const g = engine(4, 7, { fast: true });
+  const g = engine(4, 7);
+  g.twist = "fast";
   const o = others(g);
   g.play(o[0].id, [o[0].hand[0]]);
   assert.equal(g.fastId, o[0].id);

@@ -14,6 +14,9 @@ export const JOLLY_MAX = 80;
 export const BOT_JUDGE_VIEW_MS = 5000;
 export const BOT_PLAY_MIN_MS = 3500;
 export const BOT_PLAY_MAX_MS = 7000;
+// Chi guarda può tenere fermo il Re bot sulla combinazione che sta ascoltando o segnalando: al massimo HOLD_MAX_MS per volta e HOLD_TURN_MS in tutto per turno.
+export const HOLD_MAX_MS = 15000;
+export const HOLD_TURN_MS = 90000;
 /** Quanto aspetta un bot prima di rispondere: un tempo a caso tra il minimo e il massimo. @param {() => number} [rnd] */
 export function botPlayDelay(rnd = Math.random) {
   return Math.round(BOT_PLAY_MIN_MS + rnd() * (BOT_PLAY_MAX_MS - BOT_PLAY_MIN_MS));
@@ -27,17 +30,16 @@ export const DEFAULTS = {
   firstJudge: null, // posizione (0, 1, 2...) di chi è il primo Re; null = a caso. Serve alla partita di prova del tutorial
   twists: 0, // round speciali: 0 mai, 1 ogni tanto, 2 spesso. Con 0 il motore non tira nessun dado in più, quindi le partite di prova restano uguali
   twistKinds: null, // quali round speciali sono accesi (nomi di TWISTS); null o assente = tutti
-  fast: false, // Lampo: chi risponde per primo e poi vince il turno prende 2 punti invece di 1; se non vince, niente (vedi FAST_BONUS)
 };
 
-// Modalità Lampo: il primo giocatore che risponde, se la sua combinazione vince, prende FAST_BONUS punti in più (quindi 2 invece di 1).
-// Chi vince senza essere stato il primo prende il punto di sempre; il primo che non vince non prende nulla. Vale solo online.
+// Round speciale Lampo: il primo giocatore che risponde, se la sua combinazione vince, prende FAST_BONUS punti in più (quindi 2 invece di 1).
+// Chi vince senza essere stato il primo prende il punto di sempre; il primo che non vince non prende nulla.
 export const FAST_BONUS = 1;
 
 // Round speciali: ogni tanto un turno cambia regola. Si decide a inizio turno e si vede (publicState.twist) in un banner.
-//  double: chi vince prende 2 punti · worst: il Re sceglie la risposta peggiore · steal: chi vince ruba anche 1 punto a chi è più avanti
+//  double: chi vince prende 2 punti · fast (Lampo): chi risponde per primo, se poi vince, prende 2 punti · steal: chi vince ruba anche 1 punto a chi è più avanti
 //  blind: la carta nera resta coperta finché tutti non hanno risposto (lo nasconde la UI; per le regole non cambia nulla)
-export const TWISTS = ["double", "worst", "steal", "blind"];
+export const TWISTS = ["double", "fast", "steal", "blind"];
 const TWIST_CHANCE = [0, 0.4, 0.7];   // probabilità per turno, per "mai / ogni tanto / spesso"
 const TWIST_DRY_BONUS = 0.15;         // più turni normali di fila ci sono stati, più è probabile che il prossimo sia speciale (mai oltre TWIST_CHANCE_MAX)
 const TWIST_CHANCE_MAX = 0.95;
@@ -46,7 +48,9 @@ const TWIST_CHANCE_MAX = 0.95;
  *  @param {unknown} kinds @returns {string[]} */
 export function normalizeTwistKinds(kinds) {
   if (!Array.isArray(kinds)) return [...TWISTS];
-  return TWISTS.filter((t) => kinds.includes(t));
+  // «Vince la peggiore» non esiste più: chi l'aveva acceso trova al suo posto il Lampo.
+  const list = kinds.map((k) => (k === "worst" ? "fast" : k));
+  return TWISTS.filter((t) => list.includes(t));
 }
 
 
@@ -350,14 +354,17 @@ export class Game {
     events.push({ type: "round", round: this.round, judgeId: this.activeJudge().id, blackId: black.id, twist: this.twist });
   }
 
-  /** Il round speciale di questo turno (o null), tra quelli accesi (opts.twistKinds). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare. */
+  /** Il round speciale di questo turno (o null), tra quelli accesi (opts.twistKinds). Mai al primo turno, mai lo stesso due volte di fila; "steal" solo se qualcuno ha punti da rubare, "fast" solo se tra chi risponde c'è una persona. */
   pickTwist() {
     const level = Math.max(0, Math.min(2, Math.floor(Number(this.opts.twists) || 0)));
     if (!level || this.round < 2) return null;
     const chance = Math.min(TWIST_CHANCE_MAX, TWIST_CHANCE[level] + TWIST_DRY_BONUS * this.twistDry);
     if (this.rng() >= chance) { this.twistDry += 1; return null; }
     const anyPoints = this.players.some((p) => p.score > 0);
-    const allowed = normalizeTwistKinds(this.opts.twistKinds).filter((t) => t !== "steal" || anyPoints);
+    // Lampo ha senso solo se c'è una persona in gara: se il Re è l'unico umano, a rispondere sono solo i bot.
+    const judgeId = this.activeJudge().id;
+    const racer = this.players.some((p) => !p.isBot && p.id !== judgeId);
+    const allowed = normalizeTwistKinds(this.opts.twistKinds).filter((t) => (t !== "steal" || anyPoints) && (t !== "fast" || racer));
     // Mai lo stesso due volte di fila, a meno che non ce ne sia altro da estrarre (una sola variante accesa).
     const others = allowed.filter((t) => t !== this.twist);
     const kinds = others.length ? others : allowed;
@@ -450,7 +457,7 @@ export class Game {
       events.push({ type: "jollyUsed", playerId });
     }
     // Lampo: il primo che risponde (a tempo scaduto non vale: nessuno è stato veloce)
-    if (this.opts.fast && !late && this.submissions.size === 0) this.fastId = playerId;
+    if (this.twist === "fast" && !late && this.submissions.size === 0) this.fastId = playerId;
     this.submissions.set(playerId, cardIds.slice());
     events.push({ type: "played", playerId, cardIds: cardIds.slice() });
 
@@ -519,9 +526,9 @@ export class Game {
     const winnerId = this.revealOrder[index];
     const winner = this.player(winnerId);
     // Lampo: se vince proprio chi ha risposto per primo, il punto vale doppio; se il più veloce non vince, resta a mani vuote.
-    const fastWon = !!this.opts.fast && this.fastId === winnerId;
+    const fastWon = this.twist === "fast" && this.fastId === winnerId;
     winner.score += (this.twist === "double" ? 2 : 1) + (fastWon ? FAST_BONUS : 0);
-    this.lastFast = this.opts.fast && this.fastId ? { id: this.fastId, won: fastWon } : null;
+    this.lastFast = this.twist === "fast" && this.fastId ? { id: this.fastId, won: fastWon } : null;
     // Ruba punto: oltre al suo, il vincitore prende 1 punto a chi, tra gli altri, ne ha di più (a pari punti, a sorte). Se nessuno ne ha, niente.
     this.lastSteal = null;
     if (this.twist === "steal") {
@@ -708,12 +715,11 @@ export class Game {
     const judge = this.activeJudge();
     if (!judge.humor) return Math.floor(this.rng() * this.revealOrder.length);
     let best = 0, bestScore = -Infinity;
-    const sign = this.twist === "worst" ? -1 : 1;   // "vince la peggiore": il Re bot premia quella che gli piace di meno
     this.revealOrder.forEach((pid, i) => {
       const ids = this.submissions.get(pid) ?? [];
       const hum = (id) => (id === JOLLY ? guessHumor(this.jollyTexts.get(pid)) : this.humById.get(id) ?? "");
       const taste = ids.reduce((sum, id) => sum + affinity(judge.humor, hum(id)), 0) / Math.max(1, ids.length);
-      const score = sign * taste + this.rng() * BOT_JUDGE_NOISE;
+      const score = taste + this.rng() * BOT_JUDGE_NOISE;
       if (score > bestScore) { bestScore = score; best = i; }
     });
     return best;
@@ -781,7 +787,7 @@ export class Game {
     g.revealOrder = [...snap.revealOrder];
     g.lastWinner = snap.lastWinner ?? null; g.lastWinCards = snap.lastWinCards ?? null;
     g.peek = snap.peek; g.compare = !!snap.compare; g.selected = snap.selected ?? null; g.pickedIndex = snap.pickedIndex ?? null; g.winner = snap.winner ?? null; g.winnerSeed = typeof snap.winnerSeed === "number" ? snap.winnerSeed : null;
-    g.twist = snap.twist ?? null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
+    g.twist = TWISTS.includes(snap.twist) ? snap.twist : null; g.twistDry = snap.twistDry ?? 0; g.lastSteal = snap.lastSteal ?? null;
     g.fastId = snap.fastId ?? null; g.lastFast = snap.lastFast ?? null;
     g.jollyHolder = snap.jollyHolder ?? null; g.jollyTexts = new Map(snap.jollyTexts); g.leaving = new Set(Array.isArray(snap.leaving) ? snap.leaving : []);
     return g;
@@ -802,9 +808,9 @@ export class Game {
       // Ruba punto: chi ha perso un punto e chi lo ha preso, finché il turno è concluso
       steal: this.phase === "roundEnd" || this.phase === "over" ? this.lastSteal : null,
       // Lampo: la regola è accesa? Chi era il più veloce si sa solo a turno concluso (al Re non si dice, per non influenzarlo); chi lo è stato lo sa subito.
-      fast: !!this.opts.fast,
-      fastResult: this.opts.fast && (this.phase === "roundEnd" || this.phase === "over") ? this.lastFast : null,
-      fastMine: !!this.opts.fast && !!forPlayerId && this.fastId === forPlayerId && (this.phase === "playing" || this.phase === "judging"),
+      fast: this.twist === "fast",
+      fastResult: this.twist === "fast" && (this.phase === "roundEnd" || this.phase === "over") ? this.lastFast : null,
+      fastMine: this.twist === "fast" && !!forPlayerId && this.fastId === forPlayerId && (this.phase === "playing" || this.phase === "judging"),
       black: this.currentBlack ? { id: this.currentBlack.id, text: this.currentBlack.text, blanks: this.currentBlack.blanks } : null,
       players: this.players.map((p) => ({
         id: p.id,

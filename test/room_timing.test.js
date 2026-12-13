@@ -175,7 +175,7 @@ test("tempi dei bot: BOT_JUDGE_VIEW_MS è di almeno 5 secondi e lo usano locale 
   const src = (f) => readFileSync(new URL(f, root), "utf8");
   assert.ok(BOT_JUDGE_VIEW_MS >= 5000, "il Re bot legge con calma");
   assert.match(src("tools/app.js"), /practice \? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS\);/, "il Re bot locale usa la costante (il tutorial resta svelto)");
-  assert.match(src("tools/room.js"), /\}, BOT_JUDGE_VIEW_MS\);/, "il Re bot online usa la costante");
+  assert.match(src("tools/room.js"), /armBotJudge\(room, g, round, BOT_JUDGE_VIEW_MS\)/, "il Re bot online usa la costante");
 });
 
 test("tempi dei bot: rispondere richiede da 3,5 a 7 secondi, a caso per ogni bot", () => {
@@ -211,4 +211,97 @@ test("i bot online non rispondono prima del minimo e non tutti insieme", (t) => 
   assert.equal(g.submissions.size, 0, "prima del minimo nessun bot ha risposto");
   mock.timers.tick(BOT_PLAY_MAX_MS - BOT_PLAY_MIN_MS + 1);
   assert.equal(g.phase, "judging", "entro il massimo hanno risposto tutti");
+});
+
+// ---------------------------------------------------------------- pausa del Re bot (Leggi / Segnala)
+// Chi guarda può tenere fermo il Re bot sulla combinazione: messaggio "hold" con i millisecondi che mancano.
+function botJudgeRoom(prefix) {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+  for (let i = 0; i < 60; i++) {
+    const host = __createRoomHost({ cards, turnSeconds: 0 });
+    const a = phone(host, "a");
+    const code = `${prefix}${letters[i % letters.length]}${letters[Math.floor(i / letters.length)]}`;
+    host.handle(a.conn, { type: "create", name: "Alice", code });
+    host.handle(a.conn, { type: "addBot", name: "Tana" });
+    host.handle(a.conn, { type: "addBot", name: "Tega" });
+    host.handle(a.conn, { type: "start", winScore: 5 });
+    const room = host.rooms.get(code);
+    if (!room.game.judge.isBot) continue;
+    mock.timers.tick(BOT_PLAY_MAX_MS);               // i bot rispondono
+    const me = room.game.players.find((p) => p.id === a.last("joined").playerId);
+    host.handle(a.conn, { type: "play", cards: me.hand.slice(0, room.game.currentBlack.blanks) });
+    assert.equal(room.game.phase, "judging");
+    return { host, room, a, g: room.game };
+  }
+  throw new Error("il Re non è mai un bot");
+}
+
+test("pausa del Re bot: «hold» lo tiene sulla combinazione, poi riparte da solo", (t) => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  t.after(() => mock.timers.reset());
+  const { host, a, g } = botJudgeRoom("HA");
+  assert.equal(g.peek, 0);
+  mock.timers.tick(1000);
+  host.handle(a.conn, { type: "hold", ms: 10_000 });   // dopo 1 s: ferma fino a 11 s
+  assert.equal(a.last("error"), undefined);
+  mock.timers.tick(BOT_JUDGE_VIEW_MS);                  // a 6 s il Re bot sarebbe già passato oltre
+  assert.equal(g.peek, 0, "in pausa resta sulla stessa combinazione");
+  mock.timers.tick(4_900);                              // 10,9 s
+  assert.equal(g.peek, 0);
+  mock.timers.tick(200);                                // 11,1 s: la pausa è finita
+  assert.equal(g.peek, 1, "finita la pausa passa alla successiva");
+  // La combinazione dopo ha il suo tempo pieno
+  let waited = 0;
+  assert.equal(g.revealOrder.length, 2, "Alice e due bot, il Re è un bot: due combinazioni");
+  while (!g.compare && waited < 20_000) { mock.timers.tick(100); waited += 100; }   // dopo l'ultima combinazione passa al confronto
+  assert.equal(g.compare, true);
+  assert.ok(waited >= BOT_JUDGE_VIEW_MS - 300 && waited <= BOT_JUDGE_VIEW_MS + 100, `ha aspettato ${waited} ms`);
+});
+
+test("pausa del Re bot: una pausa più corta non lo anticipa, ma chiederne una breve dopo una lunga la accorcia", (t) => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  t.after(() => mock.timers.reset());
+  const { host, a, g } = botJudgeRoom("HB");
+  mock.timers.tick(1000);
+  host.handle(a.conn, { type: "hold", ms: HOLD_MAX_MS });   // ascolto una frase lunga
+  mock.timers.tick(2000);
+  host.handle(a.conn, { type: "hold", ms: 0 });              // finito: via la pausa
+  mock.timers.tick(1_900);                                   // 4,9 s: il tempo normale (5 s) non è ancora scaduto
+  assert.equal(g.peek, 0, "senza la pausa avrebbe aspettato comunque i suoi 5 secondi");
+  mock.timers.tick(200);
+  assert.equal(g.peek, 1, "alla scadenza normale passa");
+});
+
+test("pausa del Re bot: al massimo HOLD_MAX_MS alla volta e HOLD_TURN_MS in tutto per turno", (t) => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  t.after(() => mock.timers.reset());
+  const one = botJudgeRoom("HC");
+  one.host.handle(one.a.conn, { type: "hold", ms: 10 * 60 * 1000 });   // una richiesta enorme vale HOLD_MAX_MS
+  mock.timers.tick(HOLD_MAX_MS - 1);
+  assert.equal(one.g.peek, 0);
+  mock.timers.tick(2);
+  assert.equal(one.g.peek, 1, "dopo HOLD_MAX_MS riparte comunque");
+  mock.timers.reset();
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const many = botJudgeRoom("HD");
+  let elapsed = 0;
+  while (many.g.peek === 0 && elapsed < 10 * 60 * 1000) {   // qualcuno chiede la pausa di continuo
+    many.host.handle(many.a.conn, { type: "hold", ms: HOLD_MAX_MS });
+    mock.timers.tick(1000); elapsed += 1000;
+  }
+  assert.ok(elapsed <= HOLD_TURN_MS + BOT_JUDGE_VIEW_MS + 2000, `non si blocca la partita: riparte dopo ${elapsed / 1000} s`);
+  assert.ok(elapsed >= HOLD_TURN_MS, "ma la pausa totale è quasi tutta quella consentita");
+});
+
+test("pausa del Re bot: se il Re è una persona (o non si sta giudicando) «hold» non fa nulla e non dà errori", (t) => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  t.after(() => mock.timers.reset());
+  const { host, room, seats, players } = startRoom();
+  host.handle(seats[0].ph.conn, { type: "hold", ms: 5000 });   // si sta ancora rispondendo
+  assert.equal(seats[0].ph.last("error"), undefined);
+  for (const p of players) playOne(host, room, p);
+  assert.equal(room.game.phase, "judging");
+  host.handle(seats[0].ph.conn, { type: "hold", ms: 5000 });   // il Re è una persona
+  assert.equal(seats[0].ph.last("error"), undefined);
+  assert.equal(room.hold, undefined, "nessuna pausa registrata");
 });

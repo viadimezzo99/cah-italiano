@@ -11,6 +11,8 @@ declare global {
   const JOLLY: typeof GameMod.JOLLY;
   const JOLLY_MAX: typeof GameMod.JOLLY_MAX;
   const BOT_JUDGE_VIEW_MS: typeof GameMod.BOT_JUDGE_VIEW_MS;
+  const HOLD_MAX_MS: typeof GameMod.HOLD_MAX_MS;
+  const HOLD_TURN_MS: typeof GameMod.HOLD_TURN_MS;
   const botPlayDelay: typeof GameMod.botPlayDelay;
   const DEFAULTS: typeof GameMod.DEFAULTS;
   const TWISTS: typeof GameMod.TWISTS;

@@ -213,3 +213,33 @@ test("«Leggi» e «Segnala» sono due tondi bianchi sulla carta nera, per il Re
   assert.ok(!css.includes(".sl-tools.big"));
   assert.match(css, /\.black \.sl-tools \.sl-btn \{[^}]*color: #fff/);
 });
+
+test("i tondi stanno in una riga propria dentro il testo (niente segnaposto che galleggia): il testo si dispone sotto e `fitText` li conta", () => {
+  const app = readFileSync(new URL("../tools/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../tools/design-v2.css", import.meta.url), "utf8");
+  assert.match(app, /txt\.prepend\(el\("div", \{ class: "sl-tools" \}, say, flag\)\)/, "la barra è il primo elemento del testo");
+  assert.ok(!app.includes("sl-gap") && !css.includes("sl-gap") && !css.includes("float: right"), "niente più segnaposto a galleggiare");
+  assert.match(css, /\.black \.text \.sl-tools \{[^}]*display: flex[^}]*justify-content: flex-end/);
+  assert.ok(!/\.black \.sl-tools \{[^}]*position: absolute/.test(css), "la barra non è più sovrapposta alla carta");
+  assert.match(css, /\.black \.sl-tools \.sl-btn \{[^}]*width: clamp\([^)]*cqi/, "le misure seguono la larghezza della carta");
+});
+
+test("impostazioni: «Leggi» e «Segnala» si spengono a parte, sono accesi di default e senza nessuno dei due la carta non ha la barra", () => {
+  const app = readFileSync(new URL("../tools/app.js", import.meta.url), "utf8");
+  assert.match(app, /DEFAULT_SETTINGS = \{[^}]*\bsayBtn: true\b[^}]*\bflagBtn: true\b/);
+  assert.ok(app.includes('toggle("sayBtn", "Pulsante «Leggi» sulla carta")') && app.includes('toggle("flagBtn", "Pulsante «Segnala» sulla carta")'));
+  assert.match(app, /settings\.sayBtn !== false && Speech\.available\(\)/);
+  assert.match(app, /settings\.flagBtn === false \? null/);
+  assert.match(app, /if \(!say && !flag\) return;/, "con tutti e due spenti niente barra");
+  assert.match(app, /if \(key === "sayBtn" && !value\) Speech\.stop\(\)/, "spegnendo «Leggi» la voce si ferma");
+});
+
+test("Re bot: Leggi e Segnala lo tengono fermo sulla combinazione (locale e online)", () => {
+  const app = readFileSync(new URL("../tools/app.js", import.meta.url), "utf8");
+  assert.match(app, /armLocalJudge\(practice \? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS\)/);
+  assert.match(app, /saidFrase\(\) \|\| Date\.now\(\) < h\.until/, "finché si ascolta una frase, o dura la pausa, il Re bot aspetta");
+  assert.match(app, /netSend\(\{ type: "hold", ms \}\)/, "online lo chiede all'ospite, che comanda i bot");
+  assert.match(app, /holdBotJudge\(HOLD_AFTER_FLAG_MS\)/, "segnalare lo ferma");
+  assert.match(app, /holdBotJudge\(HOLD_MAX_MS\)/, "ascoltare lo ferma");
+  assert.match(app, /holdBotJudge\(HOLD_AFTER_SAY_MS\)/, "e dopo l'ascolto resta fermo ancora un attimo");
+});

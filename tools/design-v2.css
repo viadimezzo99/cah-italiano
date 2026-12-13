@@ -342,7 +342,9 @@ button.chip { display: inline-flex; align-items: center; justify-content: center
 .pcard .tag .cat-ico { width: 1.5em; height: 1.5em; }
 .pcard.b .tag { color: #fff; opacity: .78; }
 .pcard.b .cat-mark { color: #fff; opacity: .12; }
-.black .foot { display: flex; align-items: center; gap: 6px; }
+.black .foot { display: flex; align-items: center; gap: 6px; font-size: clamp(7px, 4.6cqi, 11px); white-space: nowrap; }   /* la scritta segue la larghezza della carta: su una carta stretta (telefono girato) non va a capo né taglia "Turno N" */
+.black .foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.black .foot > .turn-no { flex: none; overflow: visible; }
 .black .foot .cat-ico { width: 16px; height: 16px; }
 
 /* --- Testo delle carte: sempre dentro la carta -------------------------------------------------------- */
@@ -363,10 +365,10 @@ button.chip { display: inline-flex; align-items: center; justify-content: center
 .black .combo-ctrl { right: 4.5cqi; bottom: 4.5cqi; gap: 3cqi; }
 .black .combo-ctrl button { width: clamp(44px, 17cqi, 56px); height: clamp(44px, 17cqi, 56px); font-size: clamp(17px, 6.5cqi, 22px); }
 /* Con X e V sulla carta il numero del turno finirebbe sotto i pulsanti: si legge a risposta ancora da dare. */
-.black:has(> .combo-ctrl) .foot .turn-no { display: none; }
+:is(.black, .combo):has(> .combo-ctrl) .foot .turn-no { display: none; }
 /* Con X e V sulla carta l'etichetta "Pronta" è ridondante: su una carta stretta resta solo l'icona, così non finisce sotto i pulsanti. */
 @container (max-width: 230px) {
-  .black:has(> .combo-ctrl) .foot > span { display: none; }
+  :is(.black, .combo):has(> .combo-ctrl) .foot > span { display: none; }   /* i pulsanti stanno sulla carta (.combo), non dentro .black: prima la regola non scattava mai */
 }
 /* L'ultima parola di ogni risposta sta in un blocco che non va a capo (tiene attaccata la punteggiatura): per una parola più larga della carta deve poterlo fare. */
 .black .text[data-break] .nw { white-space: normal; }
@@ -999,13 +1001,13 @@ button.look-tile:has(.ti-sw) small { display: none; }
 .sl-ic svg { width: 100%; height: 100%; display: block; }
 .sl-btn .ic-stop, .sl-btn.on .ic-play { display: none; }
 .sl-btn.on .ic-stop { display: inline-grid; }
-/* «Leggi» e «Segnala»: due tondi bianchi in alto a destra sulla carta nera, il testo gira attorno al segnaposto. */
-.black .sl-tools { position: absolute; top: 3cqi; right: 3cqi; display: flex; gap: 2cqi; z-index: 5; }
-.black .sl-tools .sl-btn { width: clamp(30px, 10.5cqi, 40px); height: clamp(30px, 10.5cqi, 40px); border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; }
+/* «Leggi» e «Segnala»: due tondi bianchi sulla carta nera, in una riga propria in cima al testo (a destra): il testo sta sotto, mai sotto ai tondi.
+   Le misure seguono la larghezza della carta (cqi), con un minimo per restare toccabili. */
+.black .text .sl-tools { display: flex; justify-content: flex-end; align-items: center; gap: 2cqi; margin: 0 0 1.6cqi; line-height: 0; font-size: 0; position: relative; z-index: 2; }
+.black .sl-tools .sl-btn { width: clamp(28px, 9cqi, 38px); height: clamp(28px, 9cqi, 38px); border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; }
 .black .sl-tools .sl-btn.on { background: var(--accent); color: var(--on-accent); }
 .black .sl-tools .sl-btn.flag.on { color: var(--accent); }
-.black .sl-tools .sl-ic { width: clamp(16px, 5.4cqi, 21px); height: clamp(16px, 5.4cqi, 21px); }
-.black .text .sl-gap { float: right; width: clamp(66px, 23cqi, 86px); height: clamp(34px, 11.5cqi, 44px); }
+.black .sl-tools .sl-ic { width: clamp(14px, 4.8cqi, 20px); height: clamp(14px, 4.8cqi, 20px); }
 .sl-btn.flag.sent .sl-ic { animation: sl-pop .5s cubic-bezier(.2,.9,.3,1.4); }
 @keyframes sl-pop { 0% { transform: scale(1) rotate(0); } 40% { transform: scale(1.35) rotate(-12deg); } 100% { transform: scale(1) rotate(0); } }
 body.no-motion .sl-btn.flag.sent .sl-ic { animation: none; }

@@ -116,7 +116,6 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       win: room.winChoice ?? room.winScore ?? 5,   // punti per vincere (scelta dell'ospite per la prossima partita)
       decks: room.decksInfo ?? null,    // i mazzi scelti dall'ospite, in numeri (quanti, bianche, nere): solo per il riepilogo di chi aspetta
       share: room.shareInfo ?? null,    // se l'ospite condivide i suoi mazzi: { decks: [{ name, code, w, b }] } (il codice si scrive in "Ricevi mazzo"); null = non li condivide
-      fast: room.fastChoice === true,   // Lampo: chi risponde per primo e vince prende 2 punti (scelta dell'ospite, la vedono tutti)
       jolly: room.jollyChoice !== false,   // scelta dell'ospite per la prossima partita: la vedono tutti
       reshuffles: room.reshufflesChoice ?? 3,   // idem per i cambi mano a testa (0 mai, 99 a ogni turno)
       twists: room.twistsChoice ?? 1,           // idem per i round speciali (0 mai, 1 ogni tanto, 2 spesso)
@@ -240,13 +239,27 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       return;
     }
     if (phase !== "judging" || !g.judge.isBot) return;
+    armBotJudge(room, g, round, BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi
+  }
+
+  /** Quanto manca alla fine della pausa chiesta da chi guarda (messaggio "hold"), in questo turno. */
+  function holdLeft(room, g) {
+    const h = room.hold;
+    return h && h.game === g && h.round === g.round ? Math.max(0, h.until - Date.now()) : 0;
+  }
+
+  /** Il prossimo passo del Re bot tra `delay` ms; se nel frattempo qualcuno ha chiesto una pausa, aspetta che finisca. */
+  function armBotJudge(room, g, round, delay, held = false) {
     clearTimeout(room.botTimer);
+    if (!held) room.botNormalDue = Date.now() + delay;   // quando toccherebbe al Re senza pause: una pausa più corta non lo anticipa
     room.botTimer = setTimeout(() => {
       room.botTimer = null;
-      if (room.game !== g || g.phase !== phase || g.round !== round) return;
+      if (room.game !== g || g.phase !== "judging" || g.round !== round) return;
+      const wait = holdLeft(room, g);
+      if (wait > 0) { armBotJudge(room, g, round, wait, true); return; }
       try { g.advanceBotJudge(); } catch { /* stato già cambiato */ }
       afterChange(room);
-    }, BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi
+    }, delay);
   }
 
   /** Ferma i bot di questa stanza (stanza chiusa, partita finita o interrotta). */
@@ -302,7 +315,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       // Un bot ha l'umorismo del suo personaggio (quello del suo avatar): vedi humor.js.
       room.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, humor: p.isBot ? personaFor(p.avatar).humor : undefined })),
       deck,
-      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1, twistKinds: room.twistKinds ?? null, fast: room.fastChoice === true },
+      { winScore, pool: room.pool, jolly, reshuffles: room.reshufflesChoice ?? 3, twists: room.twistsChoice ?? 1, twistKinds: room.twistKinds ?? null },
     );
     room.game.start();
     afterChange(room);
@@ -681,13 +694,21 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         broadcast(room);
         return;
       }
-      case "setFast": {
-        // Modalità Lampo: chi risponde per primo e poi vince prende 2 punti (altrimenti niente). La sceglie l'ospite nella lobby.
-        const { room, player } = requireRoom(conn);
-        if (room.hostId !== player.id) throw new Error("Solo chi ha creato la stanza può cambiare questa regola");
-        if (room.game) throw new Error("La partita è già in corso");
-        room.fastChoice = msg.fast === true;
-        broadcast(room);
+      case "hold": {
+        // Chi guarda il Re bot sfogliare può chiedergli di restare un po' sulla combinazione (per ascoltarla o segnalarla):
+        // la pausa finisce `ms` dopo l'ultima richiesta (0 = subito), al massimo HOLD_MAX_MS alla volta e HOLD_TURN_MS di pausa in tutto per turno,
+        // così nessuno può bloccare la partita. Non c'è nulla da dire a nessuno: se non vale, non succede niente.
+        const { room } = requireRoom(conn);
+        const g = room.game;
+        if (!g || g.phase !== "judging" || !g.judge.isBot) return;
+        const h = room.hold && room.hold.game === g && room.hold.round === g.round ? room.hold : (room.hold = { game: g, round: g.round, until: 0, spent: 0 });
+        const ms = Math.max(0, Math.min(HOLD_MAX_MS, Math.floor(Number(msg.ms) || 0)));
+        const now = Date.now();
+        const base = Math.max(h.until, now), want = now + ms;
+        const ok = Math.min(Math.max(0, want - base), HOLD_TURN_MS - h.spent);   // si paga solo il tempo che si aggiunge davvero
+        h.spent += ok;
+        h.until = want > base ? base + ok : want;
+        armBotJudge(room, g, g.round, Math.max(room.botNormalDue ?? now, h.until) - now, true);
         return;
       }
       case "setJolly": {
@@ -771,7 +792,7 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
       players: room.players.map((p) => ({ id: p.id, name: p.name, token: p.token ?? null, net: p.net ?? null, ready: !!p.ready, isBot: !!p.isBot,
         avatar: p.avatar ?? 0, stats: p.stats ?? null, uid: p.uid ?? null, awayAt: p.awayAt ?? null, left: !!p.left })),
       jollyChoice: room.jollyChoice !== false, reshufflesChoice: room.reshufflesChoice ?? null, twistsChoice: room.twistsChoice ?? null, twistKinds: room.twistKinds ?? null,
-      answerChoice: room.answerChoice ?? null, fastChoice: room.fastChoice === true, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null, shareInfo: room.shareInfo ?? null,
+      answerChoice: room.answerChoice ?? null, winChoice: room.winChoice ?? null, decksInfo: room.decksInfo ?? null, shareInfo: room.shareInfo ?? null,
       winScore: room.winScore ?? null, custom: room.custom ?? null, jolly: room.jolly !== false, base: room.base !== false,
       pool: room.game ? null : { white: [...(room.pool?.white ?? [])], black: [...(room.pool?.black ?? [])] },
       game: room.game ? room.game.snapshot() : null,
@@ -796,7 +817,6 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
     if (snap.twistsChoice != null) room.twistsChoice = snap.twistsChoice;
     if (snap.twistKinds != null) room.twistKinds = snap.twistKinds;
     if (ROOM_ANSWER_TIMES.includes(snap.answerChoice)) room.answerChoice = snap.answerChoice;
-    if (snap.fastChoice === true) room.fastChoice = true;
     if (ROOM_WIN_SCORES.includes(snap.winChoice)) room.winChoice = snap.winChoice;
     if (snap.shareInfo && typeof snap.shareInfo === "object") room.shareInfo = { decks: cleanShareDecks(snap.shareInfo.decks) };
     if (snap.decksInfo && typeof snap.decksInfo === "object") room.decksInfo = { n: snap.decksInfo.n | 0, w: snap.decksInfo.w | 0, b: snap.decksInfo.b | 0 };
@@ -839,7 +859,6 @@ function createRoomHost({ cards, turnSeconds = 60, answerSeconds = turnSeconds, 
         started: !!room.game,                     // partita in corso (o finita e non ancora chiusa): non si entra
         locked: room.visibility === "private",    // serve la password
         time: answerOf(room),                     // secondi per rispondere (0 = senza limite)
-        fast: room.fastChoice === true,           // Lampo acceso
         win: room.winChoice ?? room.winScore ?? 5, // punti per vincere
       };
     },

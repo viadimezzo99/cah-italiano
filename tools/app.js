@@ -15,7 +15,7 @@ const FONTS = {
   tecnico: { label: "Tecnico", css: '"IBM Plex Sans", system-ui, sans-serif' },
   fumetto: { label: "Fumetto", css: '"Permanent Marker", cursive' },
 };
-const DEFAULT_SETTINGS = { theme: "system", font: "moderno", textScale: 1, cardScale: 1, music: true, musicVol: 0.6, sfx: true, uiSfx: true, sfxVol: 1, vibration: true, motion: true, adaptFx: true };
+const DEFAULT_SETTINGS = { theme: "system", font: "moderno", textScale: 1, cardScale: 1, music: true, musicVol: 0.6, sfx: true, uiSfx: true, sfxVol: 1, vibration: true, motion: true, adaptFx: true, sayBtn: true, flagBtn: true };
 
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("cah-settings") || "{}") }; }
@@ -174,7 +174,8 @@ function updateBox() {
 }
 
 // Lettura ad alta voce: la voce, come leggere e una prova. Il pulsante «Leggi» sta sulle frasi che il Re sfoglia.
-function speechGroup() {
+/** @param {(key: string, label: string) => HTMLElement} toggle */
+function speechGroup(toggle) {
   const head = el("span", { class: "label" }, "Lettura ad alta voce");
   if (!Speech.available()) return el("div", { class: "group" }, head, el("p", { class: "hidden-msg" }, "Questo dispositivo non ha la sintesi vocale."));
   const st = Speech.state();
@@ -185,6 +186,8 @@ function speechGroup() {
     : voices.length === 0 ? "Nessuna voce italiana installata: userà quella di sistema, se c'è."
     : `${voices.length} ${voices.length === 1 ? "voce italiana" : "voci italiane"} sul dispositivo.`;
   return el("div", { class: "group" }, head,
+    toggle("sayBtn", "Pulsante «Leggi» sulla carta"),
+    el("p", { class: "hidden-msg" }, settings.sayBtn ? "Il tondo con l'altoparlante in alto a destra sulla carta nera legge la frase ad alta voce." : "Spento: la carta nera non ha il pulsante per leggere."),
     el("div", { class: "row" }, el("span", {}, "Voce"),
       el("select", { class: "voice-select", "aria-label": "Voce per la lettura ad alta voce", onchange: (/** @type {Event} */ e) => Speech.setVoice(/** @type {HTMLSelectElement} */ (e.target).value) },
         el("option", { value: "" }, "Predefinita"),
@@ -211,7 +214,11 @@ function reportsGroup(rebuild) {
 
 function openSettings() {
   const close = () => { offSpeech(); Speech.stop(); closeSheet(bg); };
-  const set = (key, value) => { settings[key] = value; saveSettings(); applySettings(); rebuild(); };
+  const set = (key, value) => {
+    settings[key] = value; saveSettings(); applySettings(); rebuild();
+    if (key === "sayBtn" && !value) Speech.stop();   // il pulsante sparisce: la voce che stava leggendo non resta orfana
+    if ((key === "sayBtn" || key === "flagBtn") && inGame()) render();   // la carta in gioco prende o perde i tondi subito
+  };
   // Le voci del telefono arrivano un attimo dopo l'apertura, e il pulsante «Prova» cambia mentre si parla: il foglio si rifà da solo.
   const offSpeech = Speech.onChange(() => { if (bg?.isConnected) rebuild(); });
   const seg = (key, options) => el("div", { class: "seg" }, options.map(([v, label]) =>
@@ -256,10 +263,12 @@ function openSettings() {
       toggle("vibration", "Vibrazione")),
     el("div", { class: "group" }, el("span", { class: "label" }, "Movimento"),
       toggle("motion", "Animazioni")),
-    speechGroup(),
+    speechGroup(toggle),
     el("div", { class: "group" }, el("span", { class: "label" }, "Frasi"),
       toggle("adaptFx", "Evidenzia adattamenti grammaticali"),
       el("p", { class: "hidden-msg" }, "Sperimentale: quando una frase compare, per un istante si illuminano le parole che il motore ha adattato (articoli, preposizioni, concordanze). Si vede con le animazioni attive."),
+      toggle("flagBtn", "Pulsante «Segnala» sulla carta"),
+      el("p", { class: "hidden-msg" }, settings.flagBtn ? "La bandierina in alto a destra sulla carta nera salva una frase che suona strana." : "Spento: la carta nera non ha la bandierina per segnalare."),
       reportsGroup(rebuild)),
     el("div", { class: "group" }, el("span", { class: "label" }, `Aggiornamenti · versione ${APP_VERSION}`),
       updateBox()),
@@ -488,7 +497,7 @@ function countRound(/** @type {any} */ s, /** @type {any} */ last) {
     q[online ? "or" : "rounds"] += 1;
     if (s.twist === "double") q.dw += 1;
     if (s.twist === "steal" && s.steal && s.steal.toId === last.id) q.sw += 1;
-    if (online && s.fast && s.fastResult?.won && s.fastResult.id === me) q.fw += 1;
+    if (s.fast && s.fastResult?.won && s.fastResult.id === (online ? me : last.id)) q.fw += 1;
   }
   if (online ? s.judgeId === me : !game.player(s.judgeId)?.isBot) q.jd += 1;
   saveProfile(q);
@@ -1442,15 +1451,21 @@ const twistSeg = (current, set) => el("div", { class: "seg" }, TWIST_CHOICES.map
   type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
 /** Le varianti si accendono e spengono una per una; ne resta sempre almeno una (per non averne c'è "Mai").
  *  @param {string[]|undefined} current @param {(kinds: string[]) => void} set */
-const twistKindsRow = (current, set) => {
-  const on = new Set(normalizeTwistKinds(current));
-  return el("div", { class: "tw-opts", role: "group", "aria-label": "Quali round speciali possono uscire" }, TWISTS.map((k) => {
+/** Il Lampo premia chi risponde per primo: con più persone su un solo telefono non c'è gara, quindi in locale c'è solo con una persona. */
+const localTwistsOffered = (/** @type {number} */ humans) => (humans > 1 ? TWISTS.filter((k) => k !== "fast") : [...TWISTS]);
+const localTwistKinds = (/** @type {string[]|undefined} */ kinds, /** @type {number} */ humans = cfg.names.length) => {
+  const offered = localTwistsOffered(humans), on = normalizeTwistKinds(kinds).filter((k) => offered.includes(k));
+  return on.length ? on : offered;
+};
+const twistKindsRow = (current, set, /** @type {string[]} */ kinds = TWISTS) => {
+  const on = new Set(normalizeTwistKinds(current).filter((k) => kinds.includes(k)));
+  return el("div", { class: "tw-opts", role: "group", "aria-label": "Quali round speciali possono uscire" }, kinds.map((k) => {
     const t = TWIST_INFO[k], sel = on.has(k);
     return el("button", { type: "button", class: "tw-opt", "aria-pressed": String(sel), onclick: () => {
       const next = new Set(on);
       if (sel) next.delete(k); else next.add(k);
       if (!next.size) { toast("Ne serve almeno uno. Per non averne scegli Mai.", "warn"); return; }
-      set(TWISTS.filter((x) => next.has(x)));
+      set(kinds.filter((x) => next.has(x)));
     } },
       el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph),
       el("span", { class: "tw-t" }, el("b", {}, t.name), el("small", {}, t.short)));
@@ -1534,8 +1549,8 @@ function localPanel() {
     el("p", { class: "hidden-msg" }, reshuffleHint(cfg.reshuffles)),
     el("span", { class: "label" }, "Round speciali · una regola diversa"),
     twistSeg(cfg.twists, (v) => { cfg.twists = v; setup(); }),
-    cfg.twists > 0 ? twistKindsRow(cfg.twistKinds, (k) => { cfg.twistKinds = k; setup(); }) : null,
-    el("p", { class: "hidden-msg" }, twistHint(cfg.twists, cfg.twistKinds)),
+    cfg.twists > 0 ? twistKindsRow(localTwistKinds(cfg.twistKinds), (k) => { cfg.twistKinds = k; setup(); }, localTwistsOffered(cfg.names.length)) : null,
+    el("p", { class: "hidden-msg" }, twistHint(cfg.twists, localTwistKinds(cfg.twistKinds)), cfg.names.length > 1 ? " Il Lampo non c'è quando si passa il telefono: nessuno può essere più veloce." : ""),
     el("span", { class: "label" }, "Carte · quali mazzi entrano"),
     deckBox,
     hint,
@@ -1605,7 +1620,7 @@ function start(over = null) {
   botsScheduled = null;
   wins = [];
   practice = !!over;
-  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, twistKinds: c.twistKinds, firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
+  game = new Game(players, deck, { winScore: c.winScore, pool: localPool, jolly: false, reshuffles: c.reshuffles, twists: c.twists ?? 0, twistKinds: localTwistKinds(c.twistKinds, c.names.length), firstJudge: over?.firstJudge });   // il jolly (e il Memory del Re) esiste solo online
   if (!practice) deckGameStart();
   selected = [];
   judgeSel = null;
@@ -2944,11 +2959,38 @@ function step() {
   if (game.phase === "playing") {
     scheduleLocalBots();
   } else if (game.phase === "judging" && game.judge.isBot) {
-    judgeTimer = setTimeout(() => { game.advanceBotJudge(); step(); }, practice ? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi, con il tempo di leggere (nel tutorial più svelto)
+    armLocalJudge(practice ? PRACTICE_JUDGE_MS : BOT_JUDGE_VIEW_MS);   // il Re bot sfoglia e sceglie a passi, con il tempo di leggere (nel tutorial più svelto)
   }
   render();
 }
 
+// Chi guarda può tenere fermo il Re bot sulla combinazione che sta ascoltando (Leggi) o segnalando (Segnala): senza, la carta cambia sotto le dita.
+// La pausa finisce da sé (HOLD_MAX_MS alla volta, HOLD_TURN_MS in tutto per turno) e finché si ascolta una frase il Re aspetta.
+/** @type {{round: number, seq: number, until: number, spent: number}} */
+let judgeHold = { round: -1, seq: -1, until: 0, spent: 0 };
+const saidFrase = () => (Speech.speaking() ?? "").startsWith("frase:");
+function armLocalJudge(/** @type {number} */ delay) {
+  const seq = localGameSeq, round = game.round;
+  judgeTimer = setTimeout(() => {
+    if (!game || seq !== localGameSeq || game.round !== round || game.phase !== "judging" || !game.judge.isBot) return;
+    const h = judgeHold.round === round && judgeHold.seq === seq ? judgeHold : null;
+    if (h && h.spent < HOLD_TURN_MS && (saidFrase() || Date.now() < h.until)) { h.spent += 700; armLocalJudge(700); return; }
+    game.advanceBotJudge(); step();
+  }, delay);
+}
+/** Il Re bot resta dov'è ancora `ms` (0 = ripartire). Online lo chiede all'ospite, che comanda i bot. */
+function holdBotJudge(/** @type {number} */ ms) {
+  if (online) {
+    const g = online.state?.game;
+    if (g && g.phase === "judging" && g.players.find((/** @type {any} */ p) => p.id === g.judgeId)?.isBot) netSend({ type: "hold", ms });
+    return;
+  }
+  if (!game || game.phase !== "judging" || !game.judge.isBot) return;
+  if (judgeHold.round !== game.round || judgeHold.seq !== localGameSeq) judgeHold = { round: game.round, seq: localGameSeq, until: 0, spent: 0 };
+  judgeHold.until = Date.now() + Math.max(0, Math.min(HOLD_MAX_MS, ms));
+}
+
+const HOLD_AFTER_SAY_MS = 3000, HOLD_AFTER_FLAG_MS = 4000;   // quanto resta ferma la carta dopo l'ascolto e dopo la segnalazione
 const PRACTICE_JUDGE_MS = 3000;   // il Re bot della partita di prova del tutorial
 let botsScheduled = null;   // { round, ids }: bot già programmati per questo turno
 let localGameSeq = 0;       // cambia a ogni nuova partita: i timer dei bot della partita precedente non devono più agire
@@ -3181,8 +3223,22 @@ function toggleSay(text, key) {
   if (!Speech.speak(text, key)) toast("La lettura ad alta voce non è disponibile su questo dispositivo", "warn");
 }
 /** I pulsanti «Leggi» si accendono mentre si parla e si spengono alla fine (senza ridisegnare la partita). */
+let wasSaying = false;
+/** @type {ReturnType<typeof setInterval>|null} */
+let sayHoldTimer = null;
 function syncSayButtons() {
   const on = Speech.speaking();
+  // Mentre si ascolta una frase il Re bot non cambia carta; quando finisce c'è ancora un attimo (per segnalarla, o riascoltarla).
+  const saying = saidFrase();
+  if (saying && !wasSaying) {
+    holdBotJudge(HOLD_MAX_MS);
+    if (sayHoldTimer) clearInterval(sayHoldTimer);
+    sayHoldTimer = setInterval(() => { if (saidFrase()) holdBotJudge(HOLD_MAX_MS); else if (sayHoldTimer) { clearInterval(sayHoldTimer); sayHoldTimer = null; } }, 8000);
+  } else if (!saying && wasSaying) {
+    if (sayHoldTimer) { clearInterval(sayHoldTimer); sayHoldTimer = null; }
+    holdBotJudge(HOLD_AFTER_SAY_MS);
+  }
+  wasSaying = saying;
   document.querySelectorAll(".sl-btn.say").forEach((b) => {
     const me = /** @type {HTMLElement} */ (b).dataset.say === on;
     b.classList.toggle("on", me);
@@ -3197,6 +3253,7 @@ function flagSentence(btn, rep, text) {
   copyText(r.line, r.added ? "Frase segnalata e copiata" : "Era già segnalata: riga copiata di nuovo");
   btn.classList.add("on", "sent");
   setTimeout(() => btn.classList.remove("sent"), 1300);
+  holdBotJudge(HOLD_AFTER_FLAG_MS);   // il Re bot non cambia carta mentre si legge l'avviso
 }
 /**
  * «Leggi» e «Segnala» per una combinazione: due tondi bianchi in alto a destra sulla carta nera, il testo gira attorno al segnaposto.
@@ -3210,15 +3267,16 @@ function addSentenceTools(card, s, cards) {
   const rep = { blackId: String(s.black.id), whiteIds: cards.map(reportCardId) };
   const key = "frase:" + reportKey(rep);
   const speaking = Speech.speaking() === key;
-  const say = Speech.available() ? el("button", { type: "button", class: "sl-btn say" + (speaking ? " on" : ""), "data-say": key, "aria-pressed": String(speaking),
+  const say = settings.sayBtn !== false && Speech.available() ? el("button", { type: "button", class: "sl-btn say" + (speaking ? " on" : ""), "data-say": key, "aria-pressed": String(speaking),
     "aria-label": speaking ? "Ferma la lettura" : "Leggi ad alta voce", title: "Leggi ad alta voce",
     onclick: (/** @type {Event} */ e) => { e.stopPropagation(); toggleSay(text, key); } },
     el("span", { class: "sl-ic ic-play" }, svgNode(SPEAK_SVG)), el("span", { class: "sl-ic ic-stop" }, svgNode(STOP_SVG))) : null;
-  const flag = el("button", { type: "button", class: "sl-btn flag" + (reportHas(rep) ? " on" : ""), "aria-label": "Segnala frase strana", title: "Segnala frase strana",
+  const flag = settings.flagBtn === false ? null : el("button", { type: "button", class: "sl-btn flag" + (reportHas(rep) ? " on" : ""), "aria-label": "Segnala frase strana", title: "Segnala frase strana",
     onclick: (/** @type {Event} */ e) => { e.stopPropagation(); flagSentence(/** @type {HTMLElement} */ (e.currentTarget), rep, text); } },
     el("span", { class: "sl-ic" }, svgNode(FLAG_SVG)));
-  blk.append(el("div", { class: "sl-tools" }, say, flag));
-  txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" }));
+  if (!say && !flag) return;
+  // Una barra in alto dentro il testo (non sopra): occupa la sua riga, quindi il testo si dispone sotto e `fitText` la conta nello spazio.
+  txt.prepend(el("div", { class: "sl-tools" }, say, flag));
 }
 
 // Le risposte in fila: le altre persone le vedono comparire mentre il Re le sfoglia, e poi quella scelta si evidenzia.
@@ -3414,11 +3472,11 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
 // Round speciali: un'icona grande come il tondo del cambia mano, sulla stessa fascia sopra la mano (a sinistra); toccandola, a destra compare il testo con la regola
 // (a turno concluso racconta com'è andata).
 const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>';
-const DOWN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15"/><path d="m6 13 6 6 6-6"/></svg>';
+const BOLT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5 5.5 13.5H11l-1 8 7.5-11H12z"/></svg>';
 /** @type {Record<string, {name: string, phrase: string, short: string, rule: string, glyph?: string, svg?: string}>} */
 const TWIST_INFO = {
   double: { name: "Punto doppio", phrase: "punto doppio", short: "2 punti a chi vince", rule: "Chi vince il turno prende 2 punti.", glyph: "×2" },
-  worst: { name: "Vince la peggiore", phrase: "vince la peggiore", short: "Vince la più brutta", rule: "Il Re sceglie la risposta più brutta.", svg: DOWN_SVG },
+  fast: { name: "Lampo", phrase: "lampo", short: "Il più veloce vale doppio", rule: "Chi risponde per primo, se poi vince il turno, prende 2 punti.", svg: BOLT_SVG },
   steal: { name: "Ruba punto", phrase: "ruba punto", short: "Rubi un punto a chi è avanti", rule: "Chi vince prende anche 1 punto a chi è più avanti.", svg: SWAP_SVG },
   blind: { name: "Al buio", phrase: "carta al buio", short: "Carta nera coperta", rule: "La carta nera si scopre dopo: rispondi senza saperla.", glyph: "?" },
 };
@@ -3451,7 +3509,10 @@ function twistBanner(s) {
     const nameOf = (/** @type {string|null|undefined} */ id) => s.players.find((/** @type {any} */ p) => p.id === id)?.name ?? "";
     const winner = nameOf(game?.lastWinner);
     if (s.twist === "double" && winner) rule = `${winner} prende 2 punti.`;
-    else if (s.twist === "worst") rule = "Ha vinto la peggiore.";
+    else if (s.twist === "fast" && s.fastResult) {
+      const f = nameOf(s.fastResult.id);
+      rule = s.fastResult.won ? `${f} era il più veloce e ha vinto: 2 punti.` : `${f} era il più veloce, ma non ha vinto: niente bonus.`;
+    }
     else if (s.twist === "steal") rule = s.steal ? `${nameOf(s.steal.toId)} prende un punto a ${nameOf(s.steal.fromId)}.` : "Nessuno aveva punti da prendere.";
   }
   const pulse = twistPulseRound !== s.round;
@@ -3462,13 +3523,13 @@ function twistBanner(s) {
       el("span", { class: "tw-ic", "aria-hidden": "true" }, t.svg ? svgNode(t.svg) : t.glyph)),
     el("div", { class: "tw-pop", role: "status", onclick: closeTwist }, el("b", {}, t.name), el("small", {}, rule)));
 }
-// Lampo (solo online, se l'ospite l'ha acceso): chi risponde per primo lo sa subito, tutti sanno com'è finita a turno concluso.
+// Lampo (round speciale): chi risponde per primo lo sa subito, tutti sanno com'è finita a turno concluso.
 function fastMineTag(/** @type {any} */ s) {
   return s.fastMine ? el("b", { class: "fast-me" }, " ⚡ Hai risposto per primo: se vinci prendi 2 punti.") : null;
 }
 function fastResultToast(/** @type {any} */ s, /** @type {string} */ myId) {
   const f = s.fastResult;
-  if (!online || !s.fast || !f) return;
+  if (!s.fast || !f) return;
   const who = s.players.find((/** @type {any} */ p) => p.id === f.id);
   const me = f.id === myId;
   toast(f.won
@@ -4083,7 +4144,7 @@ function shrinkWinner(total, from = null) {
   const dy = t.top + t.height / 2 - (a.top + a.height / 2);
   const ghost = src.cloneNode(true);
   /** @type {HTMLElement} */ (ghost).querySelector(".twist")?.remove();   // l'icona del round speciale non vola con la carta
-  ghost.querySelectorAll(".sl-tools, .sl-gap").forEach((n) => n.remove());   // «Leggi» e «Segnala» restano sulla carta del Re, non volano
+  ghost.querySelectorAll(".sl-tools").forEach((n) => n.remove());   // «Leggi» e «Segnala» restano sulla carta del Re, non volano
   ghost.classList.add("shrink-ghost");
   ghost.removeAttribute("style");
   Object.assign(ghost.style, {
@@ -4349,7 +4410,7 @@ function publishLobby(force = false) {
   const info = hostRoom.info(hostCode);
   if (!info) return;
   const entry = { title: info.title, host: info.host, avatar: info.avatar, players: info.players, max: info.max, started: info.started ? 1 : 0, locked: info.locked ? 1 : 0,
-    time: info.time, fast: info.fast ? 1 : 0, win: info.win };
+    time: info.time, win: info.win };
   const sig = JSON.stringify(entry);
   if (!force && sig === lobbySig) return;
   lobbySig = sig;
@@ -4900,7 +4961,6 @@ function cleanLobby(/** @type {any} */ raw, now = serverNow()) {
       started: !!Number(e.started),
       locked: !!Number(e.locked),
       time: TIME_CHOICES.some(([, v]) => v === Number(e.time)) ? Number(e.time) : 0,   // regole in breve (le scrive chiunque: si accettano solo i valori previsti)
-      fast: !!Number(e.fast),
       win: ROOM_WINS.includes(Number(e.win)) ? Number(e.win) : 5,
     });
   }
@@ -4919,7 +4979,7 @@ function roomRow(/** @type {any} */ r) {
   const closed = r.started || full;
   const state = r.started ? "Partita in corso · non accessibile" : full ? "Stanza piena" : "In attesa di giocatori";
   return el("button", { type: "button", class: "room-row" + (closed ? " closed" : "") + (r.locked ? " locked" : ""), "aria-disabled": String(closed),
-    "aria-label": `${r.title}, ${r.players} su ${r.max}, ${state}${r.locked ? ", privata" : ""}, ${r.win} punti, ${r.time ? `${r.time} secondi` : "senza limite di tempo"}${r.fast ? ", Lampo" : ""}`,
+    "aria-label": `${r.title}, ${r.players} su ${r.max}, ${state}${r.locked ? ", privata" : ""}, ${r.win} punti, ${r.time ? `${r.time} secondi` : "senza limite di tempo"}`,
     onclick: () => {
       if (r.started) { toast("La partita è già iniziata: la stanza non è accessibile.", "warn"); return; }
       if (full) { toast("La stanza è piena.", "warn"); return; }
@@ -4933,9 +4993,9 @@ function roomRow(/** @type {any} */ r) {
       el("b", {}, r.title),
       el("small", {}, `${r.host ? `${r.host} · ` : ""}${r.code}`),
       el("small", { class: "rr-s" }, state),
-      // Le regole in breve, per scegliere la stanza prima di entrare: punti per vincere, tempo, Lampo.
+      // Le regole in breve, per scegliere la stanza prima di entrare: punti per vincere e tempo.
       el("span", { class: "rr-tags", "aria-hidden": "true" },
-        el("i", {}, `${r.win} punti`), el("i", {}, r.time ? timeShort(r.time) : "Senza limite"), r.fast ? el("i", { class: "on" }, "⚡ Lampo") : null)),
+        el("i", {}, `${r.win} punti`), el("i", {}, r.time ? timeShort(r.time) : "Senza limite"))),
     el("span", { class: "rr-n" },
       r.locked ? el("span", { class: "rr-lock", title: "Privata: serve la password" }, svgNode(LOCK_SVG)) : null,
       el("span", { class: "rr-c" }, `${r.players}/${r.max}`)));
@@ -5239,14 +5299,11 @@ const timeShort = (/** @type {number} */ s) => (s === 0 ? "Nessuno" : s >= 120 ?
 const timeHint = (/** @type {number} */ s) => (s
   ? `Chi non risponde entro ${timeShort(s)} gioca una carta a caso; se il Re non sceglie in tempo, decide la sorte.`
   : "Nessuno ha fretta: il turno aspetta tutti. Se qualcuno sparisce, l'ospite può interrompere la partita.");
-const FAST_RULE = "Chi risponde per primo, se poi vince il turno, prende 2 punti invece di 1. Se non vince, niente. Chi vince senza essere il più veloce prende 1 punto come sempre.";
-const fastHint = (/** @type {boolean} */ on) => (on ? FAST_RULE : "Spento: ogni turno vale 1 punto, per chi vince.");
 const jollyHint = (/** @type {boolean} */ on) => (on ? "Il Re che finisce il Memory prima che tutti abbiano risposto vince il jolly: una carta su cui si scrive quello che si vuole."
   : "Niente jolly: il Memory del Re non assegna nulla.");
 const LOBBY_ICON = (/** @type {string} */ inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const I_TROPHY = LOBBY_ICON('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4.5v1A3.5 3.5 0 0 0 8 10.5M16 6h3.5v1a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 13v4M8 20h8M9.5 17h5"/>');
 const I_CLOCK = LOBBY_ICON('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.6M9.5 3h5"/>');
-const I_BOLT = LOBBY_ICON('<path d="M13 2.5 5.5 13.5H11l-1 8 7.5-11H12z"/>');
 const I_STAR = LOBBY_ICON('<path d="m12 3.2 2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.6l6-.9z"/>');
 const I_SHUFFLE = LOBBY_ICON('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>');
 const I_SPARK = LOBBY_ICON('<path d="M11 3c.6 4.6 2.9 6.9 7.5 7.5C13.9 11.1 11.6 13.4 11 18c-.6-4.6-2.9-6.9-7.5-7.5C8.1 9.9 10.4 7.6 11 3z"/><path d="M19 15v5M16.5 17.5h5"/>');
@@ -5258,13 +5315,12 @@ let decksSent = "";    // l'ultima fotografia dei mazzi mandata alla stanza (per
 
 /** Una riga per regola, nell'ordine in cui si leggono: è il riepilogo che vedono tutti. */
 function ruleTiles(/** @type {any} */ st) {
-  const win = ROOM_WINS.includes(st.win) ? st.win : 5, t = Number(st.turnSeconds) || 0, fast = !!st.fast, jolly = st.jolly !== false;
+  const win = ROOM_WINS.includes(st.win) ? st.win : 5, t = Number(st.turnSeconds) || 0, jolly = st.jolly !== false;
   const rs = st.reshuffles ?? 3, tw = st.twists ?? 1, priv = st.visibility === "private";
   const d = st.decks && Number.isFinite(st.decks.n) ? st.decks : null;
   return [
     { key: "win", group: "game", icon: I_TROPHY, label: "Vittoria", value: `${win} punti`, hint: `Vince chi arriva per primo a ${win} punti.` },
     { key: "time", group: "game", icon: I_CLOCK, label: "Tempo", value: t ? timeShort(t) : "Senza limite", hint: timeHint(t) },
-    { key: "fast", group: "game", icon: I_BOLT, label: "Lampo", value: fast ? "Acceso" : "Spento", on: fast, hint: fastHint(fast) },
     { key: "jolly", group: "rules", icon: I_STAR, label: "Jolly", value: jolly ? "Sì" : "No", hint: jollyHint(jolly) },
     { key: "reshuffle", group: "rules", icon: I_SHUFFLE, label: "Cambia mano", value: rs === 0 ? "Mai" : rs >= 99 ? "A ogni turno" : `${rs} a testa`, hint: reshuffleHint(rs) },
     { key: "twists", group: "rules", icon: I_SPARK, label: "Round speciali", value: tw === 0 ? "Mai" : tw >= 2 ? "Spesso" : "Ogni tanto", hint: twistHint(tw, st.twistKinds) },
@@ -5290,7 +5346,6 @@ function ruleSummary(/** @type {any} */ st, isHost) {
   return el("div", { class: "rules-card" },
     el("span", { class: "label" }, "Come si gioca"),
     grid,
-    st.fast ? el("p", { class: "rule-note" }, el("b", {}, "⚡ Lampo. "), FAST_RULE) : null,
     isHost ? null : el("p", { class: "hidden-msg" }, "Le regole le sceglie l'ospite. Tocca un riquadro per leggerla."));
 }
 
@@ -5341,19 +5396,16 @@ function renderLobby() {
   // Fuori dal ridisegno (la risposta della stanza ne farebbe partire un altro a metà di questo): appena dopo.
   if (isHost) setTimeout(() => { const cur = online?.state; if (cur && hostRoom) sendDecksInfo(cur); }, 0);
   const jollyNow = st.jolly !== false;   // scelta dell'ospite: la vedono tutti
-  const fastNow = !!st.fast, timeNow = Number(st.turnSeconds) || 0, winNow = ROOM_WINS.includes(st.win) ? st.win : 5;
+  const timeNow = Number(st.turnSeconds) || 0, winNow = ROOM_WINS.includes(st.win) ? st.win : 5;
   const rs = st.reshuffles ?? 3, tw = st.twists ?? 1;
   // Le regole, in gruppi: cosa conta per vincere, regole di gioco, mazzi, stanza.
   const groups = isHost ? el("div", { class: "rule-groups" },
-    ruleGroup("game", "Partita", "Vittoria, tempo e Lampo", I_TROPHY, [
+    ruleGroup("game", "Partita", "Vittoria e tempo", I_TROPHY, [
       el("span", { class: "label" }, "Vittoria · punti per vincere"),
       segRow(ROOM_WINS.map((n) => /** @type {[string, any]} */ ([`${n} punti`, n])), winNow, (v) => netSend({ type: "setWin", winScore: v })),
       el("span", { class: "label" }, "Tempo per rispondere"),
       segRow(TIME_CHOICES, timeNow, (v) => netSend({ type: "setTime", seconds: v }), "seg time"),
-      el("p", { class: "hidden-msg" }, timeHint(timeNow)),
-      el("span", { class: "label" }, "Lampo · il più veloce vale doppio"),
-      segRow([["Spento", false], ["Acceso", true]], fastNow, (v) => netSend({ type: "setFast", fast: v })),
-      el("p", { class: "hidden-msg" }, fastHint(fastNow))]),
+      el("p", { class: "hidden-msg" }, timeHint(timeNow))]),
     ruleGroup("rules", "Regole di gioco", "Jolly, cambia mano e round speciali", I_SPARK, [
       el("span", { class: "label" }, "Jolly · il Re lo vince con il Memory"),
       segRow([["Sì", true], ["No", false]], jollyNow, (v) => netSend({ type: "setJolly", jolly: v })),
@@ -5594,6 +5646,8 @@ button:active:not(:disabled) { transform: scale(.96); }
 /* Mano: fila scorrevole di carte piccole, con spazio sopra (numero di scelta) e sotto. */
 @media (orientation: portrait) {
   .dock .rail { padding: 22px 6px 30px; align-items: flex-end; }
+}
+/* Le combinazioni del Re valgono per ogni orientamento (prima stavano per sbaglio dentro la regola del verticale: girando il telefono la fila spariva). */
 .rv-wrap { display: flex; flex-direction: column; gap: 6px; }
 /* Spazio attorno alle carte: la carta scelta ingrandisce (scala fino a 1,08 e contorno) senza essere tagliata dal contenitore. */
 .rv-strip { display: flex; gap: 10px; overflow-x: auto; padding: 16px 18px 20px; scrollbar-width: none; }
@@ -5617,10 +5671,11 @@ button:active:not(:disabled) { transform: scale(.96); }
 .combo-row > .combo.unseen { opacity: .4; }
 .combo-row > .combo.unseen .black { background: color-mix(in srgb, var(--ink) 55%, var(--paper)); }
 .combo-row > .combo.rv-new .black .text { animation: rv-focus .6s cubic-bezier(.2,.8,.2,1) backwards; }
-@keyframes rv-focus { from { opacity: 0; transform: scale(.85); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes rv-focus { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
 @keyframes rv-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes rv-pop { 0% { transform: scale(1); } 45% { transform: scale(1.06); } 100% { transform: scale(1); } }
 .rv-card .foot { font-size: 11px; color: var(--muted); }
+@media (orientation: portrait) {
   .rail .card { width: calc(var(--ch) * 0.82 * 5 / 7); height: calc(var(--ch) * 0.82); container-type: inline-size; }
   .rail .card .txt { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: 12.6cqi; }
 }

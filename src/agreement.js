@@ -551,6 +551,7 @@ function inflectPhrase(text, nNeeded, gForced) {
 const FORCE_NOUN = new Map(/** @type {[string, string][]} */ ([
   ["preadolescente", "Nms"], ["adolescente", "Nms"], ["mutilato", "Nms"], ["mutilata", "Nfs"], ["mutilati", "Nmp"], ["mutilate", "Nfp"],
   ["ubriaco", "Nms"], ["sconosciuto", "Nms"], ["colpevole", "Nms"], ["innocente", "Nms"],
+  ["montante", "Nms"], ["montanti", "Nmp"],   // gli elementi verticali di un infisso (e il gancio al mento): «Montanti.» è un nome
 ]));
 // Il lessico ha queste parole solo come aggettivi: per le carte valgono anche come nomi.
 for (const [w, code] of FORCE_NOUN) {

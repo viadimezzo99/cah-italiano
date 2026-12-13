@@ -60,4 +60,8 @@ test("le carte bianche del mazzo base hanno la famiglia che il motore calcola da
   for (const id of ["w029", "w030", "w061", "w066", "w180", "w211", "w272", "w355", "w403"]) assert.equal(cards.white.find((c) => c.id === id)?.family, "INFINITO", id);
   // «Mutilati.» sono persone (nome plurale, «i mutilati»): non è un aggettivo, e può stare negli spazi dei nomi.
   assert.equal(cards.white.find((c) => c.id === "w348")?.family, "NOME_NUDO");
+  // «Montanti.» sono gli elementi verticali di un infisso: un nome plurale, non un aggettivo (che non entrerebbe in nessuno spazio).
+  assert.equal(cards.white.find((c) => c.id === "w077")?.family, "NOME_NUDO");
+  assert.equal(sentencePlain("Ho comprato ____.", ["Montanti."]), "Ho comprato dei montanti.");
+  assert.equal(sentencePlain("Da oggi, sugli aerei, ____ sono vietati.", ["Montanti."]), "Da oggi, sugli aerei, i montanti sono vietati.");
 });

@@ -61,7 +61,7 @@ function tutorialSteps() {
     { title: "Punti, cambia mano, mazzi", target: ".panel .seg", ok: "Avanti",
       text: "Qui decidi a quanti punti si vince e, più sotto, quante volte a testa si può cambiare tutta la mano. In fondo scegli i mazzi con cui giocare." },
     { title: "Round speciali", target: () => document.querySelectorAll(".panel .seg")[2] ?? null, ok: "Avanti",
-      text: "Ogni tanto un turno cambia regola: punto doppio, vince la peggiore, ruba punto o carta al buio. Qui scegli quanto spesso (Mai, Ogni tanto, Spesso) e, se li accendi, quali. Un'icona sopra la mano avvisa tutti e, toccandola, si legge la regola." },
+      text: "Ogni tanto un turno cambia regola: punto doppio, Lampo (chi risponde per primo e poi vince prende 2 punti), ruba punto o carta al buio. Qui scegli quanto spesso (Mai, Ogni tanto, Spesso) e, se li accendi, quali. Un'icona sopra la mano avvisa tutti e, toccandola, si legge la regola." },
     { title: "Si parte!", target: ".panel > button.primary", ok: "Avanti",
       text: "Per la prova ho preparato io una partita facile: tu e due bot, si vince a 3 punti. Premi «Avanti» e comincia.",
       done: () => tutorialStartGame() },
@@ -152,7 +152,7 @@ function tutorialRest() {
     { title: "Amici", target: ".panel .friends-btn", ok: "Avanti",
       text: "Gli amici si aggiungono con il loro ID di 6 caratteri: li vedi in linea e puoi invitarli nella tua stanza. Lo guardiamo meglio nel profilo." },
     { title: "La sala d'attesa", ok: "Avanti",
-      text: "Dentro la stanza (fino a 10 giocatori) chi l'ha creata è l'ospite e decide le regole: punti per vincere, cambia mano, round speciali, modalità Lampo (chi risponde per primo e vince fa 2 punti), tempo per rispondere e mazzi da usare, che può anche condividere con gli altri. Aggiunge bot ed espelle chi disturba. Online c'è anche il jolly: mentre aspetta, il Re gioca al Memory e, se lo finisce prima degli altri, vince una carta in cui scrive quello che vuole.",
+      text: "Dentro la stanza (fino a 10 giocatori) chi l'ha creata è l'ospite e decide le regole: punti per vincere, cambia mano, round speciali (tra cui il Lampo), tempo per rispondere e mazzi da usare, che può anche condividere con gli altri. Aggiunge bot ed espelle chi disturba. Online c'è anche il jolly: mentre aspetta, il Re gioca al Memory e, se lo finisce prima degli altri, vince una carta in cui scrive quello che vuole.",
       done: () => { goHome(); } },
 
     // ---- Il profilo

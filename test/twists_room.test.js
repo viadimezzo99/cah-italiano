@@ -26,7 +26,7 @@ function lobby(codeName) {
   host.handle(c.conn, { type: "join", code: codeName, name: "C" });
   return { host, a, b, room: host.rooms.get(codeName) };
 }
-const ALL = ["double", "worst", "steal", "blind"];
+const ALL = ["double", "fast", "steal", "blind"];
 
 test("online: di default round speciali ogni tanto e tutte le varianti accese", () => {
   const { b } = lobby("TWAA");

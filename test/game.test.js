@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, seededRng, segments, TWISTS, normalizeTwistKinds } from "../src/game.js";
+import { Game, seededRng, segments, TWISTS, normalizeTwistKinds, FAST_BONUS } from "../src/game.js";
 const TWISTS_FOR_TEST = TWISTS;
 
 const cards = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8"));
@@ -309,6 +309,7 @@ function twistGame(opts = {}, seed = 7) {
   const black = Array.from({ length: 80 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
   const game = new Game(ps, { white, black }, { winScore: 9999, rng: seededRng(seed), ...opts });
   game.start();
+  game.testCards = { white, black };   // per le prove che ripartono da una fotografia
   return game;
 }
 // Un turno intero: tutti rispondono, il Re sceglie la risposta in posizione `index`. Restituisce i punteggi prima e dopo.
@@ -384,7 +385,7 @@ test("round speciali: più turni normali di fila, più è probabile il prossimo;
 test("round speciali: punteggi — doppio +2, ruba punto +1 al vincitore e −1 a chi era più avanti, gli altri +1", () => {
   const game = twistGame({ twists: 2 }, 11);
   const found = new Set();
-  for (let i = 0; i < 400 && !(found.has("double") && found.has("steal")); i++) {
+  for (let i = 0; i < 400 && !(found.has("double") && found.has("steal") && found.has("fast")); i++) {
     const r = twistRound(game, i % 3);
     const delta = (id) => r.after[id] - r.before[id];
     const others = game.players.filter((p) => p.id !== r.winner);
@@ -401,6 +402,11 @@ test("round speciali: punteggi — doppio +2, ruba punto +1 al vincitore e −1 
       } else {
         assert.equal(delta(r.winner), 1, "nessuno aveva punti: solo il punto normale");
       }
+    } else if (r.twist === "fast") {
+      found.add("fast");
+      // Lampo: chi ha risposto per primo (qui il primo che non è il Re), se vince, prende 2; chi vince senza esserlo, 1.
+      assert.equal(delta(r.winner), game.lastFast?.won ? 2 : 1);
+      assert.ok(others.every((p) => delta(p.id) === 0));
     } else { assert.equal(delta(r.winner), 1); assert.ok(others.every((p) => delta(p.id) === 0)); if (r.twist) found.add(r.twist); }
     game.nextRound();
   }
@@ -418,7 +424,7 @@ test("round speciali: ruba punto non si estrae se nessuno ha punti; i punti non 
   for (let i = 0; i < 300; i++) assert.notEqual(fresh.pickTwist(), "steal");
 });
 
-test("round speciali: 'vince la peggiore' — il Re bot premia ciò che gli piace di meno", () => {
+test("round speciali: nessuna variante inverte più il gusto del Re bot (la «peggiore» non esiste)", () => {
   const ps = [{ id: "a", name: "A", isBot: true, humor: "forbito" }, { id: "b", name: "B" }, { id: "c", name: "C" }];
   const white = Array.from({ length: 120 }, (_, i) => ({ id: `w${i}`, text: `Carta ${i}`, hum: ["f", "i", "n"][i % 3] }));
   const black = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
@@ -428,10 +434,93 @@ test("round speciali: 'vince la peggiore' — il Re bot premia ciò che gli piac
   game.player("c").hand[0] = "w1";   // "i": non gli piace
   game.play("b", ["w0"]); game.play("c", ["w1"]);
   game.rng = () => 0.5;              // lo stesso caso per tutti: decide solo il gusto
-  game.twist = null;
-  assert.equal(game.revealOrder[game.botChoice()], "b", "normale: la risposta che gli piace");
-  game.twist = "worst";
-  assert.equal(game.revealOrder[game.botChoice()], "c", "vince la peggiore: quella che gli piace di meno");
+  for (const twist of [null, "double", "fast", "steal", "blind", "worst"]) {
+    game.twist = twist;
+    assert.equal(game.revealOrder[game.botChoice()], "b", `con ${twist}: sempre la risposta che gli piace`);
+  }
+});
+
+test("Lampo (round speciale): il primo che risponde, se poi vince, prende 2; se non vince niente; chi vince senza essere il primo, 1", () => {
+  const g = twistGame({ twists: 0 }, 31);
+  g.twist = "fast";
+  const [p1, p2, p3] = g.players.filter((p) => p.id !== g.judge.id);
+  g.play(p2.id, [p2.hand[0]]); g.play(p1.id, [p1.hand[0]]); g.play(p3.id, [p3.hand[0]]);
+  assert.equal(g.fastId, p2.id);
+  g.pick(g.judge.id, g.revealOrder.indexOf(p2.id));
+  assert.equal(p2.score, 1 + FAST_BONUS);
+  assert.deepEqual(g.lastFast, { id: p2.id, won: true });
+  g.nextRound();
+  assert.equal(g.fastId, null, "nel turno nuovo nessuno è ancora il più veloce");
+  g.twist = "fast";
+  const [q1, q2, q3] = g.players.filter((p) => p.id !== g.judge.id);
+  const before = Object.fromEntries(g.players.map((p) => [p.id, p.score]));
+  g.play(q1.id, [q1.hand[0]]); g.play(q2.id, [q2.hand[0]]); g.play(q3.id, [q3.hand[0]]);
+  g.pick(g.judge.id, g.revealOrder.indexOf(q3.id));
+  assert.equal(q3.score - before[q3.id], 1, "vince senza essere il più veloce: un punto");
+  assert.equal(q1.score - before[q1.id], 0, "il più veloce non ha vinto: niente");
+  assert.deepEqual(g.lastFast, { id: q1.id, won: false });
+});
+
+test("Lampo (round speciale): fuori dal Lampo non si tiene traccia del più veloce; a tempo scaduto la giocata del motore non conta", () => {
+  const g = twistGame({ twists: 0 }, 32);
+  const [p1] = g.players.filter((p) => p.id !== g.judge.id);
+  g.twist = "double";
+  g.play(p1.id, [p1.hand[0]]);
+  assert.equal(g.fastId, null, "con un altro round speciale (o nessuno) il Lampo non c'è");
+  assert.equal(g.publicState(p1.id).fast, false);
+  const h = twistGame({ twists: 0 }, 34);
+  h.twist = "fast";
+  const [q1, q2] = h.players.filter((p) => p.id !== h.judge.id);
+  h.autoPlay(q1.id, true);
+  assert.equal(h.fastId, null, "scaduto: nessuno è stato veloce");
+  h.play(q2.id, [q2.hand[0]]);
+  assert.equal(h.fastId, null, "chi risponde dopo non è «il primo»");
+});
+
+test("Lampo (round speciale): lo stato non svela il più veloce al Re; lo sa chi lo è, e tutti a fine turno; la fotografia lo conserva", () => {
+  const g = twistGame({ twists: 0 }, 33);
+  g.twist = "fast";
+  const [p1, p2, p3] = g.players.filter((p) => p.id !== g.judge.id);
+  g.play(p1.id, [p1.hand[0]]);
+  assert.equal(g.publicState(p1.id).fastMine, true, "chi ha risposto per primo lo sa");
+  assert.equal(g.publicState(p2.id).fastMine, false);
+  const back = Game.restore(JSON.parse(JSON.stringify(g.snapshot())), g.testCards);
+  assert.equal(back.fastId, p1.id, "la fotografia conserva il più veloce");
+  assert.equal(back.twist, "fast");
+  g.play(p2.id, [p2.hand[0]]); g.play(p3.id, [p3.hand[0]]);
+  const judging = g.publicState(g.judge.id);
+  assert.equal(judging.fast, true);
+  assert.equal(judging.fastMine, false);
+  assert.equal(judging.fastResult, null, "durante la scelta nessuno sa chi era il più veloce");
+  assert.ok(!JSON.stringify(judging).includes('"fastId"'), "l'id non viaggia nello stato pubblico");
+  g.pick(g.judge.id, g.revealOrder.indexOf(p1.id));
+  assert.deepEqual(g.publicState(p3.id).fastResult, { id: p1.id, won: true }, "a turno concluso lo sanno tutti");
+  assert.equal(g.publicState(p1.id).fastMine, false);
+});
+
+test("Lampo (round speciale): esce solo se c'è una persona che può farlo (non solo il Re); «worst» di vecchi salvataggi diventa Lampo", () => {
+  const mk = (ps, kinds = ["fast"]) => {
+    const white = Array.from({ length: 200 }, (_, i) => ({ id: `w${i}`, text: `Carta ${i}` }));
+    const black = Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, text: `Nera ${i} ____.`, blanks: 1 }));
+    const game = new Game(ps, { white, black }, { winScore: 99, rng: seededRng(5), twists: 2, twistKinds: kinds, firstJudge: 0 });
+    game.start();
+    game.round = 3;
+    game.testCards = { white, black };
+    return game;
+  };
+  // Il Re è l'unico umano: rispondono solo bot, il Lampo non avrebbe senso.
+  const onlyKing = mk([{ id: "h", name: "H" }, { id: "x", name: "X", isBot: true }, { id: "y", name: "Y", isBot: true }]);
+  for (let i = 0; i < 200; i++) assert.equal(onlyKing.pickTwist(), null, "il Lampo è l'unico acceso e non può uscire");
+  // Una persona che risponde c'è: può uscire.
+  const race = mk([{ id: "x", name: "X", isBot: true }, { id: "h", name: "H" }, { id: "y", name: "Y", isBot: true }]);
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) { const t = race.pickTwist(); if (t) seen.add(t); race.twist = null; }
+  assert.deepEqual([...seen], ["fast"]);
+  assert.deepEqual(normalizeTwistKinds(["worst", "double"]), ["double", "fast"], "chi aveva «vince la peggiore» trova il Lampo");
+  assert.ok(!TWISTS.includes("worst"));
+  const snap = JSON.parse(JSON.stringify(race.snapshot()));
+  snap.twist = "worst";
+  assert.equal(Game.restore(snap, race.testCards).twist, null, "un round «peggiore» salvato non riparte");
 });
 
 // ---- round speciali scelti uno per uno (twistKinds) ----
@@ -454,7 +543,7 @@ test("round speciali scelti: con tutte accese il motore estrae come prima (stess
 });
 
 test("round speciali scelti: escono solo quelli accesi", () => {
-  for (const kinds of [["double"], ["blind", "worst"], ["steal", "double", "worst"]]) {
+  for (const kinds of [["double"], ["blind", "fast"], ["steal", "double", "fast"]]) {
     const game = twistGame({ twists: 2, twistKinds: kinds }, 9);
     const seen = new Set();
     for (let i = 0; i < 150; i++) { const t = twistRound(game).twist; if (t) seen.add(t); game.nextRound(); }
@@ -468,7 +557,7 @@ test("round speciali scelti: una sola accesa può ripetersi, due si alternano; e
   let run = 0, best = 0;
   for (let i = 0; i < 100; i++) { run = twistRound(one).twist ? run + 1 : 0; best = Math.max(best, run); one.nextRound(); }
   assert.ok(best >= 2, "con una variante sola può uscire due turni di fila");
-  const two = twistGame({ twists: 2, twistKinds: ["double", "worst"] }, 4);
+  const two = twistGame({ twists: 2, twistKinds: ["double", "fast"] }, 4);
   let prev = null;
   for (let i = 0; i < 100; i++) { const t = twistRound(two).twist; if (t) assert.notEqual(t, prev); prev = t; two.nextRound(); }
   const none = twistGame({ twists: 2, twistKinds: [] }, 4);
