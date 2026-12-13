@@ -100,7 +100,7 @@ const GOLD = [
 
   // --- Secondo giro di revisione (campione a occhio cieco): difetti trovati e corretti
   ["nome proprio inglese con 'of' resta maiuscolo", "Per il mio prossimo numero, ____ farà ridere e ____ farà piangere.", ["World of Warcraft.", "Sesso a sorpresa."], "Per il mio prossimo numero, World of Warcraft farà ridere e il sesso a sorpresa farà piangere."],
-  ["intestazione 'Passo 2:' non è un aggettivo", "Passo 1: ____ Passo 2: ____ Passo 3: Guadagno!", ["Selezione naturale.", "Spassarsela."], "Passo 1: della selezione naturale Passo 2: spassarsela Passo 3: Guadagno!"],
+  ["intestazione 'Passo 2:' non è un aggettivo", "Passo 1: ____. Passo 2: ____. Passo 3: Guadagno!", ["Selezione naturale.", "Spassarsela."], "Passo 1: selezione naturale. Passo 2: spassarsela. Passo 3: Guadagno!"],
   ["'fino' non concorda", "Ho bevuto ____ fino all'ultima goccia.", ["Un'antilope che soffre di flatulenza."], "Ho bevuto un'antilope che soffre di flatulenza fino all'ultima goccia."],
   ["sigla in maiuscolo dopo 'a'", "Hai mai pensato a ____? C'è un'app per quello.", ["AIDS."], "Hai mai pensato ad AIDS? C'è un'app per quello."],
   ["sigla in maiuscolo con l'articolo", "Sul curriculum, alla voce hobby: ____.", ["AIDS."], "Sul curriculum, alla voce hobby: l'AIDS."],

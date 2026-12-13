@@ -3,7 +3,7 @@
  "white": [
   {
    "id": "w001",
-   "text": "Una maledizione di un Gitano.",
+   "text": "Una maledizione di un gitano.",
    "cat": "Situazioni",
    "family": "NOME_DETERMINATO",
    "hum": "c"
@@ -152,7 +152,7 @@
    "id": "w022",
    "text": "Far cadere un lampadario sopra ai tuoi nemici e farsi sollevare dalla corda che lo sosteneva.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
@@ -187,7 +187,7 @@
    "id": "w027",
    "text": "Spogliarsi e mettersi a guardare l'Albero Azzurro.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "is"
   },
   {
@@ -243,7 +243,7 @@
    "id": "w035",
    "text": "Tirarlo fuori.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
@@ -327,7 +327,7 @@
    "id": "w047",
    "text": "Mangiarsi tutti i dolci prima dell'inizio della cena di beneficenza per i malati di AIDS.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
@@ -530,7 +530,7 @@
    "id": "w076",
    "text": "Lasciare un messaggio imbarazzante in segreteria.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -565,7 +565,7 @@
    "id": "w081",
    "text": "Rimorchiare ragazze all'ospedale dopo un aborto.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "cs"
   },
   {
@@ -621,7 +621,7 @@
    "id": "w471",
    "text": "Rubare veramente una caramella a un bambino.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
@@ -663,7 +663,7 @@
    "id": "w095",
    "text": "Fare solo un pochino di pipì.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -796,12 +796,12 @@
    "id": "w114",
    "text": "Toccare una tetta senza dare nell'occhio.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
    "id": "w115",
-   "text": "Piloti Kamikaze.",
+   "text": "Piloti kamikaze.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
    "hum": "c"
@@ -852,7 +852,7 @@
    "id": "w122",
    "text": "Diventare così arrabbiati da farsi venire un'erezione.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "si"
   },
   {
@@ -1013,7 +1013,7 @@
    "id": "w145",
    "text": "Mascherare una risata quando vengono menzionati gli Hutu e i Tutsi.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "xc"
   },
   {
@@ -1025,7 +1025,7 @@
   },
   {
    "id": "w147",
-   "text": "Darth Fenner.",
+   "text": "Darth Fener.",
    "cat": "Soggetti",
    "family": "NOME_NUDO",
    "hum": "ni"
@@ -1048,7 +1048,7 @@
    "id": "w150",
    "text": "Aspettarsi un rutto e invece vomitare sul pavimento.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1160,7 +1160,7 @@
    "id": "w166",
    "text": "Esfoliarsi la pelle sotto i rotoli di grasso.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1181,7 +1181,7 @@
    "id": "w169",
    "text": "Leccare cose per rivendicarle come proprie.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1230,7 +1230,7 @@
    "id": "w176",
    "text": "Avere soltanto un pollo di gomma con una carrucola in mezzo.",
    "cat": "Oggetti",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "na"
   },
   {
@@ -1419,7 +1419,7 @@
    "id": "w203",
    "text": "Pulirle il culo.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1503,7 +1503,7 @@
    "id": "w215",
    "text": "Spassarsela.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1657,7 +1657,7 @@
    "id": "w237",
    "text": "Entrare a canzone iniziata e mettersi a ballare selvaggiamente.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1699,7 +1699,7 @@
    "id": "w243",
    "text": "Svegliarsi mezzo nudo nel parcheggio di un McDonald.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -1823,7 +1823,7 @@
   },
   {
    "id": "w261",
-   "text": "Porno Tentacolari.",
+   "text": "Porno tentacolare.",
    "cat": "Situazioni",
    "family": "NOME_NUDO",
    "hum": "s"
@@ -1853,7 +1853,7 @@
    "id": "w265",
    "text": "Ballare su ghiaccio con persone dello stesso sesso.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "xi"
   },
   {
@@ -2203,7 +2203,7 @@
    "id": "w315",
    "text": "Farsela addosso.",
    "cat": "Azioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -2287,7 +2287,7 @@
    "id": "w327",
    "text": "Farlo dall'entrata posteriore.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
@@ -2301,7 +2301,7 @@
    "id": "w329",
    "text": "Insegnare a un robot ad amare.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "nf"
   },
   {
@@ -2329,7 +2329,7 @@
    "id": "w333",
    "text": "Indossare la biancheria al contrario per evitare di lavarla.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -2364,7 +2364,7 @@
    "id": "w338",
    "text": "Bere un barile di birra a testa in giù.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -2378,7 +2378,7 @@
    "id": "w340",
    "text": "Rimangiarsi quello che si è detto.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "f"
   },
   {
@@ -2420,7 +2420,7 @@
    "id": "w346",
    "text": "Sparare fucilate al cielo mentre stai penetrando fino alle palle un cinghiale urlante.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "si"
   },
   {
@@ -2833,7 +2833,7 @@
    "id": "w405",
    "text": "Dividere le acque del Mar Rosso.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "f"
   },
   {
@@ -2959,7 +2959,7 @@
    "id": "w423",
    "text": "Farsi una sega in una piscina di lacrime di bambini.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "sc"
   },
   {
@@ -3085,14 +3085,14 @@
    "id": "w442",
    "text": "Essere uno stronzo con i bambini.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
    "id": "w443",
    "text": "Installare, in casa, trappole esplosive per ostacolare i ladri.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
@@ -3176,7 +3176,7 @@
    "id": "w455",
    "text": "Aver paura di se stesso.",
    "cat": "Situazioni",
-   "family": "NOME_NUDO",
+   "family": "INFINITO",
    "hum": "c"
   },
   {
@@ -3211,7 +3211,7 @@
    "id": "w460",
    "text": "Farsi prosciugare il conto da un onlyfanser.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "sit"
   },
   {
@@ -3225,28 +3225,28 @@
    "id": "w462",
    "text": "Comprare 10 copie del mondo al contrario.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "ai"
   },
   {
    "id": "w463",
    "text": "Andare a votare disegnando un cazzo sulla scheda.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "ist"
   },
   {
    "id": "w464",
    "text": "Amare un boiler di 200 kg.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "ai"
   },
   {
    "id": "w465",
    "text": "Leccare lo scroto di un caso al limite.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
@@ -3260,7 +3260,7 @@
    "id": "w467",
    "text": "Provare a infilare il cazzo nel collo di una bottiglia.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "si"
   },
   {
@@ -3295,7 +3295,7 @@
    "id": "w482",
    "text": "Risvegliarsi pulito a casa della nonna dopo un segone notturno.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
@@ -3309,7 +3309,7 @@
    "id": "w484",
    "text": "Fare un pompino a un nano peloso.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "sx"
   },
   {
@@ -3323,7 +3323,7 @@
    "id": "w486",
    "text": "Prendere lo scopettone del cesso e agitarlo come una fatina.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "ai"
   },
   {
@@ -3337,7 +3337,7 @@
    "id": "w488",
    "text": "Appoggiare lo scroto sulla fronte di tua cugina che dorme.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "s"
   },
   {
@@ -3351,7 +3351,7 @@
    "id": "w490",
    "text": "Pisciare nel radiatore dell'Audi del tuo capo.",
    "cat": "Situazioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "i"
   },
   {
@@ -4044,7 +4044,7 @@
    "id": "w589",
    "text": "Spezzare gli spaghetti prima di buttarli.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "ti"
   },
   {
@@ -4100,7 +4100,7 @@
    "id": "w597",
    "text": "Fare scorta di pasta come nel 2020.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "t"
   },
   {
@@ -4247,7 +4247,7 @@
    "id": "w618",
    "text": "Pippare nei bagni dell'Ariston prima della canzone per bambini.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "xc"
   },
   {
@@ -4422,14 +4422,14 @@
    "id": "w643",
    "text": "Chiedere al partner «Ma tu in quale metà stai?».",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "xi"
   },
   {
    "id": "w644",
    "text": "Tradire con la vicina di ombrellone.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "sx"
   },
   {
@@ -4464,14 +4464,14 @@
    "id": "w649",
    "text": "Montare l'albero di Natale con 22 gradi.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "t"
   },
   {
    "id": "w650",
    "text": "Citare un film del trio in ogni discussione seria.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "n"
   },
   {
@@ -4576,7 +4576,7 @@
    "id": "w665",
    "text": "Dire «figa» come se fosse una virgola.",
    "cat": "Azioni",
-   "family": "FRASE",
+   "family": "INFINITO",
    "hum": "ti"
   }
  ],
@@ -4661,7 +4661,7 @@
   },
   {
    "id": "b014",
-   "text": "Passo 1: ____ Passo 2: ____ Passo 3: Guadagno!",
+   "text": "Passo 1: ____. Passo 2: ____. Passo 3: Guadagno!",
    "blanks": 2,
    "cat": "2 risposte"
   },

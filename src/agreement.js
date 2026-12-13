@@ -65,7 +65,7 @@ function pickForm(lemma, cat, g, n) {
   if (!list || !list.length) return null;
   return list.find((f) => !/issim/.test(f)) ?? list[0];
 }
-const PROPER_OVERRIDE = new Set(["babbo", "dio", "hitler", "maometto", "gandhi", "skeletor", "robocop", "scientology", "nickelback", "gengis", "obama", "reagan", "sean", "keanu", "tom", "lady", "natalie", "kim", "sarah", "michael", "barack", "shaquille", "britney", "stephen", "christopher", "nicolas", "martin", "arnold", "hulk", "darth", "mr", "totò", "dario", "gigi", "benny", "justin", "giorgio", "christian", "giuliano", "bruno", "diego", "winx", "batman", "platinette", "kitekat", "mosè", "messico", "francia", "spagna", "italia", "russia", "america", "cina", "giappone", "germania", "inghilterra", "egitto", "brasile", "india", "canada", "londra", "parigi", "roma",
+const PROPER_OVERRIDE = new Set(["bop", "babbo", "dio", "hitler", "maometto", "gandhi", "skeletor", "robocop", "scientology", "nickelback", "gengis", "obama", "reagan", "sean", "keanu", "tom", "lady", "natalie", "kim", "sarah", "michael", "barack", "shaquille", "britney", "stephen", "christopher", "nicolas", "martin", "arnold", "hulk", "darth", "mr", "totò", "dario", "gigi", "benny", "justin", "giorgio", "christian", "giuliano", "bruno", "diego", "winx", "batman", "platinette", "kitekat", "mosè", "messico", "francia", "spagna", "italia", "russia", "america", "cina", "giappone", "germania", "inghilterra", "egitto", "brasile", "india", "canada", "londra", "parigi", "roma",
   // Nomi propri che iniziano una carta e il lessico non conosce (le carte del gioco), più qualche nome noto per le carte personali.
   "auschwitz", "mac", "psyco", "schiaccianoci", "pacman", "oompaloompa", "makeawish", "euphoria", "hustle", "rufis", "trump", "biden", "putin", "zelensky", "meloni", "salvini", "renzi", "draghi", "mussolini", "napoleone",
   "garibaldi", "beyoncé", "rihanna", "eminem", "shakira", "ligabue", "jovanotti", "pausini", "fedez", "ferragni", "belen", "cristo", "allah", "buddha", "zeus", "satana", "lucifero",
@@ -285,6 +285,18 @@ function isProperName(text) {
   }
   if (/-/.test(w0) && /^\p{Lu}/u.test(w0)) return !isCommonHyphenated(w0);
   return PROPER_OVERRIDE.has(w0.replace(/[^\p{L}]/gu, "").toLowerCase());
+}
+
+/** Dopo l'articolo la maiuscola non è di inizio frase: una parola che il lessico non conosce ("il Grinch", "i Rhapsody of Fire", "un Liquidator")
+ *  è un nome proprio, e la tengo in mezzo alla frase. Un nome comune ("il Papa") torna minuscolo come sempre. @param {string} white */
+function properAfterArticle(white) {
+  const t = white.trim();
+  const m = t.match(/^((?:il|lo|la|i|gli|le|uno|una|un)\s+|l'|un')/i);
+  if (!m) return false;
+  const w = t.slice(m[0].length).split(/\s+/)[0].replace(/[^\p{L}'-]/gu, "");
+  if (!/^\p{Lu}/u.test(w) || /^\p{Lu}+$/u.test(w)) return false;
+  const low = w.toLowerCase();
+  return !readings(low, "N").size && !readings(low, "A").size && !VERBS3_DB[low] && !isInfinitiveWord(w);
 }
 
 // Riscrive l'articolo che precede lo spazio, in base alla risposta scelta.
@@ -667,7 +679,7 @@ const MASS_NOUNS = new Set(["tetano", "smegma", "alcolismo", "allattamento", "cr
   "sudore", "sperma", "saliva", "urina", "piscio", "vomito", "diarrea", "pus", "muco", "forfora", "sporcizia", "polvere", "fango",
   "ruggine", "sabbia", "ghiaccio", "neve", "nebbia", "fumo", "smog", "inquinamento", "elettricità", "benzina", "petrolio",
   "plastica", "cemento", "colla", "glitter", "alcol", "cocaina", "eroina", "marijuana", "cannabis", "metanfetamina", "nicotina",
-  "caffeina", "miele", "zucchero", "burro", "aceto"]);
+  "caffeina", "miele", "zucchero", "burro", "aceto", "ketchup", "parmesan"]);
 // Parole in -ismo, -fobia, -filia, -itudine: quasi sempre astratte ("il cinismo", "la xenofobia"); le poche contabili sono escluse.
 const MASS_SUFFIX = /^\p{L}{3,}(ismo|ofobia|filia|itudine)$/u;
 const MASS_SUFFIX_EXCEPT = new Set(["organismo", "meccanismo", "aforismo", "battesimo", "sismo", "attitudine", "latitudine", "altitudine", "longitudine", "abitudine"]);
@@ -706,7 +718,7 @@ function nounPhrase(text, atStart, opts = {}) {
   const endPunct = (text.match(/[.!?]+$/) || [""])[0];
   let noun = text.trim().replace(/[.!?]+$/, "");
   // Le sigle ("AIDS", "NASA") e le istituzioni restano com'erano; le altre carte vanno in minuscolo dentro la frase.
-  if (!isInstitution(noun.split(/\s+/)) && !/^\p{Lu}{2,}\b/u.test(noun)) {
+  if (!opts.keepCap && !isInstitution(noun.split(/\s+/)) && !/^\p{Lu}{2,}\b/u.test(noun)) {
     noun = noun.charAt(0).toLowerCase() + noun.slice(1);
     if (isCommonHyphenated(noun.split(/\s+/)[0])) noun = noun.replace(/^[^\s]+/, (w) => w.toLowerCase());
   }
@@ -958,7 +970,8 @@ function phaseFusePreposition(st, sl) {
       sl.white = ind[2] + ind[3];
       sl.fusedPrep = true;
     }
-  } else if (tp && tp[2].toLowerCase() === "a" && /^[aeiouàèéìòù]/i.test(wt) && !/^(uno|una|un|l'|il|i)\b/i.test(wt)) {
+  } else if (tp && tp[2].toLowerCase() === "a" && /^[aà]/i.test(wt) && !/^(uno|una|un|l'|il|i)\b/i.test(wt)) {
+    // La "d" eufonica solo davanti alla stessa vocale ("ad andare", "ad Anna"), non davanti a "e", "i", "o", "u" ("a emozioni", "a oche").
     sl.before = sl.before.replace(/(^|[\s«“"(])a\s*$/i, (m, sp) => sp + "ad ");
     parts[i] = sl.before;
     if (!isProperName(wt) && !/^\p{Lu}{2,}\b/u.test(wt)) sl.white = wt.charAt(0).toLowerCase() + wt.slice(1);
@@ -989,6 +1002,12 @@ function phaseNounAgreement(st, sl) {
   const { parts, blackText, whites } = st;
   const i = sl.i;
   if (sl.coord) return;
+  // «Vietato ____»: il participio prende genere e numero della risposta, anche se la risposta resta com'è ("Vietata la cronologia di ChatGPT").
+  const signed = SIGN_PARTICIPLE.exec(sl.before);
+  if (signed) {
+    const f = subjectFeatures(sl.white);
+    sl.before = sl.before.slice(0, signed.index) + signed[1] + signed[2] + agreeEnding(signed[2] + "o", f.g, f.n).slice(-1) + signed[4];
+  }
   if (!((!sl.hasArt || sl.noCapsInside) && !sl.verbFirst && !sl.fusedPrep && !sl.adjAfterCopula)) return;
   // Il numero lo dice la risposta ("calze" è plurale), non la sola desinenza.
   const own0 = nounOf(sl.stripped);
@@ -1033,16 +1052,18 @@ function phaseNounAgreement(st, sl) {
     || /(^|[.!?]\s+)(che\s+)?cosa\s+(non\s+)?((mi|ti|ci|vi|si|le|gli)\s+)?(non\s+)?(piace|piacciono|migliora|peggiora|fece|fa|fanno|permette|permetterebbe|crea|aiuta|aiuterebbe|rende|causa|succede|accade|fallisce|sarà|è|era|rovina|salva|uccide|serve|servirebbe)(?![\p{L}])[^?]*\?\s*$/iu.test(sl.before);
   // Nomi di massa: partitivo ("del razzismo", come "dei mutilati" al plurale); determinativo per soggetto, dopo preposizione e nelle risposte.
   // Dopo la copula ("è la speranza", non "è della speranza": quello vorrebbe dire "appartiene") e davanti a "contro" ("il sexting contro lo sniffare colla").
-  const afterCopula = /(^|\s)(è|era|fu|sarà|sarebbe|sembra|diventa|resta|rimane)\s*$/i.test(sl.before);
+  const afterCopula = /(^|\s)(è|era|fu|sarà|sarebbe|sembra|diventa|resta|rimane|sono|erano|furono|saranno|sarebbero|sembrano|diventano|restano|rimangono)\s*$/i.test(sl.before);
   const versus = /^\s*(contro|vs\.?)\s/i.test(parts[i + 1] ?? "");
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
-  const massDef = preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
-  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? ((cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  const massDef = !!signed || preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
+  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  // Elenco di passi ("Passo 2: ____"): il nome di massa o plurale sta senza articolo, come un titolo ("Passo 2: selezione naturale"), non col partitivo.
+  const stepLabel = /\bPass[oi]\s+\d+\s*:\s*$/i.test(sl.before) && !hasArt && (kindNow === "part" || ((cue ?? own.n) === "p" && kindNow === "indef"));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
   const bareAfterPrep = !hasArt && (/(^|[\s«“"(])(a|di|da|in|su)\s*$/i.test(sl.before) || (i === 0 && QUESTION_PREP.test(blackText)));
   // Con la domanda prima ("Di cosa ...? ") la risposta resta minuscola: la preposizione della domanda la introduce.
-  const bare = nounPhrase(flexed, sl.atStart && !(i === 0 && QUESTION_PREP.test(blackText)), { n: cue ?? own.n, kind: kindNow, noArt: det || bareAfterPrep || QUANT_SG.test(firstWord(stripped)), g: artWord === "un'" ? "f" : (own.g ?? undefined), group: !!groupWord });
+  const bare = nounPhrase(flexed, sl.atStart && !(i === 0 && QUESTION_PREP.test(blackText)), { n: cue ?? own.n, kind: kindNow, noArt: det || bareAfterPrep || stepLabel || QUANT_SG.test(firstWord(stripped)), g: artWord === "un'" ? "f" : (own.g ?? undefined), group: !!groupWord, keepCap: hasArt && properAfterArticle(sl.white) });
   if (bare) sl.white = bare;
   // Due risposte nella stessa carta: se la prima chiude con "con il ...", la seconda, se è un nome nudo e la domanda è "come?", riprende "con" ("ti domandi come? con dei fantasmi").
   const rawW = (whites[i] ?? "").trim();
@@ -1076,6 +1097,8 @@ const TRANSFORM_VERB = /(trasform|cambi|convert|divent|riduc|sciogli|trasfigur)\
 const BARE_DI_HEAD = /^(ripien[oaie]|pien[oaie]|pizzico|po'|poco|mare|sacco|mucchio|tipo|genere|specie|tanto|troppo|abbastanza|colm[oaie]|caric[oaie]|ricc[oaie]|priv[oaie]|vuot[oaie]|pezzo|fetta|bicchiere|tazza|cumulo|montagna|valanga|gocci[ao]|goccia|strato|nuvola|dose|spruzzat[ae]|manciata|spolverata|filo|fiotto|rivolo|pugno|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|sorso|goccio)$/iu;
 // Misure e porzioni: "un pizzico di", "una manciata di", "un sorso di" + contenuto senza articolo.
 const MEASURE_DI_HEAD = /^(pizzico|spruzzat[ae]|manciata|spolverata|goccia|gocci[ao]|goccio|sorso|filo|fiotto|rivolo|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|dose|strato|bicchiere|tazza|mucchio|sacco|cumulo|montagna|valanga|nuvola)$/iu;
+// Cartello: «Vietato ____», «Proibita ____»: il participio davanti alla risposta ne prende genere e numero, e la risposta vuole il determinativo.
+const SIGN_PARTICIPLE = /(^|[\s«“"(])(vietat|proibit|consentit|permess|ammess)([oaie])(\s*)$/i;
 const POSSESSIVE_OR_DEMONSTRATIVE = /^(mi[oa]|mie|miei|tu[oa]|tue|tuoi|su[oa]|sue|suoi|nostr[oaie]|vostr[oaie]|loro|quest[oaie]|quell[oaie]|quegli|quei|quel|quello|codest[oaie])$/iu;
 function phaseGovernPreposition(st, sl) {
   const { blackText } = st;
@@ -1118,14 +1141,25 @@ function phaseGovernPreposition(st, sl) {
   else if (i === 0 && QUESTION_PREP.test(blackText)) {
     // La risposta alla domanda prende la preposizione della domanda, unita all'articolo se c'è.
     const prep = blackText.match(QUESTION_PREP)[1].toLowerCase();
-    sl.pre = contractFromWhite(prep + " ", white);
+    // Il partitivo della carta ("Delle scuse") cede il posto alla preposizione della domanda: "A cosa rinuncio? Alle scuse".
+    let qWhite = white;
+    const part = prep !== "di" ? white.trim().match(/^(dell'|(?:del|dello|della|dei|degli|delle)\s+)/i) : null;
+    if (part) {
+      const art = ({ "dell'": "l'", del: "il", dello: "lo", della: "la", dei: "i", degli: "gli", delle: "le" })[part[1].trim().toLowerCase()];
+      qWhite = art + (art.endsWith("'") ? "" : " ") + white.trim().slice(part[0].length);
+    }
+    sl.pre = contractFromWhite(prep + " ", qWhite);
     // Nome comune senza articolo ("A cosa ...? Ditalini"): la preposizione si unisce all'articolo giusto ("Ai Ditalini").
+    // Non con determinanti e negazione ("Di sua altezza", "Di quella cosa", "Di non fregarsene"): lì la preposizione resta semplice.
     const qWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
-    const qInfo = !sl.pre && CONTRACT[prep] && !sl.hasArt && !sl.verbFirst && !isProperName(white) && !ART[qWord] && !/^(l'|un')/i.test(white.trim()) ? whiteAgreement(white.trim()) : null;
+    const qFunc = /^\d/.test(white.trim()) || POSSESSIVE_OR_DEMONSTRATIVE.test(qWord) || /^(non|ogni|qualche|alcun[ei]|alcune|molt[ie]|tant[ie]|poch[ie]|tutt[ie]|nessun[oa]?)$/.test(qWord);
+    const qInfo = !sl.pre && CONTRACT[prep] && !sl.hasArt && !sl.verbFirst && !qFunc && !isProperName(white) && !ART[qWord] && !/^(l'|un')/i.test(white.trim()) ? whiteAgreement(white.trim()) : null;
     const qJoined = qInfo ? CONTRACT[prep][defForm(qInfo.g, qInfo.n, qWord, null)] : null;
     if (qJoined) sl.pre = { before: qJoined.endsWith("'") ? qJoined : qJoined + " ", white };
     sl.prefixed = true;
-    before = before.replace(/\s*$/, " ") + (sl.pre ? sl.pre.before : prep + " ");
+    // "A cosa rinuncio? Ad avere...": davanti a un'altra "a" la preposizione diventa "ad", come nel resto della carta.
+    const qPrep = prep === "a" && !sl.pre && /^[aà]/i.test(qWhite.trim()) ? "ad" : prep;
+    before = before.replace(/\s*$/, " ") + (sl.pre ? sl.pre.before : qPrep + " ");
   }
   sl.before = before;
 }
@@ -1156,8 +1190,11 @@ function phaseEmit(st, sl) {
   const artMatch = wTrim.match(sl.artRe);
   const restW = artMatch ? wTrim.slice(artMatch[0].length) : wTrim;
   const keepCase = isProperName(restW);
+  // Anche quando l'articolo si è fuso con la preposizione ("al Grinch a Monza") e non è più davanti al nome, la maiuscola resta.
+  const capAfterArt = properAfterArticle(st.whites?.[i] ?? white) || properAfterArticle(white);
+  // La risposta con la preposizione della domanda ("Di cosa ...? Di essere ...") sta in mezzo alla frase, non all'inizio.
   // L'articolo rimasto davanti al nome ("Lo Schiaccianoci: ...") va comunque in minuscolo in mezzo alla frase.
-  if (!atStart) w = keepCase && !sl.artRe.test(w) ? w : elideUna(lowerIfMidSentence(w));
+  if (!atStart || sl.prefixed) w = (keepCase || capAfterArt) && !sl.artRe.test(w) ? w : elideUna(lowerIfMidSentence(w));
   else if (w && /^\p{Ll}/u.test(w) && /(^\s*|[.!?]\s*)$/.test(fixed.before)) w = w.charAt(0).toUpperCase() + w.slice(1);
   // Il prefisso aggiunto prima della risposta ("dei ", "di ") apre la frase: anche lui vuole la maiuscola dopo il punto, l'esclamativo e l'interrogativo.
   const fbCap = atStart ? fixed.before.replace(/([.!?]\s+)(\p{Ll})([^.!?]*)$/u, (m, p, c, t) => p + c.toUpperCase() + t) : fixed.before;
@@ -1192,7 +1229,11 @@ export const QUOTE_FAMILIES = ["CITAZIONE", "INFINITO"];
 export const isQuoteSlot = (before) => /[«“]\s*$/.test(before);
 export const NOUN_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO"];
 const SLOT_PREP = new Set("a da di in con su per tra fra nel nella nei sul sulla dopo prima senza contro verso sotto sopra".split(" "));
-const SLOT_VERB = new Set("è sono ho ha hanno vorrei cerco regalo prevede consiglia chiede compaiono promesso votato bevuto usare sa parla dice".split(" "));
+// Dopo "è", "sono", "vorrei", "sa", "dice" entra anche un infinito ("è dividere le acque", "vorrei bere"); dopo un verbo che vuole l'oggetto
+// ("ho bevuto", "hanno votato", "ha promesso", "prevede", "regalo") entrano solo nomi e frasi nominali: "ho bevuto dividere le acque" non si dice.
+const SLOT_VERB = new Set("è sono vorrei sa dice".split(" "));
+const SLOT_OBJECT = new Set("ho ha hanno cerco regalo prevede consiglia chiede compaiono promesso votato bevuto usare parla".split(" "));
+const OBJECT_FAMILIES = ["NOME_NUDO", "NOME_DETERMINATO", "FRASE"];
 const SLOT_LIST = new Set(["e", "o", "ma", "oppure"]);
 // Parole che reggono una preposizione + nome, mai un infinito: "davanti a un cane", "scorta di pasta", "pieno di guai", "crede a un complotto".
 const NOUN_ONLY_BEFORE = /(?:\b(?:davanti|dietro|accanto|vicino|lontano|insieme|oltre|intorno|attorno|rispetto|grazie)\s+(?:a|di|da)|\bdi fronte\s+a|\b(?:scorta|incetta|pieno|piena|pieni|piene|colmo|colma|ricco|ricca|privo|priva|carico|carica|vuoto|vuota)\s+di|\b(?:crede|credo|credi|credono|credere)\s+a)$/i;
@@ -1205,6 +1246,7 @@ export function acceptsAt(before) {
   if (/\bche$/i.test(raw)) return ["FRASE"];
   if (NOUN_ONLY_BEFORE.test(raw)) return NOUN_FAMILIES;
   const last = (raw.toLowerCase().match(/[a-zàèéìòù']+$/) || [""])[0];
+  if (SLOT_OBJECT.has(last)) return OBJECT_FAMILIES;
   if (SLOT_PREP.has(last) || SLOT_VERB.has(last) || SLOT_LIST.has(last)) return ALL_FAMILIES;
   return NOUN_FAMILIES;
 }
@@ -1240,6 +1282,9 @@ export function familyOf(text) {
   const w = text.trim().replace(/[.!?]+$/, "");
   const ws = w.split(/\s+/);
   const f = ws[0];
+  // Un infinito apre un'azione ("Farsi una sega in una piscina di lacrime di bambini"), lunga o corta che sia: non è una frase con un soggetto.
+  // Prima della regola sulla lunghezza, altrimenti finisce tra le frasi e entra dove si aspetta un verbo coniugato ("... che Essere uno stronzo").
+  if (isInfinitiveWord(f) && !FAM_DET.test(w) && (ws.length > 1 || !famIsN(f))) return "INFINITO";
   if (ws.length >= 6 || (/,/.test(w) && ws.length >= 5) || FAM_CLAUSE.test(w)) return "FRASE";
   if (FAM_NUM.test(w) && ws.length >= 2) return "NUMERO_NOME";
   if (FAM_DET.test(w)) return "NOME_DETERMINATO";

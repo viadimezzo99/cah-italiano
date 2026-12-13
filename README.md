@@ -66,6 +66,17 @@ originali, scritte dal genere e non copiate da pagine o post.
   e `build_web.py`); «Da ____» dentro una citazione diventa «Dal …»; «ci sono» di un'altra frase non rende plurale lo spazio; «dopo/senza/contro»
   non si flettono come aggettivi; dopo «davanti a», «scorta di», «crede a» entrano solo nomi; «Come si fa il tetano?» ha l'articolo; gli infiniti
   riflessivi ("cagarsi") sono infiniti. Test in `test/agreement_serie2.test.js`.
+- **Revisione del mazzo (audit)**: LanguageTool (6.5, in locale) sul mazzo base: su un campione di 7.884 frasi, 30 per nera, tutte le 263 e tutte le 654 bianche,
+  segnala solo 150 frasi (1,9%), quasi tutte falsi allarmi (il nome «Tung Tung Tung Sahur», «BATMAN!!!», «show» da sostituire con «spettacolo»);
+  l'unico difetto vero era «ad» davanti a ogni vocale («ad oche», «ad emozioni»), ora solo davanti alla stessa vocale («ad avere», «a oche»).
+  `tools/grammar_lint.mjs` (nostro) resta a 0 su 137.498 frasi. Il resto l'ha trovato la lettura a campione e una scansione confronto vecchio/nuovo
+  su tutte le 97.721 combinazioni a 1 spazio. Corretti, con `test/agreement_audit.test.js`: dopo «Di/A cosa …?» la risposta sta in mezzo alla frase («Di essere
+  uno stronzo», non «Di Essere»; «A 72 vergini», «Alle scuse» senza il partitivo) e i possessivi, i dimostrativi e «non» non prendono l'articolo; i nomi propri dopo
+  l'articolo restano maiuscoli anche quando si fonde con la preposizione («al Grinch»); il cartello «Vietato ____» concorda col nome («Vietate le mestruazioni»);
+  dopo «ho bevuto», «hanno votato», «ha promesso», «prevede» non entrano infiniti; i 51 infiniti lunghi ("Farsi una sega in una piscina…") erano classificati
+  FRASE e ora sono INFINITO (`familyOf` guarda l'infinito prima della lunghezza); «Passo 1: ____. Passo 2: ____.» ha la punteggiatura e i nomi di massa senza articolo.
+  Dati: `Porno Tentacolari` → `Porno tentacolare`, `Piloti Kamikaze` → `Piloti kamikaze`, `un Gitano` → `un gitano`, `Darth Fenner` → `Darth Fener`;
+  `gaps.json` ha 19 nomi in più (tutorial, guru, tronista, ketchup, parmesan…).
 - `test/humor.test.js` misura la precisione dei bot giudici su 150 partite (soglia 0,65): con più carte "scorrette" e satiriche il campione
   piccolo oscillava, e a parità di motore la precisione media è la stessa (0,72) col mazzo vecchio e col nuovo.
 
