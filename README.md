@@ -528,9 +528,10 @@ Lo stesso numero vale per un mazzo condiviso con un codice (`DECK_SHARE_MAX`). P
   interrompere la partita (torna alla sala d'attesa, dove si può espellere e ricominciare). Possibile estensione, non fatta: giocare in automatico solo per chi è scollegato.
 - Correzione di articoli e genere: non ancora implementata.
 - Bot: giocano e giudicano secondo il loro umorismo (vedi sopra); i bot senza umorismo (partite di test) giocano a caso.
-- Carte che non entrano in nessuno spazio: nove carte bianche del mazzo base hanno una famiglia che nessuna carta nera accetta (`NUMERO_NOME`: «72 vergini.», «Otto abbonamenti allo streaming.», «141.078 anni di carcere.»;
-  `AGGETTIVO`/`PARTICIPIO_AGGETTIVO`: «Baldanzoso.», «Oberato dai debiti.», «Troppo gel per capelli.», «Super Quark.», «Addominali spettacolari.»). Il motore non sa dare l'articolo giusto a un numero («gli 141.078 anni»)
-  né concordare un aggettivo con il soggetto, quindi `ensureFit` le tratta come carte che non entrano (le scambia per prime e i bot le evitano), ma restano nel mazzo. Provato ad accettarle ovunque: le frasi vengono male.
+- Carte che non entrano in nessuno spazio: sei carte bianche del mazzo base hanno una famiglia che nessuna carta nera accetta (`NUMERO_NOME`: «72 vergini.», «Otto abbonamenti allo streaming.», «141.078 anni di carcere.»;
+  `PARTICIPIO_AGGETTIVO`: «Troppo gel per capelli.», «Super Quark.», «Addominali spettacolari.», che in realtà sono nomi e basterebbe riclassificarle). Il motore non sa dare l'articolo giusto a un numero («gli 141.078 anni»),
+  quindi `ensureFit` le tratta come carte che non entrano (le scambia per prime e i bot le evitano), ma restano nel mazzo. Provato ad accettarle ovunque: le frasi vengono male. «Baldanzoso.» e «Oberato dai debiti.»
+  (aggettivi, che il motore non sa concordare con il soggetto) sono state tolte dal mazzo.
 - Non ancora fatto (rimandato a un aggiornamento successivo): vetrina online dei mazzi degli utenti con «mi piace» e filtri, classifica dei mazzi più giocati tra tutti gli utenti (le statistiche d'uso oggi sono solo
   sul singolo telefono), vetrina dei mazzi pubblicati sulla scheda allenatore, microfono acceso/spento dall'ospite e dai singoli giocatori.
 
