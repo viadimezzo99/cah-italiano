@@ -102,3 +102,11 @@ test("nomi di massa e parole nuove nel lessico: «del ketchup», «il parmesan»
   assert.equal(sentencePlain("Per dimagrire, il medico dice: ____.", ["Parmesan in polvere."]), "Per dimagrire, il medico dice: del parmesan in polvere.");
   assert.equal(sentencePlain("Ho incontrato ____ ieri.", ["Tronisti."]), "Ho incontrato dei tronisti ieri.");
 });
+
+test("«e» e «o» tra due risposte prendono la «d» davanti alla stessa vocale: «ed essere», «ed Euphoria», «od ordinare»", () => {
+  assert.equal(sentencePlain("Alla fiera: ____ e ____.", ["Lunchables.", "Essere fantastici."]), "Alla fiera: Lunchables ed essere fantastici.");
+  assert.equal(sentencePlain("Alla fiera: ____ e ____.", ["Lunchables.", "Euphoria di Calvin Klein."]), "Alla fiera: Lunchables ed Euphoria di Calvin Klein.");
+  assert.equal(sentencePlain("Scegli: ____ o ____.", ["Lunchables.", "Ordinare una pizza."]), "Scegli: Lunchables od ordinare una pizza.");
+  // davanti a un'altra vocale resta «e»
+  assert.equal(sentencePlain("Alla fiera: ____ e ____.", ["Lunchables.", "Avere paura di se stesso."]), "Alla fiera: Lunchables e avere paura di se stesso.");
+});

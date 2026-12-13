@@ -1209,6 +1209,9 @@ function phaseEmit(st, sl) {
       fb2 = fb2.slice(0, fb2.length - np[0].length) + np[1] + joined + (joined.endsWith("'") ? "" : " ");
     }
   }
+  // La "d" eufonica davanti alla stessa vocale, come nel resto del motore: "a, b ed essere ricco", "o oche" → "od oche".
+  const eu = fb2.match(/(^|[\s,;:(«“"])(e|o)\s+$/i);
+  if (eu && (eu[2].toLowerCase() === "e" ? /^[eéèEÉÈ]/ : /^[oòOÒ]/).test(w)) fb2 = fb2.slice(0, fb2.length - eu[0].length) + eu[1] + eu[2] + "d ";
   st.segs.push({ t: "text", v: fb2 }, { t: "word", v: w, i });
   st.prevKept = st.keptPunct;
 }

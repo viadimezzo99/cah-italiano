@@ -68,7 +68,7 @@ originali, scritte dal genere e non copiate da pagine o post.
   riflessivi ("cagarsi") sono infiniti. Test in `test/agreement_serie2.test.js`.
 - **Revisione del mazzo (audit)**: LanguageTool (6.5, in locale) sul mazzo base: su un campione di 7.884 frasi, 30 per nera, tutte le 263 e tutte le 654 bianche,
   segnala solo 150 frasi (1,9%), quasi tutte falsi allarmi (il nome «Tung Tung Tung Sahur», «BATMAN!!!», «show» da sostituire con «spettacolo»);
-  l'unico difetto vero era «ad» davanti a ogni vocale («ad oche», «ad emozioni»), ora solo davanti alla stessa vocale («ad avere», «a oche»).
+  i difetti veri erano «ad» davanti a ogni vocale («ad oche», «ad emozioni»), ora solo davanti alla stessa vocale («ad avere», «a oche»), e «e essere» tra due risposte, ora «ed essere» («od» per «o»). Rimisurato dopo le correzioni: 104 frasi segnalate su 7.886 (1,3%), tutte falsi allarmi o stile.
   `tools/grammar_lint.mjs` (nostro) resta a 0 su 137.498 frasi. Il resto l'ha trovato la lettura a campione e una scansione confronto vecchio/nuovo
   su tutte le 97.721 combinazioni a 1 spazio. Corretti, con `test/agreement_audit.test.js`: dopo «Di/A cosa …?» la risposta sta in mezzo alla frase («Di essere
   uno stronzo», non «Di Essere»; «A 72 vergini», «Alle scuse» senza il partitivo) e i possessivi, i dimostrativi e «non» non prendono l'articolo; i nomi propri dopo
