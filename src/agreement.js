@@ -1226,6 +1226,53 @@ export function sentencePlain(blackText, whites) {
   return out.replace(/^(\s*)(\p{Ll})/u, (m, sp, c) => sp + c.toUpperCase());
 }
 
+// Che cosa ha cambiato il motore: si confronta la frase finale con quella "grezza" (carta nera e risposte come sono scritte).
+// Ogni parola della frase finale che nella grezza non c'era (articolo, preposizione articolata, "dei", verbo o aggettivo concordato...)
+// è un adattamento. Maiuscole e punteggiatura non contano; una parola tolta (l'articolo che si fonde con la preposizione) non si evidenzia.
+const ADAPT_TOKEN = /[\p{L}\p{N}]+['’]?/gu;
+const ADAPT_ARTICLES = new Set("il lo la i gli le l' un uno una un' del dello della dell' dei degli delle".split(" "));
+const ADAPT_PREPOSITIONS = new Set("a ad al allo alla all' ai agli alle da dal dallo dalla dall' dai dagli dalle di in nel nello nella nell' nei negli nelle su sul sullo sulla sull' sui sugli sulle con col coi per tra fra".split(" "));
+/** @param {string} s */
+function adaptTokens(s) {
+  return [...s.matchAll(ADAPT_TOKEN)].map((m) => ({ t: m[0].toLowerCase().replace(/’/g, "'"), start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }));
+}
+/**
+ * Le parole della frase finale che il motore ha adattato, come intervalli dentro i segmenti di `fillSentence` (indice del segmento, inizio e fine in `v`).
+ * `kind`: articolo, preposizione (anche articolata) o concordanza (verbo, aggettivo, participio).
+ * @param {string} blackText @param {(string|null|undefined)[]} whitesIn @param {{t:string, v?:string}[]} [segs] i segmenti già calcolati, se ci sono
+ * @returns {{seg: number, start: number, end: number, kind: "articolo"|"preposizione"|"concordanza"}[]}
+ */
+export function adaptationMarks(blackText, whitesIn, segs = fillSentence(blackText, whitesIn)) {
+  const parts = blackText.split("____");
+  /** @type {string[]} */
+  const raw = [];
+  parts.forEach((p, i) => {
+    for (const x of adaptTokens(p)) raw.push(x.t);
+    const w = whitesIn[i];
+    if (i < parts.length - 1 && w != null) for (const x of adaptTokens(w)) raw.push(x.t);
+  });
+  const out = [];
+  /** @type {{t:string, seg:number, start:number, end:number}[]} */
+  const fin = [];
+  segs.forEach((x, seg) => { if ((x.t === "text" || x.t === "word") && x.v) for (const k of adaptTokens(x.v)) fin.push({ ...k, seg }); });
+  // Sottosequenza comune più lunga: le parole della frase finale che ne fanno parte erano già nella grezza.
+  const n = raw.length, m = fin.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i][j] = raw[i] === fin[j].t ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const same = new Set();
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (raw[i] === fin[j].t) { same.add(j); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
+    else j++;
+  }
+  fin.forEach((k, j) => {
+    if (same.has(j)) return;
+    const kind = ADAPT_ARTICLES.has(k.t) ? "articolo" : ADAPT_PREPOSITIONS.has(k.t) ? "preposizione" : "concordanza";
+    out.push({ seg: k.seg, start: k.start, end: k.end, kind });
+  });
+  return out;
+}
+
 // Spazi e carte bianche: quale tipo di risposta entra in ogni spazio della carta nera.
 // Dopo "che" entrano solo frasi; in inizio frase, dopo due punti o nelle liste entrano nomi, infiniti e frasi;
 // dopo una preposizione, un verbo o una congiunzione entrano quasi tutti; dopo un nome solo nomi.

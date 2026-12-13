@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -11,10 +12,19 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.View;
 import android.util.Base64;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -66,6 +76,153 @@ public class MainActivity extends Activity {
         public void openUrl(String url) {
             if (url == null || !url.startsWith("https://")) return;
             runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
+        }
+
+        // Copia un testo negli appunti (le segnalazioni delle frasi strane). Nella WebView la copia della pagina non è sempre permessa.
+        @JavascriptInterface
+        public boolean copyText(String testo) {
+            if (testo == null || testo.length() > 400_000) return false;
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("segnalazioni", testo));
+                } catch (Exception e) {
+                    avvisa("Non riesco a copiare negli appunti: " + dettaglio(e));
+                }
+            });
+            return true;
+        }
+
+        // Lettura ad alta voce. Le voci italiane del telefono come JSON: {"ready":bool,"failed":bool,"voices":[{"id","lang","local","quality"}]}.
+        // Il motore vocale parte la prima volta che lo si chiede; quando è pronto la pagina riceve window.onTtsReady().
+        @JavascriptInterface
+        public String ttsVoices() {
+            ttsAvvia();
+            return ttsElenco();
+        }
+
+        // Legge `testo` con la voce `voce` (nome della voce, vuoto = italiano di partenza), velocità e tono; `id` torna alla pagina negli eventi.
+        @JavascriptInterface
+        public void ttsSpeak(String testo, String voce, double velocita, double tono, String id) {
+            if (testo == null || testo.isEmpty()) return;
+            final String t = testo.length() > 3900 ? testo.substring(0, 3900) : testo;
+            final String sigla = id == null ? "" : id;
+            runOnUiThread(() -> ttsParla(t, voce, velocita, tono, sigla));
+        }
+
+        @JavascriptInterface
+        public void ttsStop() {
+            runOnUiThread(() -> { if (tts != null && ttsPronto) tts.stop(); });
+        }
+    }
+
+    // ---- Sintesi vocale (TextToSpeech): un solo motore per tutta l'app, creato alla prima richiesta.
+    private TextToSpeech tts;
+    private boolean ttsPronto;
+    private boolean ttsFallito;
+
+    private void evento(String js) {
+        if (web == null) return;
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
+    private void ttsEvento(String id, String ev) {
+        evento("window.onTtsEvent && window.onTtsEvent(" + JSONObject.quote(id) + "," + JSONObject.quote(ev) + ")");
+    }
+
+    private void ttsAvvia() {
+        if (tts != null || ttsFallito) return;
+        runOnUiThread(() -> {
+            if (tts != null || ttsFallito) return;
+            try {
+                tts = new TextToSpeech(this, stato -> {
+                    if (stato != TextToSpeech.SUCCESS || tts == null) {
+                        ttsFallito = true;
+                        evento("window.onTtsReady && window.onTtsReady()");
+                        return;
+                    }
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String id) { ttsEvento(id, "start"); }
+                        @Override public void onDone(String id) { ttsEvento(id, "done"); }
+                        @Override public void onStop(String id, boolean interrotta) { ttsEvento(id, "stop"); }
+                        @Override @SuppressWarnings("deprecation") public void onError(String id) { ttsEvento(id, "error"); }
+                    });
+                    ttsPronto = true;
+                    evento("window.onTtsReady && window.onTtsReady()");
+                });
+            } catch (Exception e) {
+                ttsFallito = true;
+            }
+        });
+    }
+
+    // Le voci installate che parlano italiano, in ordine fisso (così i numeri "Voce 1, Voce 2…" restano gli stessi).
+    private List<Voice> ttsVociItaliane() {
+        List<Voice> out = new ArrayList<>();
+        try {
+            Set<Voice> tutte = tts == null ? null : tts.getVoices();
+            if (tutte != null) {
+                for (Voice v : tutte) {
+                    if (v.getLocale() == null || !"it".equals(v.getLocale().getLanguage())) continue;
+                    if (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                    out.add(v);
+                }
+            }
+        } catch (Exception ignored) { /* il motore si è fermato: elenco vuoto */ }
+        Collections.sort(out, (a, b) -> a.getName().compareTo(b.getName()));
+        return out;
+    }
+
+    private String ttsElenco() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ready", ttsPronto);
+            o.put("failed", ttsFallito);
+            JSONArray voci = new JSONArray();
+            if (ttsPronto) {
+                for (Voice v : ttsVociItaliane()) {
+                    JSONObject j = new JSONObject();
+                    j.put("id", v.getName());
+                    j.put("lang", v.getLocale().toLanguageTag());
+                    j.put("local", !v.isNetworkConnectionRequired());
+                    j.put("quality", v.getQuality());
+                    voci.put(j);
+                }
+            }
+            o.put("voices", voci);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ready\":false,\"failed\":true,\"voices\":[]}";
+        }
+    }
+
+    private void ttsParla(String testo, String voce, double velocita, double tono, String id) {
+        if (!ttsPronto || tts == null) {
+            ttsEvento(id, "error");
+            avvisa(ttsFallito ? "Sul telefono non c'è nessun motore di sintesi vocale." : "La voce si sta ancora preparando: riprova tra un attimo.");
+            ttsAvvia();
+            return;
+        }
+        try {
+            Voice scelta = null;
+            if (voce != null && !voce.isEmpty()) {
+                for (Voice v : ttsVociItaliane()) if (v.getName().equals(voce)) { scelta = v; break; }
+            }
+            int esito = scelta != null ? tts.setVoice(scelta) : TextToSpeech.ERROR;
+            if (esito != TextToSpeech.SUCCESS) {
+                esito = tts.setLanguage(Locale.ITALIAN);
+                if (esito == TextToSpeech.LANG_MISSING_DATA || esito == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    ttsEvento(id, "error");
+                    avvisa("Manca la voce italiana: installala dalle impostazioni di sintesi vocale del telefono.");
+                    return;
+                }
+            }
+            tts.setSpeechRate((float) Math.max(0.5, Math.min(2.0, velocita)));
+            tts.setPitch((float) Math.max(0.5, Math.min(2.0, tono)));
+            if (tts.speak(testo, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) ttsEvento(id, "error");
+        } catch (Exception e) {
+            ttsEvento(id, "error");
+            avvisa("Non riesco a leggere ad alta voce: " + dettaglio(e));
         }
     }
 
@@ -188,8 +345,20 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
+    // In secondo piano la voce si ferma: non si legge a un telefono in tasca.
+    @Override
+    protected void onPause() {
+        if (tts != null && ttsPronto) tts.stop();
+        super.onPause();
+    }
+
     @Override
     protected void onDestroy() {
+        if (tts != null) {
+            try { tts.stop(); tts.shutdown(); } catch (Exception ignored) { /* già fermo */ }
+            tts = null;
+            ttsPronto = false;
+        }
         if (dlDone != null) {
             try { unregisterReceiver(dlDone); } catch (IllegalArgumentException ignored) { }
             dlDone = null;

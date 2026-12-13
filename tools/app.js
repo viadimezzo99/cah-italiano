@@ -15,7 +15,7 @@ const FONTS = {
   tecnico: { label: "Tecnico", css: '"IBM Plex Sans", system-ui, sans-serif' },
   fumetto: { label: "Fumetto", css: '"Permanent Marker", cursive' },
 };
-const DEFAULT_SETTINGS = { theme: "system", font: "moderno", textScale: 1, cardScale: 1, music: true, musicVol: 0.6, sfx: true, uiSfx: true, sfxVol: 1, vibration: true, motion: true };
+const DEFAULT_SETTINGS = { theme: "system", font: "moderno", textScale: 1, cardScale: 1, music: true, musicVol: 0.6, sfx: true, uiSfx: true, sfxVol: 1, vibration: true, motion: true, adaptFx: true };
 
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("cah-settings") || "{}") }; }
@@ -173,9 +173,47 @@ function updateBox() {
     el("button", { type: "button", class: "ghost", onclick: check }, "Controlla aggiornamenti"));
 }
 
+// Lettura ad alta voce: la voce, come leggere e una prova. Il pulsante «Leggi» sta sulle frasi che il Re sfoglia.
+function speechGroup() {
+  const head = el("span", { class: "label" }, "Lettura ad alta voce");
+  if (!Speech.available()) return el("div", { class: "group" }, head, el("p", { class: "hidden-msg" }, "Questo dispositivo non ha la sintesi vocale."));
+  const st = Speech.state();
+  const voices = Speech.voices();
+  const testing = Speech.speaking() === "prova";
+  const msg = !st.ready ? "Carico le voci del telefono…"
+    : st.failed ? "Sul telefono non c'è nessun motore di sintesi vocale."
+    : voices.length === 0 ? "Nessuna voce italiana installata: userà quella di sistema, se c'è."
+    : `${voices.length} ${voices.length === 1 ? "voce italiana" : "voci italiane"} sul dispositivo.`;
+  return el("div", { class: "group" }, head,
+    el("div", { class: "row" }, el("span", {}, "Voce"),
+      el("select", { class: "voice-select", "aria-label": "Voce per la lettura ad alta voce", onchange: (/** @type {Event} */ e) => Speech.setVoice(/** @type {HTMLSelectElement} */ (e.target).value) },
+        el("option", { value: "" }, "Predefinita"),
+        voices.map((v) => el("option", { value: v.id, selected: v.id === Speech.voice() }, v.label)))),
+    el("p", { class: "hidden-msg" }, msg),
+    el("div", { class: "seg", role: "group", "aria-label": "Come leggere" }, Object.entries(SPEECH_PROFILES).map(([k, pr]) =>
+      el("button", { type: "button", "aria-pressed": String(Speech.profile() === k), onclick: () => Speech.setProfile(k) }, pr.label))),
+    el("button", { type: "button", class: "ghost", onclick: () => { if (testing) Speech.stop(); else if (!Speech.speak("Il Re ha deciso: vince la risposta più strana.", "prova")) toast("La lettura ad alta voce non è disponibile", "warn"); } },
+      testing ? "Ferma" : "Prova la voce"));
+}
+
+// Le frasi segnalate durante le partite: quante sono, copiarle tutte, svuotarle.
+/** @param {() => void} rebuild */
+function reportsGroup(rebuild) {
+  const n = reportsCount();
+  return el("div", { class: "col", style: "gap:8px" },
+    el("div", { class: "row" }, el("span", {}, "Frasi strane segnalate"), el("span", { class: "status" }, String(n))),
+    el("p", { class: "hidden-msg" }, "La bandierina sulle frasi del Re ne salva una qui e la copia. Qui le copi tutte insieme, una per riga."),
+    el("div", { class: "row" },
+      el("button", { type: "button", class: "ghost", disabled: n === 0, onclick: () => copyText(reportsText(), `${n} ${n === 1 ? "segnalazione copiata" : "segnalazioni copiate"}`) }, "Copia tutte"),
+      el("button", { type: "button", class: "ghost danger", disabled: n === 0,
+        onclick: () => askConfirm(n === 1 ? "Svuotare la segnalazione?" : `Svuotare le ${n} segnalazioni?`, () => { reportsClear(); toast("Segnalazioni svuotate", "ok"); rebuild(); }, "Svuota") }, "Svuota")));
+}
+
 function openSettings() {
-  const close = () => { closeSheet(bg); };
+  const close = () => { offSpeech(); Speech.stop(); closeSheet(bg); };
   const set = (key, value) => { settings[key] = value; saveSettings(); applySettings(); rebuild(); };
+  // Le voci del telefono arrivano un attimo dopo l'apertura, e il pulsante «Prova» cambia mentre si parla: il foglio si rifà da solo.
+  const offSpeech = Speech.onChange(() => { if (bg?.isConnected) rebuild(); });
   const seg = (key, options) => el("div", { class: "seg" }, options.map(([v, label]) =>
     el("button", { type: "button", "aria-pressed": String(settings[key] === v), onclick: () => set(key, v) }, label)));
   const toggle = (key, label) => el("div", { class: "row" },
@@ -218,6 +256,11 @@ function openSettings() {
       toggle("vibration", "Vibrazione")),
     el("div", { class: "group" }, el("span", { class: "label" }, "Movimento"),
       toggle("motion", "Animazioni")),
+    speechGroup(),
+    el("div", { class: "group" }, el("span", { class: "label" }, "Frasi"),
+      toggle("adaptFx", "Evidenzia adattamenti grammaticali"),
+      el("p", { class: "hidden-msg" }, "Sperimentale: quando una frase compare, per un istante si illuminano le parole che il motore ha adattato (articoli, preposizioni, concordanze). Si vede con le animazioni attive."),
+      reportsGroup(rebuild)),
     el("div", { class: "group" }, el("span", { class: "label" }, `Aggiornamenti · versione ${APP_VERSION}`),
       updateBox()),
     el("button", { type: "button", class: "ghost", onclick: () => { settings = { ...DEFAULT_SETTINGS }; saveSettings(); applySettings(); rebuild(); } }, "Ripristina predefiniti"),
@@ -242,6 +285,8 @@ function still(key) {
 }
 
 function setup() {
+  stopSentenceSpeech();
+  magicSeen.clear();
   if (homeTab !== "rooms") stopRoomList();
   dropStrayFocus();   // nome o codice appena scritti: la tastiera si chiude prima che i campi spariscano
   game = null;
@@ -2278,6 +2323,8 @@ function sharedDecksBox(/** @type {any} */ st) {
 }
 
 async function copyText(text, okMsg, field = null) {
+  // Nell'app Android gli appunti li dà il telefono (la copia della pagina nella WebView non è sempre permessa).
+  try { if (window.AndroidBridge?.copyText && window.AndroidBridge.copyText(text)) { toast(okMsg, "ok"); return; } } catch { /* ripiego sotto */ }
   try { await navigator.clipboard.writeText(text); toast(okMsg, "ok"); return; } catch { /* ripiego sotto */ }
   const box = field ?? el("textarea", { readonly: "", style: "position:fixed;opacity:0;pointer-events:none" });
   if (!field) { box.value = text; document.body.append(box); }
@@ -3120,6 +3167,59 @@ function setJudgeView(i) {
   else if (game) game.peekTo(game.judge.id, i);
 }
 
+// ---- Strumenti sulla frase che il Re legge: «Leggi» (ad alta voce) e «Segnala» (frase strana, salvata nel telefono e copiata).
+const SPEAK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l5 4v-13l-5 4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.6 6.4a8 8 0 0 1 0 11.2"/></svg>';
+const STOP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.2"/></svg>';
+const FLAG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5" fill="currentColor" fill-opacity="0"/></svg>';
+/** La carta com'è nel mazzo: il jolly non ha un id fisso, vale quello che c'è scritto. @param {{id: string, text: string}} c */
+const reportCardId = (c) => (c.id === JOLLY ? "jolly:" + c.text : String(c.id));
+/** Si ferma la lettura di una frase (non quella di prova delle impostazioni). */
+function stopSentenceSpeech() { if (Speech.speaking()?.startsWith("frase:")) Speech.stop(); }
+/** @param {string} text @param {string} key */
+function toggleSay(text, key) {
+  if (Speech.speaking() === key) { Speech.stop(); return; }
+  if (!Speech.speak(text, key)) toast("La lettura ad alta voce non è disponibile su questo dispositivo", "warn");
+}
+/** I pulsanti «Leggi» si accendono mentre si parla e si spengono alla fine (senza ridisegnare la partita). */
+function syncSayButtons() {
+  const on = Speech.speaking();
+  document.querySelectorAll(".sl-btn.say").forEach((b) => {
+    const me = /** @type {HTMLElement} */ (b).dataset.say === on;
+    b.classList.toggle("on", me);
+    b.setAttribute("aria-pressed", String(me));
+    b.setAttribute("aria-label", me ? "Ferma la lettura" : "Leggi ad alta voce");
+    const lab = b.querySelector(".sl-lab");
+    if (lab) lab.textContent = me ? "Ferma" : "Leggi";
+  });
+}
+Speech.onChange(syncSayButtons);
+/** @param {HTMLElement} btn @param {{blackId: string, whiteIds: string[]}} rep @param {string} text */
+function flagSentence(btn, rep, text) {
+  const r = reportAdd({ ...rep, renderedText: text });
+  copyText(r.line, r.added ? "Frase segnalata e copiata" : "Era già segnalata: riga copiata di nuovo");
+  btn.classList.add("on", "sent");
+  setTimeout(() => btn.classList.remove("sent"), 1300);
+}
+/**
+ * Leggi + Segnala per una combinazione. `big`: sotto la carta, con le scritte; altrimenti due tondi sulla carta.
+ * @param {any} s stato pubblico @param {{id: string, text: string}[]} cards le risposte della combinazione @param {boolean} big
+ */
+function sentenceTools(s, cards, big) {
+  const text = sentencePlain(s.black.text, cards.map((c) => c.text));
+  const rep = { blackId: String(s.black.id), whiteIds: cards.map(reportCardId) };
+  const key = "frase:" + reportKey(rep);
+  const speaking = Speech.speaking() === key;
+  const say = Speech.available() ? el("button", { type: "button", class: "sl-btn say" + (speaking ? " on" : ""), "data-say": key, "aria-pressed": String(speaking),
+    "aria-label": speaking ? "Ferma la lettura" : "Leggi ad alta voce", title: "Leggi ad alta voce",
+    onclick: (/** @type {Event} */ e) => { e.stopPropagation(); toggleSay(text, key); } },
+    el("span", { class: "sl-ic ic-play" }, svgNode(SPEAK_SVG)), el("span", { class: "sl-ic ic-stop" }, svgNode(STOP_SVG)),
+    big ? el("span", { class: "sl-lab" }, speaking ? "Ferma" : "Leggi") : null) : null;
+  const flag = el("button", { type: "button", class: "sl-btn flag" + (reportHas(rep) ? " on" : ""), "aria-label": "Segnala frase strana", title: "Segnala frase strana",
+    onclick: (/** @type {Event} */ e) => { e.stopPropagation(); flagSentence(/** @type {HTMLElement} */ (e.currentTarget), rep, text); } },
+    el("span", { class: "sl-ic" }, svgNode(FLAG_SVG)), big ? el("span", { class: "sl-lab" }, "Segnala") : null);
+  return el("div", { class: "sl-tools" + (big ? " big" : "") }, say, flag);
+}
+
 // Le risposte in fila: le altre persone le vedono comparire mentre il Re le sfoglia, e poi quella scelta si evidenzia.
 // Combinazioni a grandezza di carta, affiancate: le vede il Re e, dopo "Vedi tutte", anche gli altri.
 function comboRow(s, selectedIdx, interactive, peekIdx = null) {
@@ -3148,6 +3248,9 @@ function comboRow(s, selectedIdx, interactive, peekIdx = null) {
           el("button", { type: "button", class: "cc-x", "aria-label": "Torna alle combinazioni", onclick: (e) => { e.stopPropagation(); setJudgeSel(null); Sound.play("pick"); render(); } }, "✕"),
           el("button", { type: "button", class: "cc-v", "aria-label": "Conferma questa risposta", onclick: (e) => { e.stopPropagation(); humanConfirmJudge(); } }, "✓"));
         card.append(ctrl);
+        // Sulla carta scelta anche «Leggi» e «Segnala», in alto a destra: il testo gira attorno a un segnaposto.
+        const blk = card.querySelector(".black"), txt = card.querySelector(".black .text");
+        if (blk && txt && r.cards) { blk.append(sentenceTools(s, r.cards, false)); txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" })); }
       }
       if (interactive) card.onclick = () => { if (selectedIdx === r.index) return; setJudgeSel(r.index); Sound.play("pick"); render(); };
       return card;
@@ -3196,6 +3299,50 @@ function previewWhites(s) {
   return out;
 }
 
+// ---- Magia del motore: le parole adattate (articolo, preposizione, concordanza) si illuminano per un attimo quando la frase compare.
+// Una frase si illumina una volta sola finché resta sullo schermo: se si ridisegna a metà, l'effetto continua da dove era; se esce di vista e torna, riparte.
+const MAGIC_MS = 1400;
+/** @type {Map<string, number>} */
+const magicSeen = new Map();       // frase → istante in cui è comparsa
+let magicUsed = new Set();         // le frasi disegnate in questo giro
+/** Da quanti millisecondi si vede questa frase; -1 se l'effetto è finito. @param {string} key */
+function magicAge(key) {
+  magicUsed.add(key);
+  const now = performance.now();
+  if (!magicSeen.has(key)) magicSeen.set(key, now);
+  const age = now - /** @type {number} */ (magicSeen.get(key));
+  return age < MAGIC_MS ? age : -1;
+}
+/** Dopo ogni disegno della partita: le frasi non più sullo schermo si dimenticano (così riparte l'effetto, se tornano). */
+function magicPrune() {
+  for (const k of [...magicSeen.keys()]) if (!magicUsed.has(k)) magicSeen.delete(k);
+  magicUsed = new Set();
+}
+const MAGIC_TITLES = { articolo: "Articolo adattato", preposizione: "Preposizione adattata", concordanza: "Concordanza adattata" };
+/**
+ * Il testo di un segmento con le parole adattate dentro un'etichetta che si illumina.
+ * @param {string} str il pezzo da disegnare @param {number} off dove comincia dentro il segmento
+ * @param {{start: number, end: number, kind: string}[]|undefined} marks gli intervalli dell'intero segmento @param {number} age da quanto si vede (ms), -1 = niente effetto
+ * @returns {string|(string|HTMLElement)[]}
+ */
+function markedText(str, off, marks, age) {
+  if (!marks || !marks.length || age < 0 || !str) return str;
+  const out = [];
+  let pos = 0;
+  for (const k of marks) {
+    const a = Math.max(k.start - off, 0), b = Math.min(k.end - off, str.length);
+    if (b <= a || a < pos) continue;
+    if (a > pos) out.push(str.slice(pos, a));
+    // Un ridisegno a metà: l'animazione riprende da dove era (ritardo negativo). Senza animazioni resta un'evidenziazione ferma per lo stesso tempo.
+    const n = el("span", { class: "adapt " + k.kind, title: MAGIC_TITLES[/** @type {keyof typeof MAGIC_TITLES} */ (k.kind)] ?? "", style: `animation-delay:${-Math.round(age)}ms` }, str.slice(a, b));
+    if (!motionOn()) { n.classList.add("hold"); setTimeout(() => n.classList.remove("hold"), Math.max(0, MAGIC_MS - age)); }
+    out.push(n);
+    pos = b;
+  }
+  if (pos < str.length) out.push(str.slice(pos));
+  return out;
+}
+
 /**
  * @param {any} s stato pubblico della partita
  * @param {string[]} whites testi da inserire negli spazi
@@ -3212,6 +3359,12 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
           turn ? turnTag(s, "turn-no") : null)));
   }
   const segs = fillSentence(s.black.text, whites);
+  // Magia del motore: le parole che il motore ha adattato si illuminano per un attimo (solo se l'impostazione è accesa).
+  const marks = settings.adaptFx ? adaptationMarks(s.black.text, whites, segs) : [];
+  /** @type {Map<number, {seg: number, start: number, end: number, kind: string}[]>} */
+  const markBySeg = new Map();
+  for (const m of marks) markBySeg.set(m.seg, [...(markBySeg.get(m.seg) ?? []), { ...m }]);
+  const magicMs = marks.length ? magicAge(s.black.text + "\u0001" + whites.join("\u0001")) : -1;
   // La virgoletta che apre una citazione ("«") sta con la risposta: non resta sola in fondo alla riga.
   /** @type {Map<number, string>} */
   const openQuote = new Map();
@@ -3223,7 +3376,7 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
   let k = 0;
   let wi = -1;
   const nodes = segs.map((x, idx) => {
-    if (x.t === "text") return x.v;
+    if (x.t === "text") return markedText(x.v, 0, markBySeg.get(idx), magicMs);
     if (x.t === "word") {
       wi += 1;
       // Il jolly non passa dalla grammatica: quello che scrivi resta com'è.
@@ -3234,11 +3387,15 @@ function blackCard(s, whites, { canPlay, label, slam, jollyAt = -1, turn = false
       // Il punto (o la virgola) che segue la risposta resta attaccato all'ultima parola: non va mai a capo da solo.
       const next = segs[idx + 1];
       const punct = next && next.t === "text" ? (next.v.match(/^[.,;:!?»”]+/) || [""])[0] : "";
-      if (punct && next.t === "text") { next.v = next.v.slice(punct.length); }
+      if (punct && next.t === "text") {
+        next.v = next.v.slice(punct.length);
+        for (const k of markBySeg.get(idx + 1) ?? []) { k.start -= punct.length; k.end -= punct.length; }   // le parole evidenziate dopo il punto scalano con il testo
+      }
       const m = x.v.match(/^(.*?)(\S+)$/s);
       const body = m ? m[1] : "";
       const last = (m ? m[2] : x.v) + punct;
-      return el("span", { class: "word" + (fresh ? " fresh" : "") }, openQuote.get(idx) ?? "", body, el("span", { class: "nw" }, last));
+      const wm = markBySeg.get(idx);
+      return el("span", { class: "word" + (fresh ? " fresh" : "") }, openQuote.get(idx) ?? "", markedText(body, 0, wm, magicMs), el("span", { class: "nw" }, markedText(last, body.length, wm, magicMs)));
     }
     return el("span", { class: canPlay ? "slot lit" : "slot" }, "_____");
   });
@@ -3710,6 +3867,7 @@ function render() {
       const r = s.reveal[judgeView];
       mainCard = blackCard(s, r.cards.map((c) => c.text), { label: `Combinazione ${judgeView + 1} di ${total}`, turn: true });
       note = el("p", { class: "hidden-msg" }, "Leggi tutte le combinazioni. Non sai chi le ha giocate.");
+      extraRow = sentenceTools(s, r.cards, true);
       actions = el("div", { class: "judge-nav" },
         el("button", { type: "button", disabled: judgeView === 0, onclick: () => { setJudgeView(judgeView - 1); render(); } }, "← Precedente"),
         judgeView < total - 1
@@ -3896,6 +4054,10 @@ function render() {
   if (!online && s.phase === "roundEnd") {
     app.querySelector(".game")?.addEventListener("click", () => { if (game && game.phase === "roundEnd") nextRound(); }, { once: true });
   }
+  magicPrune();
+  // La frase che si stava leggendo non è più sullo schermo (altra combinazione, scelta fatta, nuovo turno): la voce si ferma.
+  const reading = Speech.speaking();
+  if (reading?.startsWith("frase:") && ![...app.querySelectorAll(".sl-btn.say")].some((b) => /** @type {HTMLElement} */ (b).dataset.say === reading)) Speech.stop();
 }
 
 // Animazione della carta vincente: una copia fissa sopra tutto scende fino al segnaposto sotto il vincitore.
@@ -3914,6 +4076,7 @@ function shrinkWinner(total, from = null) {
   const dy = t.top + t.height / 2 - (a.top + a.height / 2);
   const ghost = src.cloneNode(true);
   /** @type {HTMLElement} */ (ghost).querySelector(".twist")?.remove();   // l'icona del round speciale non vola con la carta
+  ghost.querySelectorAll(".sl-tools, .sl-gap").forEach((n) => n.remove());   // «Leggi» e «Segnala» restano sulla carta del Re, non volano
   ghost.classList.add("shrink-ghost");
   ghost.removeAttribute("style");
   Object.assign(ghost.style, {

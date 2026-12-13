@@ -29,6 +29,7 @@ declare global {
   const governedPrep: typeof Agree.governedPrep;
   const fillSentence: typeof Agree.fillSentence;
   const sentencePlain: typeof Agree.sentencePlain;
+  const adaptationMarks: typeof Agree.adaptationMarks;
   const ALL_FAMILIES: typeof Agree.ALL_FAMILIES;
   const NOUN_FAMILIES: typeof Agree.NOUN_FAMILIES;
   const acceptsAt: typeof Agree.acceptsAt;
@@ -60,6 +61,10 @@ declare global {
     AndroidBridge?: any;
     /** Errori nativi segnalati dall'app Android. */
     onNativeError?: (message: string) => void;
+    /** Lettura ad alta voce: il motore vocale del telefono è pronto (arrivano le voci). */
+    onTtsReady?: () => void;
+    /** Lettura ad alta voce: una frase è finita o si è interrotta (`id` è quello dato a ttsSpeak). */
+    onTtsEvent?: (id: string, event: string) => void;
     /** Tasto Indietro di Android: la pagina risponde true se se ne è occupata (chiude un foglio, apre "Partita in corso"). */
     onNativeBack?: () => boolean;
     firebase?: any;

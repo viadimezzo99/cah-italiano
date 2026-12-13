@@ -11,6 +11,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 - `test/game.test.js` — test delle regole.
 - `tools/play_local.js` — partita da terminale tra 4 bot.
 - `tools/goals.js` — obiettivi, premi e scheda allenatore (logica pura, vedi «Obiettivi, scheda allenatore e statistiche»).
+- `tools/speech.js` — lettura ad alta voce; `tools/reports.js` — «Segnala frase strana» (vedi «Lettura ad alta voce, Magia del motore e segnalazioni»).
 
 ## Comandi
 
@@ -27,7 +28,7 @@ Il codice resta JavaScript: nessuna compilazione, l'app non cambia. TypeScript l
 e segnala gli errori prima che arrivino nell'app (nomi sbagliati, argomenti mancanti, valori che possono essere null).
 
 - `tsconfig.json` — motore (`src/`) e server: controllo anche dei valori null.
-- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `share.js`, `audio.js`, `spell.js`), che nel file finale
+- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `share.js`, `speech.js`, `reports.js`, `audio.js`, `spell.js`), che nel file finale
   condividono lo stesso spazio di nomi.
 - `types/` — forme condivise (carte, partita, lessico) e nomi globali della pagina.
 
@@ -204,6 +205,32 @@ Un giro guidato dell'app (60 passi): prima la partita di prova, poi tutte le alt
 - **Come parte**: Android: `AndroidBridge.shareImage(base64Png, nome)` scrive il file nella cache e apre il menu di condivisione del telefono; il file lo serve
   `ImmaginiProvider` (un `ContentProvider` minimo, in sola lettura, solo la cartella `condividi` della cache, senza librerie aggiuntive). Browser: condivisione
   dei file del browser se c'è, altrimenti si scarica il PNG.
+
+## Lettura ad alta voce, Magia del motore e segnalazioni
+
+Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). Tutti stanno sulla frase completata, quella di `sentencePlain`.
+
+**Lettura ad alta voce** (`tools/speech.js`, provato da `test/speech.test.js`).
+- **Dove**: il Re che sfoglia ha sotto la carta **«Leggi»** (diventa **«Ferma»** mentre parla). Con «Vedi tutte» il pulsante sta sulla carta scelta, in alto a destra (tondo con l'altoparlante, il testo gira attorno).
+  Cambiando combinazione, scegliendo o cominciando un nuovo turno la lettura si ferma da sola. Nelle Impostazioni, gruppo **«Lettura ad alta voce»**: elenco delle voci italiane del dispositivo, tre modi di leggere
+  (**Normale** 1,00/1,00, **Seria TG** velocità 0,93 e tono 0,85, **Veloce** velocità 1,25 e tono 1,05) e «Prova la voce». Voce e modo restano in `localStorage` (`cah-speech`); una voce che su questo telefono non c'è più si ignora e si usa quella di partenza.
+- **Su Android** parla `TextToSpeech` con l'italiano (`Locale.ITALIAN`), tramite `AndroidBridge`: `ttsVoices()` (JSON `{ready, failed, voices:[{id, lang, local, quality}]}`; il motore parte alla prima richiesta e, quando è pronto, il Java chiama `window.onTtsReady()`),
+  `ttsSpeak(testo, voce, velocità, tono, id)` e `ttsStop()`; la fine di ogni frase torna con `window.onTtsEvent(id, "done" | "stop" | "error")`. Se manca la voce italiana compare un avviso (`onNativeError`). Il manifesto dichiara `<queries>` per `TTS_SERVICE`:
+  da Android 11 senza quello i motori vocali installati non si vedono. In secondo piano la voce si ferma (`onPause`) e si libera alla chiusura.
+- **Nel browser** (e senza ponte) parla `speechSynthesis` con le voci `it-*`; dove non c'è nessuna sintesi il pulsante non compare.
+
+**Magia del motore** (sperimentale, `adaptationMarks` in `src/agreement.js`, provato da `test/adaptations.test.js`).
+- Si confronta la frase finale con quella «grezza» (carta nera e bianche come sono scritte, parola per parola, maiuscole e punteggiatura a parte): ogni parola della frase finale che nella grezza non c'era è un adattamento —
+  articolo («un», «dei»), preposizione articolata («al», «nella»), concordanza (verbo, participio, aggettivo), elisione e «d» eufonica. I nomi propri e le frasi già giuste non si illuminano.
+- Quando la frase compare, quelle parole si illuminano in arancione per circa 1,4 secondi (classe `adapt` con `adapt-glow`, in `tools/design-v2.css`). Una frase si illumina una volta sola finché resta sullo schermo (se la partita si ridisegna a metà,
+  l'effetto continua da dove era); se esce di vista e torna, riparte. Vale per ogni carta nera con le risposte dentro, anche nell'anteprima di chi sceglie.
+- **Impostazioni → Frasi → «Evidenzia adattamenti grammaticali»**: attivo di default, per provarlo (`settings.adaptFx`). Con le animazioni spente l'evidenziazione resta ferma per lo stesso tempo.
+
+**Segnala frase strana** (`tools/reports.js`, provato da `test/reports.test.js`).
+- Sulla frase del Re, accanto a «Leggi», c'è una **bandierina**. Un tocco salva `{ blackId, whiteIds, renderedText, date }` in `localStorage` (`cah-reports`, al massimo 500, le più vecchie si perdono) e copia **la riga** negli appunti
+  (una riga di JSON; su Android passa da `AndroidBridge.copyText`, perché la copia della pagina nella WebView non è sempre permessa). La stessa combinazione (stessa nera, stesse bianche nello stesso ordine) non si salva due volte:
+  il tocco copia di nuovo la riga e lo dice. La bandierina resta piena se la combinazione è già segnalata; il jolly ha come id `jolly:<testo>`.
+- **Impostazioni → Frasi → «Frasi strane segnalate»**: il numero, **«Copia tutte»** (una riga per segnalazione) e **«Svuota»** (con conferma).
 
 ## Round speciali
 
