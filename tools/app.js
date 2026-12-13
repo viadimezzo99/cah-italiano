@@ -1528,6 +1528,7 @@ function start(over = null) {
       : "I mazzi scelti non hanno carte bianche: attiva il mazzo base o aggiungi delle carte bianche.", "warn");
     return;
   }
+  warnCustomCut(activeCustom());
   localGameSeq++;
   botsScheduled = null;
   wins = [];
@@ -1698,22 +1699,20 @@ const deckFor = () => {
 };
 
 // Testi, categorie e umorismo: la stanza li ripulisce di nuovo prima di usarli.
-// Il messaggio di avvio sta in un frame da 64 KB: se le carte sono troppe, se ne tengono meno.
-const CUSTOM_BUDGET = 56 * 1024;
+// In una stanza entrano al massimo 2000 carte personali (CUSTOM_MAX_WHITE + CUSTOM_MAX_BLACK, in game.js): se sono di più, le ultime restano fuori.
 function customPayload() {
   const a = activeCustom();
   const p = {
-    white: a.white.map((c) => ({ text: c.text, cat: c.cat, ...(typeof c.hum === "string" ? { hum: c.hum } : {}) })),
-    black: a.black.map((c) => ({ text: c.text, cat: c.cat })),
+    white: a.white.slice(0, CUSTOM_MAX_WHITE).map((c) => ({ text: c.text, cat: c.cat, ...(typeof c.hum === "string" ? { hum: c.hum } : {}) })),
+    black: a.black.slice(0, CUSTOM_MAX_BLACK).map((c) => ({ text: c.text, cat: c.cat })),
   };
-  const size = () => new TextEncoder().encode(JSON.stringify(p)).length;
-  let cut = false;
-  while (size() > CUSTOM_BUDGET && (p.white.length || p.black.length)) {
-    cut = true;
-    if (p.white.length > p.black.length) p.white.pop(); else p.black.pop();
-  }
-  if (cut) toast("Troppe carte personali: per la partita ne entrano solo alcune", "info");
+  warnCustomCut(a);
   return p;
+}
+// Avvisa quando le carte personali scelte superano il tetto della stanza (online e in locale).
+function warnCustomCut(a) {
+  const out = Math.max(0, a.white.length - CUSTOM_MAX_WHITE) + Math.max(0, a.black.length - CUSTOM_MAX_BLACK);
+  if (out > 0) toast(`Troppe carte personali: ne entrano ${CUSTOM_MAX_WHITE + CUSTOM_MAX_BLACK} (${CUSTOM_MAX_WHITE} bianche e ${CUSTOM_MAX_BLACK} nere), ${out} restano fuori`, "info");
 }
 
 function allCards() {
@@ -2033,7 +2032,7 @@ function deckMenu(dk, deckId) {
 const DECK_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const DECK_CODE_LEN = 6;
 const DECK_SHARE_DAYS = 14;
-const DECK_SHARE_MAX = 1500;
+const DECK_SHARE_MAX = CUSTOM_MAX_WHITE + CUSTOM_MAX_BLACK;
 const SENT_KEY = "cah-decks-sent";
 // Oltre questa lunghezza un messaggio di testo rischia di essere tagliato o rifiutato.
 const LONG_TEXT = 3500;

@@ -444,6 +444,12 @@ Chi non è l'ospite vede in sala d'attesa **«Mazzi dell'ospite»** con **«Salv
 La lista segue l'ospite: se accende o spegne un mazzo, o ne cambia le carte, i codici si aggiornano; quando spegne l'opzione, spegne il mazzo o chiude la stanza i codici si **ritirano** (smettono di funzionare).
 Se il servizio dei codici non è disponibile l'app lo dice e la condivisione si spegne. Prove: `test/room_share.test.js`.
 
+### Tetto delle carte personali: 2000 per stanza
+
+In una partita (locale o online) entrano al massimo **2000 carte personali: 1500 bianche e 500 nere** (`CUSTOM_MAX_WHITE` e `CUSTOM_MAX_BLACK` in `src/game.js`, applicati da `sanitizeCustom`; il mazzo base non conta).
+Se i mazzi accesi ne hanno di più, l'app lo dice all'avvio («Troppe carte personali: ne entrano 2000 (1500 bianche e 500 nere), N restano fuori») e restano fuori le ultime.
+Lo stesso numero vale per un mazzo condiviso con un codice (`DECK_SHARE_MAX`). Prima il tetto era 1000 + 300 e, online, c'era in più un taglio a 56 KB: era un avanzo del vecchio server a WebSocket (frame da 64 KB), perché oggi il messaggio di avvio non viaggia in rete e la fotografia della stanza con 2000 carte pesa circa 200 KB. Prove: `test/custom_limit.test.js`.
+
 ## Decisioni aperte
 
 - Punteggio per la vittoria: le regole non lo fissano; ora è 8 di default, configurabile.

@@ -837,9 +837,9 @@ export class Game {
 const BLANK = "____";
 
 /** Pulisce le carte personali: testo corto, nere con 1–3 spazi, id nuovi e sicuri. */
-// Tetti per le carte personali di una partita: il messaggio di avvio non deve superare il limite dei frame (64 KB).
-export const CUSTOM_MAX_WHITE = 1000;
-export const CUSTOM_MAX_BLACK = 300;
+// Tetti per le carte personali di una stanza: 2000 in tutto, 1500 bianche e 500 nere (le altre restano fuori dalla partita).
+export const CUSTOM_MAX_WHITE = 1500;
+export const CUSTOM_MAX_BLACK = 500;
 
 export function sanitizeCustom(c) {
   const clean = (x) => String(x?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
