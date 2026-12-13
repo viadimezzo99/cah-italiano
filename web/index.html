@@ -1963,6 +1963,25 @@ function matchMirror(s, c) {
   return s[0] === s[0].toUpperCase() && s[0] !== s[0].toLowerCase() ? c[0].toUpperCase() + c.slice(1) : c;
 }
 
+/** Titoli religiosi che il nome proprio porta con la maiuscola e senza articolo: «a Papa Francesco», «è Madre Teresa», «con Don Matteo». */
+const SACRED_TITLE = /^(papa|madre|padre|don|san|sant|santa|suor|frate|fra|monsignor)$/;
+
+/** Parole che il lessico non conosce ma che nel mazzo sono nomi comuni (plurali), non persone. */
+const COMMON_UNKNOWN = new Set(["skibidiboppi"]);
+
+/** Parola sola con la maiuscola che il lessico non conosce affatto ("Totti", "Maradona", "Giuseppe"): è un nome proprio.
+ *  Nelle bianche la prima lettera è sempre maiuscola, quindi da sola non dice nulla; lo dice la parola ignota (come per «il Grinch»).
+ *  @param {string} word */
+function isUnknownCapital(word) {
+  const w = word.replace(/[.!?,;:]+$/, "");
+  if (!/^\p{Lu}\p{Ll}{2,}$/u.test(w)) return false;
+  const low = w.toLowerCase();
+  if (LEX_DB[low] || UD_NOMI_DB[low] || VERBS3_DB[low] || formIndex().has(normTok(low))) return false;
+  // Popoli e tribù già trattati come plurali ("Amish", "Hipster") e parole inventate che sono nomi comuni plurali ("Skibidiboppi").
+  if (PLURAL_BY_DEFAULT.has(low) || COMMON_UNKNOWN.has(low)) return false;
+  return !isInfinitiveWord(w) && !readings(low, "N").size && !readings(low, "A").size;
+}
+
 // Nome proprio: "Lady Gaga", "Pac-Man", "Bruno Vespa". Non prende articolo.
 function isProperName(text) {
   const words = text.trim().replace(/[.!?]+$/, "").split(/\s+/);
@@ -1971,10 +1990,10 @@ function isProperName(text) {
   if (isInfinitiveWord(w0)) return false;
   if (words.length > 1 && /^\p{Lu}/u.test(w0) && /^\p{Lu}/u.test(words[1])) {
     const low0 = w0.replace(/[^\p{L}]/gu, "").toLowerCase();
-    return PROPER_OVERRIDE.has(low0) || !readings(low0, "N").size;
+    return PROPER_OVERRIDE.has(low0) || SACRED_TITLE.test(low0) || !readings(low0, "N").size;
   }
   if (/-/.test(w0) && /^\p{Lu}/u.test(w0)) return !isCommonHyphenated(w0);
-  return PROPER_OVERRIDE.has(w0.replace(/[^\p{L}]/gu, "").toLowerCase());
+  return PROPER_OVERRIDE.has(w0.replace(/[^\p{L}]/gu, "").toLowerCase()) || (words.length === 1 && isUnknownCapital(w0));
 }
 
 /** Dopo l'articolo la maiuscola non è di inizio frase: una parola che il lessico non conosce ("il Grinch", "i Rhapsody of Fire", "un Liquidator")
@@ -2044,6 +2063,8 @@ function lowerTitleCase(text) {
     if (prev >= 0 && core.length > 2 && /^\p{Lu}/u.test(core) && !/^\p{Lu}+$/u.test(core) && !core.includes("-") && !nextCap && /[aeio]$/i.test(core)) {
       const low = core.toLowerCase();
       const pCore = parts[prev].replace(/[^\p{L}'-]/gu, "").toLowerCase();
+      // «Padre Pio», «Madre Teresa»: il titolo religioso fa un nome proprio solo con ciò che segue, «Pio» non è l'aggettivo.
+      if (prev === 0 && SACRED_TITLE.test(pCore) && /^\p{Lu}/u.test(parts[prev])) { prev = k; continue; }
       const pNoun = readings(pCore, "N");
       const pCommon = pNoun.size > 0 && (prev === 0 || /^\p{Ll}/u.test(parts[prev]));
       const ar = readings(low, "A"), nr = readings(low, "N");
@@ -2078,6 +2099,7 @@ function lowerIfMidSentence(text) {
   if (twoCaps) return text;
   // Nomi propri riconosciuti anche a una parola, o con trattino ("Pac-Man"): restano con la maiuscola.
   if (PROPER_OVERRIDE.has(words[0].replace(/[^\p{L}]/gu, "").toLowerCase())) return text;
+  if (words.length === 1 && isUnknownCapital(words[0])) return text;
   if (/-/.test(words[0]) && /^\p{Lu}/u.test(words[0]) && !isCommonHyphenated(words[0])) return text;
   const lowered = text.charAt(0).toLowerCase() + text.slice(1);
   // "Lecca-Lecca" -> "lecca-lecca": anche la parte dopo il trattino torna minuscola.
@@ -2128,6 +2150,8 @@ function nounOf(text) {
   if (/^(il|lo|la|l'|i|gli|le|un|uno|una|un'|del|della|dell'|dei|degli|delle|al|alla|all'|ai|agli|alle)\b/i.test(clean)) return null;
   const words = clean.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/);
   if (PROPER_OVERRIDE.has(words[0].toLowerCase()) && /^\p{Lu}/u.test(words[0])) return null;   // "Dio", "Hulk": nomi propri
+  if (words.length === 1 && isUnknownCapital(words[0])) return null;   // "Totti", "Maradona": parola ignota con la maiuscola
+  if (words.length > 1 && /^\p{Lu}/u.test(words[0]) && /^\p{Lu}/u.test(words[1]) && SACRED_TITLE.test(words[0].toLowerCase())) return null;   // "Papa Francesco", "Madre Teresa"
   // Parola singola annotata come nome nei corpora ("potere"): è un nome anche se ha l'aspetto di un infinito.
   if (words.length === 1 && UD_NOMI_DB[words[0].toLowerCase()]) {
     const best = Object.entries(UD_NOMI_DB[words[0].toLowerCase()]).sort((a, b) => b[1] - a[1])[0][0];
@@ -2719,7 +2743,7 @@ function phaseNounAgreement(st, sl) {
   }
   // Parentela o titolo + nome proprio ("Zia Franca", "Dottor Rossi"): è un nome proprio, quindi nessun articolo davanti, solo la preposizione ("con zia Franca", "a zia Franca").
   // Il nome dopo il titolo non si accorda ("dottor Rossi", non "dottor Rosso").
-  const titled = !hasArt && TITLE_NAME.test(stripped);
+  const titled = !hasArt && (TITLE_NAME.test(stripped) || SACRED_NAME.test(stripped));
   const flexed = titled ? stripped : inflectPhrase(stripped, cue ?? own.n, own.g ?? undefined) ?? stripped;
   const artWord = hasArt ? sl.white.trim().match(artRe)[1].trim().toLowerCase() : "";
   const kind = hasArt ? (/^(il|lo|la|l'|i|gli|le)$/.test(artWord) ? "def" : "indef") : null;
@@ -2792,6 +2816,8 @@ const BARE_DI_HEAD = /^(ripien[oaie]|pien[oaie]|pizzico|po'|poco|mare|sacco|mucc
 const MEASURE_DI_HEAD = /^(pizzico|spruzzat[ae]|manciata|spolverata|goccia|gocci[ao]|goccio|sorso|filo|fiotto|rivolo|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|dose|strato|bicchiere|tazza|mucchio|sacco|cumulo|montagna|valanga|nuvola)$/iu;
 // Cartello: «Vietato ____», «Proibita ____»: il participio davanti alla risposta ne prende genere e numero, e la risposta vuole il determinativo.
 const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)|dottor(?:e|essa)?|signor(?:a)?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
+/** Titolo religioso con la maiuscola + nome ("Padre Pio", "Madre Teresa", "San Francesco"): nome proprio intero, non si accorda nulla ("Pio" non è l'aggettivo). */
+const SACRED_NAME = /^(?:Papa|Madre|Padre|Don|San|Sant|Santa|Suor|Frate|Fra|Monsignor)\s+\p{Lu}\p{L}+/u;
 const SIGN_PARTICIPLE = /(^|[\s«“"(])(vietat|proibit|consentit|permess|ammess)([oaie])(\s*)$/i;
 const POSSESSIVE_OR_DEMONSTRATIVE = /^(mi[oa]|mie|miei|tu[oa]|tue|tuoi|su[oa]|sue|suoi|nostr[oaie]|vostr[oaie]|loro|quest[oaie]|quell[oaie]|quegli|quei|quel|quello|codest[oaie])$/iu;
 function phaseGovernPreposition(st, sl) {
@@ -6002,7 +6028,7 @@ function applySettings() {
 }
 
 // Aggiornamento dal repository: legge l'ultima release e offre la nuova APK.
-const APP_VERSION = "0.2.72";
+const APP_VERSION = "0.2.73";
 const UPDATE_API = "https://api.github.com/repos/viadimezzo99/cah-italiano/releases/latest";
 const isNewer = (a, b) => {
   const x = a.split(".").map(Number), y = b.split(".").map(Number);
