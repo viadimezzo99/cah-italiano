@@ -19,9 +19,9 @@ FACES = {
     "patata": (156, 68, 104),
     "pinguino": (163, 125, 96),
     "sigaretta": (115, 82, 130),
-    "burro": (145, 80, 138),
-    "formaggio": (158, 82, 130),
-    "anguria": (157, 85, 130),
+    "olio": (122, 92, 150),
+    "gameboy": (123, 82, 148),
+    "bomba": (146, 84, 140),
 }
 MEMORY = {"gatto", "cactus", "patata", "pinguino"}
 

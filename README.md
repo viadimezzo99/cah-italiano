@@ -73,12 +73,16 @@ originali, scritte dal genere e non copiate da pagine o post.
 
 I primi quattro sono personaggi del Memory (`tools/memory`); gli altri sono illustrazioni in `tools/avatars/src`, ritagliate dallo sfondo
 e portate nello stesso formato (280x400) da `tools/avatars/make_avatars.py` (serve rembg). `order.json` dà l'ordine nel selettore (la griglia a tondi del profilo e dei bot).
+Le illustrazioni su **fondo nero uniforme** (olio, gameboy, bomba: `FLAT_BG` nello script) si ritagliano riempiendo lo sfondo dal bordo (`cut_out_flat`) invece che con il modello: sul nero
+il modello rende semitrasparenti le parti scure (una felpa nera, una scarpa verde scuro). Il volto per le schede dei giocatori si regola in `make_faces.py` (centro e lato del quadrato).
+**Lo slot conta**: l'avatar di un profilo è un indice, quindi un nuovo personaggio che ne sostituisce un altro prende lo stesso posto in `order.json` e in `PERSONAS` (`src/humor.js`): chi aveva
+il vecchio avatar si ritrova il nuovo, con il suo umorismo.
 
 ## Bot e umorismo
 
 Ogni avatar è un personaggio con un tipo di umorismo diverso (`src/humor.js`): il Gatto **forbito**, il Cactus **satirico**, la Patata **ignorante**,
-il Pinguino **assurdo**, la Sigaretta **scorretta**, il Burro **sessuale**, il Formaggio **nerd**, l'Anguria **nera** (cupo). Un bot ha l'umorismo del
-personaggio del suo avatar e, di default, ne porta il nome (Micio, Spina, Tino, Pingo, Fumo, Burrino, Gorgo, Melo).
+il Pinguino **assurdo**, la Sigaretta **scorretta**, l'Olio da Rave **sessuale**, il Game Boy **nerd**, la Bomba Atomica **nera** (cupo). Un bot ha l'umorismo del
+personaggio del suo avatar e, di default, ne porta il nome (Micio, Spina, Tino, Pingo, Fumo, Unto, Pixel, Boom).
 Le carte bianche hanno un'etichetta `hum` in `data/cards.json` (da una a quattro lettere: `i` `f` `s` `c` `a` `x` `t` `n`, la prima è il tipo principale):
 la tabella si modifica in `tools/humor/tags_raw.txt` e si riapplica con `python3 tools/humor/merge_tags.py`.
 Le carte scritte dai giocatori si etichettano nel foglio della carta ("Umorismo · per i bot": Auto, oppure uno o più degli otto tipi, il primo scelto

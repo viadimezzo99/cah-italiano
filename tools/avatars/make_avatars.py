@@ -20,10 +20,13 @@ W, H = 280, 400
 # nome -> riquadro (sinistra, alto, destra, basso) dentro la cornice dell'illustrazione originale
 AVATARS = {
     "sigaretta": (30, 30, 657, 994),
-    "burro": (326, 32, 700, 524),
-    "formaggio": (30, 30, 658, 994),
-    "anguria": (30, 30, 658, 994),
+    "olio": (40, 40, 792, 1210),
+    "gameboy": (40, 40, 792, 1210),
+    "bomba": (40, 40, 792, 1210),
 }
+# Illustrazioni su fondo nero uniforme: il personaggio si ritaglia riempiendo lo sfondo dal bordo (cut_out_flat). Il modello (cut_out)
+# perderebbe le parti scure (una felpa nera, una scarpa verde scuro) perché sul nero diventano semitrasparenti.
+FLAT_BG = {"olio", "gameboy", "bomba"}
 
 
 def cut_out(img):
@@ -44,6 +47,32 @@ def cut_out(img):
     rgba = np.asarray(out).copy()
     rgba[..., 3] = np.where(keep > 0, rgba[..., 3], 0)
     return Image.fromarray(rgba, "RGBA")
+
+
+def cut_out_flat(img, tol=14, open_k=7):
+    """Il personaggio su fondo nero uniforme: lo sfondo è la zona quasi nera raggiungibile dal bordo (i fili sottili che la collegano
+    all'interno si spezzano con un'apertura), tutto il resto è personaggio; le zone scure chiuse dal contorno (felpa, scarpe) restano piene."""
+    px = np.asarray(img).astype(int)
+    strip = np.concatenate([px[10:18].reshape(-1, 3), px[-18:-10].reshape(-1, 3), px[:, 10:18].reshape(-1, 3), px[:, -18:-10].reshape(-1, 3)])
+    bg = np.median(strip, axis=0)
+    near = (np.abs(px - bg).max(axis=2) < tol).astype(np.uint8)
+    near = cv2.morphologyEx(near, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (open_k, open_k)))
+    _, lab = cv2.connectedComponents(near, connectivity=4)
+    seeds = [v for v in np.unique(np.concatenate([lab[12], lab[-12], lab[:, 12], lab[:, -12]])) if v != 0]
+    solid = (~np.isin(lab, seeds)).astype(np.uint8)
+    n, lab2, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=8)
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    keep = np.zeros_like(solid)
+    for k, area in enumerate(areas, start=1):
+        if area >= 0.02 * areas.max():      # via i frammenti (gli angoli crema della cornice)
+            keep[lab2 == k] = 1
+    keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    h, w = keep.shape
+    outside = (1 - keep).astype(np.uint8)
+    cv2.floodFill(outside, np.zeros((h + 2, w + 2), np.uint8), (0, 0), 2)
+    keep = (outside != 2).astype(np.uint8)  # buchi interni riempiti
+    alpha = cv2.GaussianBlur((keep * 255).astype(np.uint8), (0, 0), 1.0)
+    return Image.fromarray(np.dstack([np.asarray(img), alpha]), "RGBA")
 
 
 def fit(img, margin_x=14, top=16, bottom=22, scale=2):
@@ -71,7 +100,7 @@ def main(names):
     (ROOT / "cut").mkdir(exist_ok=True)
     for n in names:
         src = Image.open(ROOT / "src" / f"{n}.webp").convert("RGB").crop(AVATARS[n])
-        cut = fit(cut_out(src))
+        cut = fit(cut_out_flat(src) if n in FLAT_BG else cut_out(src))
         cut.save(ROOT / "cut" / f"{n}.png", optimize=True)
         card_bg(cut).save(ROOT / f"{n}.jpg", quality=88, optimize=True)
         print("ok", n)

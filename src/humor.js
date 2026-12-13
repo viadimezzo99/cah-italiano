@@ -32,12 +32,12 @@ export const PERSONAS = [
     testo: "Ride prima che la frase sia finita, di solito per un motivo che non esiste. Più la scena è senza senso, tra pinguini in tinello e pizze surgelate in ascensore, più è contento." },
   { nome: "La Sigaretta", breve: "Fumo", humor: "scorretto",
     testo: "Giacca di jeans e nessun filtro. Dice quello che non si dovrebbe dire, con un sorriso che lo rende peggio: ride di ciò su cui di solito si abbassa la voce." },
-  { nome: "Il Burro", breve: "Burrino", humor: "sessuale",
-    testo: "Si scioglie alla prima allusione. Sornione e untuoso, è sempre a un passo da una battuta che ti fa arrossire." },
-  { nome: "Il Formaggio Stagionato", breve: "Gorgo", humor: "nerd",
-    testo: "Gilet con troppe tasche e un archivio mentale senza fondo: sa a memoria la storia di ogni gioco e te la racconta. Le sue battute si capiscono solo se hai giocato al gioco giusto." },
-  { nome: "L'Anguria", breve: "Melo", humor: "cupo",
-    testo: "Rossa di dentro, rilassata di fuori. Ride delle tragedie come se fossero un picnic, e il peggio per lei è sempre il pezzo migliore." },
+  { nome: "L'Olio da Rave", breve: "Unto", humor: "sessuale",
+    testo: "Cappellino al contrario, catenona d'oro e una scorta d'olio che non finisce mai. Organizza rave scivolosissimi e non ricorda più chi ha invitato. Vive a un passo dal doppio senso: quando ce n'è uno, ci scivola dentro." },
+  { nome: "Il Game Boy Hardcore", breve: "Pixel", humor: "nerd",
+    testo: "Faccia da schermo verde e occhiolino sempre acceso, la cartuccia in mano e un Pac-Man sulla felpa. Ride di videogiochi, fantascienza e citazioni che capiscono in pochi: se non le capisci, ti guarda come uno che ha saltato il tutorial." },
+  { nome: "La Bomba Atomica", breve: "Boom", humor: "cupo",
+    testo: "Lei e il fratello hanno girato il Giappone nell'agosto del '45: due tappe, effetti a lungo raggio. Da allora fa il segno della pace con aria sorniona e ride di morte, malattie e tragedie come fossero un picnic." },
 ];
 
 /** Il nome breve è quello di default di un bot: se chi lo aggiunge non ne sceglie un altro, il bot si chiama come il suo personaggio. */
