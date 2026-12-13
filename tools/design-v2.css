@@ -999,12 +999,7 @@ button.look-tile:has(.ti-sw) small { display: none; }
 .sl-ic svg { width: 100%; height: 100%; display: block; }
 .sl-btn .ic-stop, .sl-btn.on .ic-play { display: none; }
 .sl-btn.on .ic-stop { display: inline-grid; }
-/* Sotto la carta (il Re sfoglia): due pulsanti con la scritta. */
-.sl-tools.big { display: flex; justify-content: center; gap: 10px; }
-.sl-tools.big .sl-btn { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--fg); font-size: 15px; font-weight: 600; }
-.sl-tools.big .sl-btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.sl-tools.big .sl-btn.flag.on { border-color: var(--accent); color: var(--accent-ink); }
-/* Sulla carta scelta (tutte le combinazioni): due tondi in alto a destra, il testo gira attorno al segnaposto. */
+/* «Leggi» e «Segnala»: due tondi bianchi in alto a destra sulla carta nera, il testo gira attorno al segnaposto. */
 .black .sl-tools { position: absolute; top: 3cqi; right: 3cqi; display: flex; gap: 2cqi; z-index: 5; }
 .black .sl-tools .sl-btn { width: clamp(30px, 10.5cqi, 40px); height: clamp(30px, 10.5cqi, 40px); border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; }
 .black .sl-tools .sl-btn.on { background: var(--accent); color: var(--on-accent); }

@@ -3188,8 +3188,6 @@ function syncSayButtons() {
     b.classList.toggle("on", me);
     b.setAttribute("aria-pressed", String(me));
     b.setAttribute("aria-label", me ? "Ferma la lettura" : "Leggi ad alta voce");
-    const lab = b.querySelector(".sl-lab");
-    if (lab) lab.textContent = me ? "Ferma" : "Leggi";
   });
 }
 Speech.onChange(syncSayButtons);
@@ -3201,10 +3199,13 @@ function flagSentence(btn, rep, text) {
   setTimeout(() => btn.classList.remove("sent"), 1300);
 }
 /**
- * Leggi + Segnala per una combinazione. `big`: sotto la carta, con le scritte; altrimenti due tondi sulla carta.
- * @param {any} s stato pubblico @param {{id: string, text: string}[]} cards le risposte della combinazione @param {boolean} big
+ * «Leggi» e «Segnala» per una combinazione: due tondi bianchi in alto a destra sulla carta nera, il testo gira attorno al segnaposto.
+ * @param {HTMLElement} card la carta nera (con `.black` e `.text` dentro)
+ * @param {any} s stato pubblico @param {{id: string, text: string}[]} cards le risposte della combinazione
  */
-function sentenceTools(s, cards, big) {
+function addSentenceTools(card, s, cards) {
+  const blk = card.querySelector(".black"), txt = card.querySelector(".black .text");
+  if (!blk || !txt) return;
   const text = sentencePlain(s.black.text, cards.map((c) => c.text));
   const rep = { blackId: String(s.black.id), whiteIds: cards.map(reportCardId) };
   const key = "frase:" + reportKey(rep);
@@ -3212,12 +3213,12 @@ function sentenceTools(s, cards, big) {
   const say = Speech.available() ? el("button", { type: "button", class: "sl-btn say" + (speaking ? " on" : ""), "data-say": key, "aria-pressed": String(speaking),
     "aria-label": speaking ? "Ferma la lettura" : "Leggi ad alta voce", title: "Leggi ad alta voce",
     onclick: (/** @type {Event} */ e) => { e.stopPropagation(); toggleSay(text, key); } },
-    el("span", { class: "sl-ic ic-play" }, svgNode(SPEAK_SVG)), el("span", { class: "sl-ic ic-stop" }, svgNode(STOP_SVG)),
-    big ? el("span", { class: "sl-lab" }, speaking ? "Ferma" : "Leggi") : null) : null;
+    el("span", { class: "sl-ic ic-play" }, svgNode(SPEAK_SVG)), el("span", { class: "sl-ic ic-stop" }, svgNode(STOP_SVG))) : null;
   const flag = el("button", { type: "button", class: "sl-btn flag" + (reportHas(rep) ? " on" : ""), "aria-label": "Segnala frase strana", title: "Segnala frase strana",
     onclick: (/** @type {Event} */ e) => { e.stopPropagation(); flagSentence(/** @type {HTMLElement} */ (e.currentTarget), rep, text); } },
-    el("span", { class: "sl-ic" }, svgNode(FLAG_SVG)), big ? el("span", { class: "sl-lab" }, "Segnala") : null);
-  return el("div", { class: "sl-tools" + (big ? " big" : "") }, say, flag);
+    el("span", { class: "sl-ic" }, svgNode(FLAG_SVG)));
+  blk.append(el("div", { class: "sl-tools" }, say, flag));
+  txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" }));
 }
 
 // Le risposte in fila: le altre persone le vedono comparire mentre il Re le sfoglia, e poi quella scelta si evidenzia.
@@ -3249,13 +3250,11 @@ function comboRow(s, selectedIdx, interactive, peekIdx = null) {
           el("button", { type: "button", class: "cc-v", "aria-label": "Conferma questa risposta", onclick: (e) => { e.stopPropagation(); humanConfirmJudge(); } }, "✓"));
         card.append(ctrl);
         // Sulla carta scelta anche «Leggi» e «Segnala», in alto a destra: il testo gira attorno a un segnaposto.
-        const blk = card.querySelector(".black"), txt = card.querySelector(".black .text");
-        if (blk && txt && r.cards) { blk.append(sentenceTools(s, r.cards, false)); txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" })); }
+        if (r.cards) addSentenceTools(card, s, r.cards);
       }
       // Chi guarda e non è il Re: gli strumenti stanno sulla combinazione che il Re sta scegliendo, o sull'ultima che ha sfogliato.
       if (!interactive && r.cards && !unseen && r.index === (selectedIdx ?? peekIdx)) {
-        const blk = card.querySelector(".black"), txt = card.querySelector(".black .text");
-        if (blk && txt) { blk.append(sentenceTools(s, r.cards, false)); txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" })); }
+        addSentenceTools(card, s, r.cards);
       }
       if (interactive) card.onclick = () => { if (selectedIdx === r.index) return; setJudgeSel(r.index); Sound.play("pick"); render(); };
       return card;
@@ -3872,7 +3871,6 @@ function render() {
       const r = s.reveal[judgeView];
       mainCard = blackCard(s, r.cards.map((c) => c.text), { label: `Combinazione ${judgeView + 1} di ${total}`, turn: true });
       note = el("p", { class: "hidden-msg" }, "Leggi tutte le combinazioni. Non sai chi le ha giocate.");
-      extraRow = sentenceTools(s, r.cards, true);
       actions = el("div", { class: "judge-nav" },
         el("button", { type: "button", disabled: judgeView === 0, onclick: () => { setJudgeView(judgeView - 1); render(); } }, "← Precedente"),
         judgeView < total - 1
@@ -3931,6 +3929,8 @@ function render() {
     // Al buio: finché si risponde, la carta nera resta coperta (per tutti, anche per il Re); si scopre quando comincia il giudizio.
     blindNow = s.twist === "blind" && s.phase === "playing";
     mainCard = blackCard(s, previewWhites(s), { canPlay, slam, jollyAt: canPlay ? selected.indexOf(JOLLY) : -1, label: progress, turn: true, covered: blindNow });
+    // Il Re che sfoglia: «Leggi» e «Segnala» sulla combinazione che ha davanti.
+    if (judging && showPrivate && judgeMode === "browse" && s.reveal[judgeView]?.cards) addSentenceTools(mainCard, s, s.reveal[judgeView].cards);
     // Risposte complete: sulla carta nera compaiono X (annulla la scelta) e V (conferma), come per il Re.
     if (canPlay && need > 0 && selected.length === need) {
       const blk = mainCard.querySelector(".black");
@@ -3942,7 +3942,7 @@ function render() {
         blk.append(ctrl);
       }
       // Frase completa: «Leggi» e «Segnala» anche a chi non è il Re (non con il jolly, che è testo libero, né al buio, dove leggere svelerebbe la carta).
-      if (!blindNow && !selected.includes(JOLLY)) extraRow = sentenceTools(s, selected.map((id) => ({ id, text: game.text(id) })), true);
+      if (!blindNow && !selected.includes(JOLLY)) addSentenceTools(mainCard, s, selected.map((id) => ({ id, text: game.text(id) })));
     }
   } else if (jollyBar || jollyDraft) { jollyDraft = ""; closeJollyKeyboard(); }   // giudizio, Memory o fine: il jolly non si scrive più
 

@@ -198,12 +198,18 @@ test("impostazioni: «Evidenzia adattamenti grammaticali» è attivo di default 
   assert.ok(!css.includes("`") && !css.includes("${"), "il foglio di stile finisce dentro un template: niente apici inversi né dollaro-graffa");
 });
 
-test("«Leggi» e «Segnala» non sono solo del Re: compaiono a chi compone la frase e a chi guarda il Re scegliere", () => {
+test("«Leggi» e «Segnala» sono due tondi bianchi sulla carta nera, per il Re, per chi compone e per chi guarda", () => {
   const app = readFileSync(new URL("../tools/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../tools/design-v2.css", import.meta.url), "utf8");
   // chi compone: frase completa, mai con il jolly né al buio
-  assert.match(app, /if \(!blindNow && !selected\.includes\(JOLLY\)\) extraRow = sentenceTools\(/);
+  assert.match(app, /if \(!blindNow && !selected\.includes\(JOLLY\)\) addSentenceTools\(mainCard,/);
   // chi guarda: gli strumenti stanno sulla combinazione scelta dal Re, o sull'ultima sfogliata
   assert.match(app, /if \(!interactive && r\.cards && !unseen && r\.index === \(selectedIdx \?\? peekIdx\)\)/);
-  // il Re li ha ancora
-  assert.match(app, /extraRow = sentenceTools\(s, r\.cards, true\)/);
+  // il Re: sfogliando (carta principale) e sulla carta scelta con «Vedi tutte»
+  assert.match(app, /judgeMode === "browse" && s\.reveal\[judgeView\]\?\.cards\) addSentenceTools\(mainCard, s, s\.reveal\[judgeView\]\.cards\)/);
+  assert.match(app, /if \(r\.cards\) addSentenceTools\(card, s, r\.cards\)/);
+  // niente più pulsanti con la scritta sotto la carta
+  assert.ok(!app.includes("sentenceTools(s,") && !app.includes("sl-lab"));
+  assert.ok(!css.includes(".sl-tools.big"));
+  assert.match(css, /\.black \.sl-tools \.sl-btn \{[^}]*color: #fff/);
 });
