@@ -9152,6 +9152,11 @@ function comboRow(s, selectedIdx, interactive, peekIdx = null) {
         const blk = card.querySelector(".black"), txt = card.querySelector(".black .text");
         if (blk && txt && r.cards) { blk.append(sentenceTools(s, r.cards, false)); txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" })); }
       }
+      // Chi guarda e non è il Re: gli strumenti stanno sulla combinazione che il Re sta scegliendo, o sull'ultima che ha sfogliato.
+      if (!interactive && r.cards && !unseen && r.index === (selectedIdx ?? peekIdx)) {
+        const blk = card.querySelector(".black"), txt = card.querySelector(".black .text");
+        if (blk && txt) { blk.append(sentenceTools(s, r.cards, false)); txt.prepend(el("span", { class: "sl-gap", "aria-hidden": "true" })); }
+      }
       if (interactive) card.onclick = () => { if (selectedIdx === r.index) return; setJudgeSel(r.index); Sound.play("pick"); render(); };
       return card;
     }));
@@ -9836,6 +9841,8 @@ function render() {
           el("button", { type: "button", class: "cc-v", "aria-label": "Conferma la risposta", disabled: selected.includes(JOLLY) && !jollyDraft.trim(), onclick: (e) => { e.stopPropagation(); humanPlay(); } }, "✓"));
         blk.append(ctrl);
       }
+      // Frase completa: «Leggi» e «Segnala» anche a chi non è il Re (non con il jolly, che è testo libero, né al buio, dove leggere svelerebbe la carta).
+      if (!blindNow && !selected.includes(JOLLY)) extraRow = sentenceTools(s, selected.map((id) => ({ id, text: game.text(id) })), true);
     }
   } else if (jollyBar || jollyDraft) { jollyDraft = ""; closeJollyKeyboard(); }   // giudizio, Memory o fine: il jolly non si scrive più
 

@@ -197,3 +197,13 @@ test("impostazioni: «Evidenzia adattamenti grammaticali» è attivo di default 
   assert.ok(css.includes(".adapt") && css.includes(".sl-btn"));
   assert.ok(!css.includes("`") && !css.includes("${"), "il foglio di stile finisce dentro un template: niente apici inversi né dollaro-graffa");
 });
+
+test("«Leggi» e «Segnala» non sono solo del Re: compaiono a chi compone la frase e a chi guarda il Re scegliere", () => {
+  const app = readFileSync(new URL("../tools/app.js", import.meta.url), "utf8");
+  // chi compone: frase completa, mai con il jolly né al buio
+  assert.match(app, /if \(!blindNow && !selected\.includes\(JOLLY\)\) extraRow = sentenceTools\(/);
+  // chi guarda: gli strumenti stanno sulla combinazione scelta dal Re, o sull'ultima sfogliata
+  assert.match(app, /if \(!interactive && r\.cards && !unseen && r\.index === \(selectedIdx \?\? peekIdx\)\)/);
+  // il Re li ha ancora
+  assert.match(app, /extraRow = sentenceTools\(s, r\.cards, true\)/);
+});

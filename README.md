@@ -211,7 +211,8 @@ Un giro guidato dell'app (60 passi): prima la partita di prova, poi tutte le alt
 Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). Tutti stanno sulla frase completata, quella di `sentencePlain`.
 
 **Lettura ad alta voce** (`tools/speech.js`, provato da `test/speech.test.js`).
-- **Dove**: il Re che sfoglia ha sotto la carta **«Leggi»** (diventa **«Ferma»** mentre parla). Con «Vedi tutte» il pulsante sta sulla carta scelta, in alto a destra (tondo con l'altoparlante, il testo gira attorno).
+- **Dove**: **chi compone la risposta** ha **«Leggi»** e **«Segnala»** sotto la carta nera appena la frase è completa (non con il jolly, che è testo libero, né nel round «Al buio», dove leggere svelerebbe la carta);
+  **chi guarda** mentre il Re sceglie li ha sulla combinazione che il Re sta guardando o ha selezionato (si vedono anche con un Re bot). Il Re che sfoglia ha sotto la carta **«Leggi»** (diventa **«Ferma»** mentre parla). Con «Vedi tutte» il pulsante sta sulla carta scelta, in alto a destra (tondo con l'altoparlante, il testo gira attorno).
   Cambiando combinazione, scegliendo o cominciando un nuovo turno la lettura si ferma da sola. Nelle Impostazioni, gruppo **«Lettura ad alta voce»**: elenco delle voci italiane del dispositivo, tre modi di leggere
   (**Normale** 1,00/1,00, **Seria TG** velocità 0,93 e tono 0,85, **Veloce** velocità 1,25 e tono 1,05) e «Prova la voce». Voce e modo restano in `localStorage` (`cah-speech`); una voce che su questo telefono non c'è più si ignora e si usa quella di partenza.
 - **Su Android** parla `TextToSpeech` con l'italiano (`Locale.ITALIAN`), tramite `AndroidBridge`: `ttsVoices()` (JSON `{ready, failed, voices:[{id, lang, local, quality}]}`; il motore parte alla prima richiesta e, quando è pronto, il Java chiama `window.onTtsReady()`),
@@ -227,7 +228,7 @@ Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). T
 - **Impostazioni → Frasi → «Evidenzia adattamenti grammaticali»**: attivo di default, per provarlo (`settings.adaptFx`). Con le animazioni spente l'evidenziazione resta ferma per lo stesso tempo.
 
 **Segnala frase strana** (`tools/reports.js`, provato da `test/reports.test.js`).
-- Sulla frase del Re, accanto a «Leggi», c'è una **bandierina**. Un tocco salva `{ blackId, whiteIds, renderedText, date }` in `localStorage` (`cah-reports`, al massimo 500, le più vecchie si perdono) e copia **la riga** negli appunti
+- Accanto a «Leggi» (vedi sopra dove compare) c'è una **bandierina**. Un tocco salva `{ blackId, whiteIds, renderedText, date }` in `localStorage` (`cah-reports`, al massimo 500, le più vecchie si perdono) e copia **la riga** negli appunti
   (una riga di JSON; su Android passa da `AndroidBridge.copyText`, perché la copia della pagina nella WebView non è sempre permessa). La stessa combinazione (stessa nera, stesse bianche nello stesso ordine) non si salva due volte:
   il tocco copia di nuovo la riga e lo dice. La bandierina resta piena se la combinazione è già segnalata; il jolly ha come id `jolly:<testo>`.
 - **Impostazioni → Frasi → «Frasi strane segnalate»**: il numero, **«Copia tutte»** (una riga per segnalazione) e **«Svuota»** (con conferma).
