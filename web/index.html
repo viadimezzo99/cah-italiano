@@ -1992,7 +1992,7 @@ function properAfterArticle(white) {
 // Riscrive l'articolo che precede lo spazio, in base alla risposta scelta.
 export function fixArticle(before, white) {
   const agr = whiteAgreement(white);
-  const proper = isProperName(white);
+  const proper = isProperName(white) || TITLE_NAME.test(white.trim());
   if (!agr && !proper) {
     // Risposta di cui non so il numero: un articolo indeterminativo sarebbe quasi sempre sbagliato, lo tolgo.
     const bare = before.match(/(^|[\s(])((?:di|a|da|in|su)\s+)?(un'|un|uno|una)(\s*)$/i);
@@ -2717,7 +2717,10 @@ function phaseNounAgreement(st, sl) {
       if (hw && readings(hw, "N").has(ag + own.n)) own.g = ag;
     }
   }
-  const flexed = inflectPhrase(stripped, cue ?? own.n, own.g ?? undefined) ?? stripped;
+  // Parentela o titolo + nome proprio ("Zia Franca", "Dottor Rossi"): è un nome proprio, quindi nessun articolo davanti, solo la preposizione ("con zia Franca", "a zia Franca").
+  // Il nome dopo il titolo non si accorda ("dottor Rossi", non "dottor Rosso").
+  const titled = !hasArt && TITLE_NAME.test(stripped);
+  const flexed = titled ? stripped : inflectPhrase(stripped, cue ?? own.n, own.g ?? undefined) ?? stripped;
   const artWord = hasArt ? sl.white.trim().match(artRe)[1].trim().toLowerCase() : "";
   const kind = hasArt ? (/^(il|lo|la|l'|i|gli|le)$/.test(artWord) ? "def" : "indef") : null;
   const det = /(^|\s)(quante|quanti|quanta|quanto|tante|tanti|tanta|tanto|poche|pochi|poca|poco|troppe|troppi|troppa|troppo|parecchi|parecchie|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|questo|questa|quest'|quel|quella|ogni|mio|mia|tuo|tua|suo|sua|nostro|nostra|vostro|vostra|loro|alcuni|alcune|qualche|nessun|nessuna|molto|molti|molte|poco|tanto|troppo|ogni)\s*$/i.test(sl.before);
@@ -2747,15 +2750,13 @@ function phaseNounAgreement(st, sl) {
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
   const massDef = !!signed || preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
-  // Parentela o titolo + nome proprio ("Zia Franca", "Dottor Rossi"): è una persona precisa, non "una zia Franca": vuole il determinativo.
-  const titled = !hasArt && TITLE_NAME.test(stripped);
-  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed || titled ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
   // Elenco di passi ("Passo 2: ____"): il nome di massa o plurale sta senza articolo, come un titolo ("Passo 2: selezione naturale"), non col partitivo.
   const stepLabel = /\bPass[oi]\s+\d+\s*:\s*$/i.test(sl.before) && !hasArt && (kindNow === "part" || ((cue ?? own.n) === "p" && kindNow === "indef"));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
   const bareAfterPrep = !hasArt && (/(^|[\s«“"(])(a|di|da|in|su)\s*$/i.test(sl.before) || (i === 0 && QUESTION_PREP.test(blackText)));
   // Con la domanda prima ("Di cosa ...? ") la risposta resta minuscola: la preposizione della domanda la introduce.
-  const bare = nounPhrase(flexed, sl.atStart && !(i === 0 && QUESTION_PREP.test(blackText)), { n: cue ?? own.n, kind: kindNow, noArt: det || bareAfterPrep || stepLabel || QUANT_SG.test(firstWord(stripped)), g: artWord === "un'" ? "f" : (own.g ?? undefined), group: !!groupWord, keepCap: hasArt && properAfterArticle(sl.white) });
+  const bare = nounPhrase(flexed, sl.atStart && !(i === 0 && QUESTION_PREP.test(blackText)), { n: cue ?? own.n, kind: kindNow, noArt: det || bareAfterPrep || stepLabel || titled || QUANT_SG.test(firstWord(stripped)), g: artWord === "un'" ? "f" : (own.g ?? undefined), group: !!groupWord, keepCap: hasArt && properAfterArticle(sl.white) });
   if (bare) sl.white = bare;
   // Due risposte nella stessa carta: se la prima chiude con "con il ...", la seconda, se è un nome nudo e la domanda è "come?", riprende "con" ("ti domandi come? con dei fantasmi").
   const rawW = (whites[i] ?? "").trim();
@@ -2805,7 +2806,7 @@ function phaseGovernPreposition(st, sl) {
   const govWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
   const trailPrep = !gov ? before.match(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i) : null;
   const prepKey = gov ?? (trailPrep ? trailPrep[2].toLowerCase() : null);
-  const barePlain = !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !isProperName(white) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
+  const barePlain = !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
   // Il sostantivo in -e (pane, latte) non ha desinenza che dica il genere: lo tratto come singolare maschile.
   const barInfo = barePlain ? (whiteAgreement(white.trim()) ?? nounOf(white.trim()) ?? (/^\p{Ll}+e[.!?]*$/u.test(white.trim()) && !/(ole|ile|ule|ate|ose)[.!?]*$/.test(white.trim()) ? { g: "m", n: "s" } : null)) : null;
   // "ripiena di caccole", "un pizzico di sale", "si è trasformata in caccole": qui il nome resta nudo.
@@ -2846,7 +2847,7 @@ function phaseGovernPreposition(st, sl) {
     // Non con determinanti e negazione ("Di sua altezza", "Di quella cosa", "Di non fregarsene"): lì la preposizione resta semplice.
     const qWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
     const qFunc = /^\d/.test(white.trim()) || POSSESSIVE_OR_DEMONSTRATIVE.test(qWord) || /^(non|ogni|qualche|alcun[ei]|alcune|molt[ie]|tant[ie]|poch[ie]|tutt[ie]|nessun[oa]?)$/.test(qWord);
-    const qInfo = !sl.pre && CONTRACT[prep] && !sl.hasArt && !sl.verbFirst && !qFunc && !isProperName(white) && !ART[qWord] && !/^(l'|un')/i.test(white.trim()) ? whiteAgreement(white.trim()) : null;
+    const qInfo = !sl.pre && CONTRACT[prep] && !sl.hasArt && !sl.verbFirst && !qFunc && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[qWord] && !/^(l'|un')/i.test(white.trim()) ? whiteAgreement(white.trim()) : null;
     const qJoined = qInfo ? CONTRACT[prep][defForm(qInfo.g, qInfo.n, qWord, null)] : null;
     if (qJoined) sl.pre = { before: qJoined.endsWith("'") ? qJoined : qJoined + " ", white };
     sl.prefixed = true;
