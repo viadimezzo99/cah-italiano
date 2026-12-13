@@ -110,3 +110,21 @@ test("«e» e «o» tra due risposte prendono la «d» davanti alla stessa vocal
   // davanti a un'altra vocale resta «e»
   assert.equal(sentencePlain("Alla fiera: ____ e ____.", ["Lunchables.", "Avere paura di se stesso."]), "Alla fiera: Lunchables e avere paura di se stesso.");
 });
+
+test("parentela o titolo + nome proprio («Zia Franca») vuole il determinativo, mai «una zia Franca»", () => {
+  assert.equal(sentencePlain("Ieri sera ho litigato con ____.", ["Zia Franca."]), "Ieri sera ho litigato con la zia Franca.");
+  assert.equal(sentencePlain("Il mio sogno nel cassetto è ____.", ["Zia Franca."]), "Il mio sogno nel cassetto è la zia Franca.");
+  assert.equal(sentencePlain("A cosa serve il bonus cultura? ____", ["Zia Franca."]), "A cosa serve il bonus cultura? Alla zia Franca.");
+  // un nome comune di parentela senza nome proprio resta com'era
+  assert.equal(sentencePlain("Ieri sera ho litigato con ____.", ["Una zia ubriaca."]), "Ieri sera ho litigato con una zia ubriaca.");
+});
+
+test("«Uno» è un articolo, non un numero; il partitivo singolare in apertura è un determinante", () => {
+  assert.equal(familyOf("Uno sciopero dei treni."), "NOME_DETERMINATO");
+  assert.equal(familyOf("Del sugo di nonna."), "NOME_DETERMINATO");
+  assert.equal(familyOf("Della pioggia in agosto."), "NOME_DETERMINATO");
+  assert.equal(familyOf("Dell'olio di palma."), "NOME_DETERMINATO");
+  // i numeri veri restano numeri
+  assert.equal(familyOf("Tre cugini a Pasqua."), "NUMERO_NOME");
+  assert.equal(familyOf("72 vergini."), "NUMERO_NOME");
+});

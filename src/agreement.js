@@ -1057,7 +1057,9 @@ function phaseNounAgreement(st, sl) {
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
   const massDef = !!signed || preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
-  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  // Parentela o titolo + nome proprio ("Zia Franca", "Dottor Rossi"): è una persona precisa, non "una zia Franca": vuole il determinativo.
+  const titled = !hasArt && TITLE_NAME.test(stripped);
+  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed || titled ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
   // Elenco di passi ("Passo 2: ____"): il nome di massa o plurale sta senza articolo, come un titolo ("Passo 2: selezione naturale"), non col partitivo.
   const stepLabel = /\bPass[oi]\s+\d+\s*:\s*$/i.test(sl.before) && !hasArt && (kindNow === "part" || ((cue ?? own.n) === "p" && kindNow === "indef"));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
@@ -1098,6 +1100,7 @@ const BARE_DI_HEAD = /^(ripien[oaie]|pien[oaie]|pizzico|po'|poco|mare|sacco|mucc
 // Misure e porzioni: "un pizzico di", "una manciata di", "un sorso di" + contenuto senza articolo.
 const MEASURE_DI_HEAD = /^(pizzico|spruzzat[ae]|manciata|spolverata|goccia|gocci[ao]|goccio|sorso|filo|fiotto|rivolo|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|dose|strato|bicchiere|tazza|mucchio|sacco|cumulo|montagna|valanga|nuvola)$/iu;
 // Cartello: «Vietato ____», «Proibita ____»: il participio davanti alla risposta ne prende genere e numero, e la risposta vuole il determinativo.
+const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)|dottor(?:e|essa)?|signor(?:a)?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
 const SIGN_PARTICIPLE = /(^|[\s«“"(])(vietat|proibit|consentit|permess|ammess)([oaie])(\s*)$/i;
 const POSSESSIVE_OR_DEMONSTRATIVE = /^(mi[oa]|mie|miei|tu[oa]|tue|tuoi|su[oa]|sue|suoi|nostr[oaie]|vostr[oaie]|loro|quest[oaie]|quell[oaie]|quegli|quei|quel|quello|codest[oaie])$/iu;
 function phaseGovernPreposition(st, sl) {
@@ -1266,8 +1269,8 @@ export function blankAccepts(blackText) {
 
 // La forma grammaticale di una carta bianca decide in quali spazi della carta nera può stare. Le carte del mazzo base la portano già
 // (data/cards.json, scritta da tools/classify_cards.mjs con questa stessa funzione); per le carte scritte dai giocatori si calcola qui.
-const FAM_DET = /^(il|lo|la|l'|i|gli|le|un|uno|una|un'|dei|degli|delle|questo|questa|quel|quella|mio|mia|tuo|tua|suo|sua|nostro|nostra|molti|molte|tanti|tante|alcuni|alcune|ogni|nessun|nessuna|qualche)\b/i;
-const FAM_NUM = /^(\d+|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|cento|mille|tutti|tutte|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)\b/i;
+const FAM_DET = /^(il|lo|la|l'|i|gli|le|un|uno|una|un'|dei|degli|delle|dello|della|dell'|del|questo|questa|quel|quella|mio|mia|tuo|tua|suo|sua|nostro|nostra|molti|molte|tanti|tante|alcuni|alcune|ogni|nessun|nessuna|qualche)\b/i;
+const FAM_NUM = /^(\d+|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|cento|mille|tutti|tutte|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta)\b/i;
 const FAM_PREP = /^(di|a|da|in|su|con|per|tra|fra)\s/i;
 const FAM_CLAUSE = /\b(che|quando|mentre|dove|perché|perche)\b/i;
 const FAM_PARTICIPLE = /(ato|uto|ito|oso|ile|ante|ente)$/;
