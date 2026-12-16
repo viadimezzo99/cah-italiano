@@ -4571,7 +4571,7 @@ function leaveNet() {
   if (hostRoom) clearHostSnap();
   clearTimeout(resumeTimer); resumeTimer = 0; resumeTries = 0;
   hostRoom = null; hostSelf = null; hostCode = null; hostConns.clear();
-  hostPwPlain = ""; joinTry = null; lobbyPrivPending = false;
+  hostPwPlain = ""; joinTry = null;
   joinedCode = null;
   noticeSeen = -1;
 }
@@ -5262,40 +5262,39 @@ function pickKickInGame() {
   const others = s.players.filter((x) => x.id !== online.you);
   openMenu("Chi vuoi espellere?", others.map((x) => ({ label: x.isBot ? `${x.name} (bot)` : x.name, danger: true, run: () => askKickInGame(x, s) })));
 }
-let lobbyPrivPending = false;   // l'ospite ha toccato "Privata" ma non ha ancora scritto la password: la stanza resta com'era
-// Nome della stanza e pubblica/privata: li cambia l'ospite (valgono per chi entra dopo), gli altri li leggono.
-function roomSettingsBox(/** @type {any} */ st, isHost) {
-  const vis = st.visibility === "private" ? "private" : "public";
-  if (!isHost) {   // gli altri leggono il riquadro «Stanza» del riepilogo
-    return el("p", { class: "hidden-msg" }, `${st.title ? `${st.title} · ` : ""}${vis === "private" ? "Stanza privata (con password)" : "Stanza pubblica"}`);
-  }
-  const shown = lobbyPrivPending ? "private" : vis;
+// Nome della stanza (lo scrive l'ospite, vale per chi entra dopo) e password della stanza privata: due piccoli fogli con un solo campo.
+function askRoomName(/** @type {any} */ st) {
   const hostName = st.players.find((x) => x.id === st.hostId)?.name ?? "";
-  const titleIn = el("input", { type: "text", maxlength: String(ROOM_TITLE_MAX), placeholder: `Stanza di ${hostName}`, "aria-label": "Nome della stanza", value: st.title ?? "",
-    onchange: (e) => netSend({ type: "setVisibility", title: e.target.value.trim() }) });
-  const box = visibilityBox(shown, hostPwPlain,
-    (v) => {
-      if (v === "public") { lobbyPrivPending = false; hostPwPlain = ""; netSend({ type: "setVisibility", visibility: "public" }); render(); }
-      else if (pwOk(hostPwPlain)) { netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, hostPwPlain) }); }
-      else { lobbyPrivPending = true; render(); }
-    },
-    () => {},
-    "Scrivi la password",
-    (pw) => {
-      if (!pwOk(pw)) { toast(PW_RULE, "warn"); return; }
-      hostPwPlain = pw; lobbyPrivPending = false;
-      netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, pw) });
-    });
-  return el("div", { class: "vis-box-wrap" },
-    el("span", { class: "label", style: "margin-top:6px" }, "Nome della stanza"), titleIn,
-    el("span", { class: "label", style: "margin-top:6px" }, "Chi può entrare"), box);
+  const input = el("input", { type: "text", maxlength: String(ROOM_TITLE_MAX), placeholder: `Stanza di ${hostName}`, "aria-label": "Nome della stanza", value: st.title ?? "" });
+  let bg;
+  const close = () => closeSheet(bg);
+  const save = () => { close(); netSend({ type: "setVisibility", title: input.value.trim() }); };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  bg = openSheet({ title: "Nome della stanza", body: [input, el("p", { class: "hidden-msg" }, "Compare nell'elenco delle stanze e in cima alla sala. Lascialo vuoto per usare il tuo nome.")],
+    actions: [cancelBtn(close), primaryBtn("Salva", save)] });
+  input.focus({ preventScroll: true });
+}
+function askHostPassword(/** @type {any} */ st) {
+  const input = el("input", { type: "text", maxlength: String(ROOM_PW_MAX), placeholder: "Password", "aria-label": "Password della stanza", value: hostPwPlain, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+  let bg;
+  const close = () => closeSheet(bg);
+  const save = () => {
+    const pw = input.value.trim();
+    if (!pwOk(pw)) { toast(PW_RULE, "warn"); return; }
+    hostPwPlain = pw;
+    close();
+    netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, pw) });
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  bg = openSheet({ title: "Password della stanza", body: [input, el("p", { class: "hidden-msg" }, "Entra solo chi la conosce. Appare nell'elenco con il lucchetto: è una chiusura da stanza tra amici, non una cassaforte.")],
+    actions: [cancelBtn(close), primaryBtn("Imposta", save)] });
+  input.focus({ preventScroll: true });
 }
 
-// ---- Sala d'attesa: le regole della stanza -----------------------------------------------------------------------------------
-// Tutti vedono "Come si gioca" (un riquadro per regola, aggiornato dal vivo); l'ospite le cambia in quattro gruppi che si aprono uno alla volta.
-const ROOM_WINS = [3, 5, 8];
-const TIME_CHOICES = /** @type {[string, number][]} */ ([["Nessun limite", 0], ["30 s", 30], ["60 s", 60], ["90 s", 90], ["2 min", 120]]);   // come ROOM_ANSWER_TIMES in room.js
-const timeShort = (/** @type {number} */ s) => (s === 0 ? "Nessuno" : s >= 120 ? "2 min" : `${s} s`);
+// ---- Sala d'attesa: le regole della stanza sono una carta nera da completare -----------------------------------------------------
+// Gli stessi pezzi della partita: in alto i giocatori (le schede con il volto), al centro la carta nera con la frase delle regole (le parole arancioni si
+// cambiano), in basso le carte bianche con le scelte possibili per la parola attiva. Tutti vedono la stessa frase, aggiornata dal vivo; la cambia l'ospite.
+// La logica della frase (le parole, l'ordine, i testi) è in lobby.js.
 const timeHint = (/** @type {number} */ s) => (s
   ? `Chi non risponde entro ${timeShort(s)} gioca una carta a caso; se il Re non sceglie in tempo, decide la sorte.`
   : "Nessuno ha fretta: il turno aspetta tutti. Se qualcuno sparisce, l'ospite può interrompere la partita.");
@@ -5310,58 +5309,16 @@ const I_SPARK = LOBBY_ICON('<path d="M11 3c.6 4.6 2.9 6.9 7.5 7.5C13.9 11.1 11.6
 const I_DECKS = LOBBY_ICON('<rect x="8" y="4" width="12" height="16" rx="2.5"/><path d="M4.5 8v10A2.5 2.5 0 0 0 7 20.5"/>');
 const I_GLOBE = LOBBY_ICON('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3.2 3.4 3.2 13.6 0 17M12 3.5c-3.2 3.4-3.2 13.6 0 17"/>');
 const I_LOCK = LOBBY_ICON('<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
-let lobbyGroup = "";   // il gruppo di regole aperto (uno solo): sopravvive ai ridisegni della sala, che arrivano a ogni cambiamento
+const I_PEN = LOBBY_ICON('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>');
+const I_COPY = LOBBY_ICON('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>');
+const I_PREV = LOBBY_ICON('<path d="m14.5 6-6 6 6 6"/>');
+const I_BACK = LOBBY_ICON('<path d="M19.5 12h-14M11 5.8 4.8 12l6.2 6.2"/>');
+const I_NEXT = LOBBY_ICON('<path d="m9.5 6 6 6-6 6"/>');
+const LOBBY_ICONS = { win: I_TROPHY, time: I_CLOCK, jolly: I_STAR, reshuffle: I_SHUFFLE, twists: I_SPARK, kinds: I_SPARK, decks: I_DECKS, room: I_GLOBE };
+let lobbySel = "win";                                  // la parola attiva: di quella si vedono le carte in basso
+let lobbySeen = /** @type {Record<string, string>} */ ({});   // l'ultimo testo di ogni parola, per far brillare quelle che cambiano
+let lobbyFor = "";                                     // la stanza a cui si riferiscono le due cose sopra (in un'altra stanza si riparte da capo)
 let decksSent = "";    // l'ultima fotografia dei mazzi mandata alla stanza (per non ripeterla)
-
-/** Una riga per regola, nell'ordine in cui si leggono: è il riepilogo che vedono tutti. */
-function ruleTiles(/** @type {any} */ st) {
-  const win = ROOM_WINS.includes(st.win) ? st.win : 5, t = Number(st.turnSeconds) || 0, jolly = st.jolly !== false;
-  const rs = st.reshuffles ?? 3, tw = st.twists ?? 1, priv = st.visibility === "private";
-  const d = st.decks && Number.isFinite(st.decks.n) ? st.decks : null;
-  return [
-    { key: "win", group: "game", icon: I_TROPHY, label: "Vittoria", value: `${win} punti`, hint: `Vince chi arriva per primo a ${win} punti.` },
-    { key: "time", group: "game", icon: I_CLOCK, label: "Tempo", value: t ? timeShort(t) : "Senza limite", hint: timeHint(t) },
-    { key: "jolly", group: "rules", icon: I_STAR, label: "Jolly", value: jolly ? "Sì" : "No", hint: jollyHint(jolly) },
-    { key: "reshuffle", group: "rules", icon: I_SHUFFLE, label: "Cambia mano", value: rs === 0 ? "Mai" : rs >= 99 ? "A ogni turno" : `${rs} a testa`, hint: reshuffleHint(rs) },
-    { key: "twists", group: "rules", icon: I_SPARK, label: "Round speciali", value: tw === 0 ? "Mai" : tw >= 2 ? "Spesso" : "Ogni tanto", hint: twistHint(tw, st.twistKinds) },
-    { key: "decks", group: "cards", icon: I_DECKS, label: "Carte", value: d ? `${d.n} ${d.n === 1 ? "mazzo" : "mazzi"}` : "Mazzi dell'ospite",
-      hint: d ? `${nBianche(d.w)} · ${nNere(d.b)}. Li sceglie l'ospite.` : "I mazzi li sceglie l'ospite." },
-    { key: "room", group: "room", icon: priv ? I_LOCK : I_GLOBE, label: "Stanza", value: priv ? "Privata" : "Pubblica",
-      hint: `${st.title ? `${st.title} · ` : ""}${priv ? "Serve la password per entrare." : "Chiunque può entrare finché la partita non è iniziata."}` },
-  ];
-}
-
-function ruleSummary(/** @type {any} */ st, isHost) {
-  const tiles = ruleTiles(st);
-  const grid = el("div", { class: "rule-grid", role: "list", "aria-label": "Come si gioca in questa stanza" }, tiles.map((r) => el("button", {
-    type: "button", role: "listitem", class: "rule-tile" + (r.on ? " on" : ""), "data-rule": r.key, "aria-label": `${r.label}: ${r.value}`,
-    onclick: () => {
-      Sound.play("tap");
-      // L'ospite arriva subito al gruppo che la cambia; gli altri leggono in una riga cosa vuol dire.
-      if (isHost) { lobbyGroup = r.group; render(); requestAnimationFrame(() => app.querySelector(`.rg[data-g="${r.group}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }
-      else toast(r.hint, "info");
-    } },
-    el("span", { class: "rule-h" }, el("span", { class: "rule-i" }, svgNode(r.icon)), el("small", { class: "rule-l" }, r.label)),
-    el("b", { class: "rule-v" }, r.value))));
-  return el("div", { class: "rules-card" },
-    el("span", { class: "label" }, "Come si gioca"),
-    grid,
-    isHost ? null : el("p", { class: "hidden-msg" }, "Le regole le sceglie l'ospite. Tocca un riquadro per leggerla."));
-}
-
-/** Un gruppo di regole dell'ospite: intestazione con icona e titolo, il contenuto si apre al tocco (uno alla volta). */
-function ruleGroup(key, title, sub, icon, body) {
-  const open = lobbyGroup === key;
-  return el("section", { class: "rg" + (open ? " open" : ""), "data-g": key },
-    el("button", { type: "button", class: "rg-head", "aria-expanded": String(open), onclick: () => { lobbyGroup = open ? "" : key; render(); } },
-      el("span", { class: "rule-ic" }, svgNode(icon)),
-      el("span", { class: "rg-t" }, el("b", {}, title), el("small", {}, sub)),
-      el("span", { class: "rg-chev", "aria-hidden": "true" }, "›")),
-    open ? el("div", { class: "rg-body" }, ...body) : null);
-}
-
-const segRow = (/** @type {[string, any][]} */ choices, /** @type {any} */ current, /** @type {(v: any) => void} */ set, cls = "seg") =>
-  el("div", { class: cls }, choices.map(([label, v]) => el("button", { type: "button", "aria-pressed": String(current === v), onclick: () => set(v) }, label)));
 
 /** I mazzi scelti dall'ospite in numeri (quanti, carte bianche e nere): la stanza li passa a tutti per il riepilogo. */
 function sendDecksInfo(/** @type {any} */ st) {
@@ -5374,6 +5331,99 @@ function sendDecksInfo(/** @type {any} */ st) {
   netSend({ type: "setDecks", ...mine });
 }
 
+/** I round speciali accesi, scritti per la frase («tutti e 4», «solo lampo», «punto doppio o lampo»). */
+const lobbyKindsText = (/** @type {any} */ st) => lobbyKindsWords(normalizeTwistKinds(st.twistKinds).map((k) => TWIST_INFO[k].phrase), TWISTS.length);
+
+/** Una riga che spiega la parola attiva: sta in mezzo ai due tondi (2 righe al massimo) e la leggono anche gli altri, toccando una parola. */
+function lobbyHint(/** @type {string} */ key, /** @type {any} */ st, isHost) {
+  const win = ROOM_WINS.includes(st.win) ? st.win : 5, t = Number(st.turnSeconds) || 0;
+  const rs = st.reshuffles ?? 3, tw = st.twists ?? 1, priv = st.visibility === "private";
+  switch (key) {
+    case "win": return `Vince chi arriva per primo a ${win} punti.`;
+    case "time": return t ? `Chi non risponde in ${timeShort(t)} gioca una carta a caso.` : "Nessuno ha fretta: il turno aspetta tutti.";
+    case "jolly": return st.jolly !== false ? "Il Re che finisce il Memory per primo vince il jolly." : "Il Memory del Re non assegna nulla.";
+    case "reshuffle": return rs === 0 ? "Le carte in mano restano quelle che escono." : rs >= 99 ? "Una volta per turno si cambia tutta la mano." : `Si cambia tutta la mano ${rs} volte a partita, una per turno.`;
+    case "twists": return tw === 0 ? "Tutti i turni seguono le regole di sempre." : "Un'icona sopra la mano dice quale regola vale.";
+    case "kinds": return `Possono uscire: ${twistList(st.twistKinds)}.`;
+    case "decks": {
+      if (isHost) { const t2 = deckTotals(); return deckProblem(t2) ?? `In partita: ${t2.decks} ${t2.decks === 1 ? "mazzo" : "mazzi"} · ${nBianche(t2.w)} · ${nNere(t2.b)}.`; }
+      const d = st.decks && Number.isFinite(st.decks.n) ? st.decks : null;
+      return d ? `${nBianche(d.w)} · ${nNere(d.b)}. Li sceglie l'ospite.` : "I mazzi li sceglie l'ospite.";
+    }
+    default: return priv ? "Serve la password per entrare." : "Chiunque può entrare finché la partita non è iniziata.";
+  }
+}
+
+/** @typedef {{big?: string|Node, label: string, sub?: string[], on: boolean, run: () => void}} LobbyOption */
+/** Le carte bianche della parola attiva: una per scelta (le scelte multiple, come mazzi e round speciali, si accendono una per una). */
+function lobbyOptions(/** @type {string} */ key, /** @type {any} */ st, /** @type {() => void} */ afterDecks) {
+  const win = ROOM_WINS.includes(st.win) ? st.win : 5, t = Number(st.turnSeconds) || 0;
+  const rs = st.reshuffles ?? 3, tw = st.twists ?? 1, priv = st.visibility === "private";
+  /** @type {LobbyOption[]} */
+  let out = [];
+  if (key === "win") out = ROOM_WINS.map((n) => ({ big: String(n), label: "punti", on: win === n, run: () => netSend({ type: "setWin", winScore: n }) }));
+  else if (key === "time") out = TIME_CHOICES.map(([, v]) => ({ big: v === 0 ? "∞" : v >= 120 ? String(Math.round(v / 60)) : String(v), label: v === 0 ? "nessun limite" : v >= 120 ? "minuti" : "secondi",
+    on: t === v, run: () => netSend({ type: "setTime", seconds: v }) }));
+  else if (key === "jolly") out = [{ big: svgNode(I_STAR), label: "Con il jolly", on: st.jolly !== false, run: () => netSend({ type: "setJolly", jolly: true }) },
+    { big: svgNode(LOBBY_ICON('<path d="m5.5 5.5 13 13M18.5 5.5l-13 13"/>')), label: "Senza jolly", on: st.jolly === false, run: () => netSend({ type: "setJolly", jolly: false }) }];
+  else if (key === "reshuffle") out = RESHUFFLE_CHOICES.map(([, v0]) => {
+    const v = Number(v0);
+    return { big: v === 0 ? "0" : v >= 99 ? "∞" : String(v), label: v === 0 ? "nessun cambio" : v >= 99 ? "a ogni turno" : "a testa",
+      on: rs === v, run: () => netSend({ type: "setReshuffles", reshuffles: v }) };
+  });
+  else if (key === "twists") out = TWIST_CHOICES.map(([label, v]) => ({ label: String(label), on: tw === v, run: () => netSend({ type: "setTwists", twists: v }) }));
+  else if (key === "kinds") {
+    const on = new Set(normalizeTwistKinds(st.twistKinds));
+    out = TWISTS.map((k) => {
+      const t0 = TWIST_INFO[k];
+      return { big: t0.svg ? svgNode(t0.svg) : t0.glyph, label: t0.name, on: on.has(k), run: () => {
+        const next = new Set(on);
+        if (next.has(k)) next.delete(k); else next.add(k);
+        if (!next.size) { toast("Ne serve almeno uno. Per non averne scegli Mai.", "warn"); return; }
+        netSend({ type: "setTwistKinds", kinds: TWISTS.filter((x) => next.has(x)) });
+      } };
+    });
+  } else if (key === "decks") {
+    const { orig, mine } = allCards();
+    out = decksList().map((dk) => {
+      const cs = deckPool(dk, orig, mine);
+      const w = cs.filter((c) => c.color === "w").length, b = cs.filter((c) => c.color === "b").length;
+      return { label: dk.name, sub: w + b ? [nBianche(w), nNere(b)] : ["Mazzo vuoto"], on: !!dk.use, run: () => toggleDeck(dk.id, afterDecks) };
+    });
+    out.push({ big: svgNode(I_GLOBE), label: "Condividi i mazzi", sub: [st.share ? "Acceso" : "Spento"], on: !!st.share, run: () => setShare(!st.share) });
+  } else out = [
+    { big: svgNode(I_GLOBE), label: "Pubblica", on: !priv, run: () => { if (priv) { hostPwPlain = ""; netSend({ type: "setVisibility", visibility: "public" }); } } },
+    { big: svgNode(I_LOCK), label: "Privata", on: priv, run: () => { if (!priv && pwOk(hostPwPlain)) netSend({ type: "setVisibility", visibility: "private", pw: roomPwHash(st.code, hostPwPlain) }); else askHostPassword(st); } },
+    { big: svgNode(I_PEN), label: "Nome", sub: [st.title || "Senza nome"], on: false, run: () => askRoomName(st) },
+  ];
+  return out;
+}
+
+/** La scheda di un giocatore nella fila in alto: volto, nome e, per l'ospite, la corona. Si tocca per la sua scheda o per toglierlo. */
+function lobbySeat(/** @type {any} */ p, /** @type {any} */ st, isHost) {
+  const isMe = p.id === online.you, isHostSeat = p.id === st.hostId;
+  const uid = !p.isBot && !isMe && p.uid ? String(p.uid) : "";
+  const card = () => openUserCard(uid, { name: p.name, avatar: p.avatar, stats: p.stats });
+  const items = [
+    uid && isHost ? { label: `Scheda di ${p.name}`, run: card } : null,
+    isHost && p.isBot ? { label: `Togli ${p.name}`, danger: true, run: () => netSend({ type: "removeBot", id: p.id }) }
+      : isHost && !isMe ? { label: `Espelli ${p.name}`, danger: true, run: () => askKick(p) } : null,
+  ].filter(Boolean);
+  /** @type {(() => void)|null} */
+  const open = uid && !items.length ? card : items.length ? () => openMenu(p.name, items) : null;
+  const friend = uid && getFriends().friends[uid] ? ", amico" : "";
+  return el("div", {
+    class: ["seat", "lb-seat", isMe ? "turn" : "", p.ready && !p.isBot ? "played" : "", open ? "tappable" : "", p.connected === false ? "off" : ""].join(" "),
+    role: open ? "button" : "group",
+    ...(open ? { tabindex: "0", onclick: () => { Sound.play("tap"); open(); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } } : {}),
+    "aria-label": `${p.name}${isHostSeat ? ", ospite" : ""}${isMe ? ", tu" : ""}${p.isBot ? ", bot" : ""}${friend}${p.ready && !p.isBot ? ", pronto" : ""}${p.connected === false ? ", non collegato" : ""}`,
+  },
+    faceNode(p.avatar, "av"),
+    el("div", { class: "who" },
+      el("div", { class: "name" }, p.name),
+      isHostSeat ? el("div", { class: "pts gv", role: "img", "aria-label": "Ospite" }, svgNode(CROWN_SVG)) : null));
+}
+
 function renderLobby() {
   dropStrayFocus();
   document.body.classList.remove("in-game");   // dopo una partita interrotta o finita si è in sala d'attesa: niente finestra "Partita in corso"
@@ -5384,10 +5434,12 @@ function renderLobby() {
       el("p", { class: "hidden-msg" }, online.offline ? "Riconnessione in corso…" : "Mi collego alla stanza…")));
     return;
   }
+  if (lobbyFor !== st.code) { lobbyFor = st.code; lobbySel = "win"; lobbySeen = {}; }
   const isHost = st.hostId === online.you;
   const me = st.players.find((p) => p.id === online.you);
   const total = st.players.length;
   const ok = total >= 3;
+  const hostName = st.players.find((x) => x.id === st.hostId)?.name ?? "";
   // Mazzi: li sceglie l'ospite con le stesse tessere del locale. Il Base, se spento, viaggia nel messaggio di avvio.
   const problemNow = () => (!ok ? `Servono almeno 3 giocatori (ora ${total})` : deckProblemShort());
   const startBtn = el("button", { type: "button", class: "primary", "aria-live": "polite",
@@ -5395,75 +5447,106 @@ function renderLobby() {
   setBlocked(startBtn, !!problemNow());
   // Fuori dal ridisegno (la risposta della stanza ne farebbe partire un altro a metà di questo): appena dopo.
   if (isHost) setTimeout(() => { const cur = online?.state; if (cur && hostRoom) sendDecksInfo(cur); }, 0);
-  const jollyNow = st.jolly !== false;   // scelta dell'ospite: la vedono tutti
-  const timeNow = Number(st.turnSeconds) || 0, winNow = ROOM_WINS.includes(st.win) ? st.win : 5;
-  const rs = st.reshuffles ?? 3, tw = st.twists ?? 1;
-  // Le regole, in gruppi: cosa conta per vincere, regole di gioco, mazzi, stanza.
-  const groups = isHost ? el("div", { class: "rule-groups" },
-    ruleGroup("game", "Partita", "Vittoria e tempo", I_TROPHY, [
-      el("span", { class: "label" }, "Vittoria · punti per vincere"),
-      segRow(ROOM_WINS.map((n) => /** @type {[string, any]} */ ([`${n} punti`, n])), winNow, (v) => netSend({ type: "setWin", winScore: v })),
-      el("span", { class: "label" }, "Tempo per rispondere"),
-      segRow(TIME_CHOICES, timeNow, (v) => netSend({ type: "setTime", seconds: v }), "seg time"),
-      el("p", { class: "hidden-msg" }, timeHint(timeNow))]),
-    ruleGroup("rules", "Regole di gioco", "Jolly, cambia mano e round speciali", I_SPARK, [
-      el("span", { class: "label" }, "Jolly · il Re lo vince con il Memory"),
-      segRow([["Sì", true], ["No", false]], jollyNow, (v) => netSend({ type: "setJolly", jolly: v })),
-      el("p", { class: "hidden-msg" }, jollyHint(jollyNow)),
-      el("span", { class: "label" }, "Cambia mano · carte nuove"),
-      reshuffleSeg(rs, (v) => netSend({ type: "setReshuffles", reshuffles: v })),
-      el("p", { class: "hidden-msg" }, reshuffleHint(rs)),
-      el("span", { class: "label" }, "Round speciali · una regola diversa"),
-      twistSeg(tw, (v) => netSend({ type: "setTwists", twists: v })),
-      tw > 0 ? twistKindsRow(st.twistKinds, (k) => netSend({ type: "setTwistKinds", kinds: k })) : null,
-      el("p", { class: "hidden-msg" }, twistHint(tw, st.twistKinds))]),
-    ruleGroup("cards", "Carte", "Quali mazzi entrano", I_DECKS, [
-      deckPicker(() => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(online?.state ?? st); syncShare(); }),
-      el("span", { class: "label" }, "Condividi i mazzi con gli altri"),
-      segRow([["No", false], ["Sì", true]], !!st.share, (v) => setShare(v)),
-      el("p", { class: "hidden-msg" }, shareHint(st.share))]),
-    ruleGroup("room", "Stanza", "Nome e chi può entrare", I_GLOBE, [roomSettingsBox(st, true)]),
-  ) : null;
+
+  // La frase: testo fisso e parole. L'ospite le tocca (quella attiva è piena d'arancione); gli altri la leggono e, toccando una parola, ne leggono la regola.
+  const keys = lobbyKeys(st);
+  if (!keys.includes(lobbySel)) lobbySel = keys[0];
+  const parts = lobbyParts(st, { kindsText: lobbyKindsText(st), decks: isHost ? deckTotals().decks : undefined });
+  const words = parts.map((p) => {
+    if (p.t === "text") return p.v;
+    const changed = lobbySeen[p.key] !== undefined && lobbySeen[p.key] !== p.v;
+    lobbySeen[p.key] = p.v;
+    const on = isHost && p.key === lobbySel;
+    const pick = () => { if (!isHost) { toast(lobbyHint(p.key, st, false), "info"); return; } lobbySel = p.key; Sound.play("tap"); render(); };
+    return el("span", { class: "rb" + (on ? " on" : "") + (isHost ? "" : " ro") + (changed ? " fresh" : ""), "data-key": p.key,
+      ...(isHost ? { role: "button", tabindex: "0", "aria-pressed": String(on), "aria-label": `${LOBBY_NAMES[p.key]}: ${p.v}`,
+        onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } } } : {}),
+      onclick: pick }, p.v);
+  });
+  const sentence = el("div", { class: "black-wrap" },
+    el("div", { class: "black lb-black", role: "group", "aria-label": "Le regole della stanza" },
+      el("div", { class: "text" }, ...words),
+      el("div", { class: "foot" }, catIcon("3 risposte", "cat-ico"),
+        el("span", {}, isHost ? "Tocca le parole" : "Le regole dell'ospite"),
+        el("span", { class: "turn-no" }, `${total} ${total === 1 ? "giocatore" : "giocatori"}`))));
+
+  // In alto: indietro, il nome della stanza e il suo codice (una piccola carta nera che si tocca per copiarlo), poi i giocatori come in partita.
+  const leave = () => { homeTab = "home"; leaveOnline(); };
+  const seats = st.players.map((p) => lobbySeat(p, st, isHost));
+  if (isHost && total < 10) {
+    const addOpen = () => openMenu("Aggiungi un giocatore", [
+      { label: "Un bot", run: () => pickBot(new Set(st.players.map((p) => p.avatar)), (avatar) => netSend({ type: "addBot", avatar })) },
+      { label: "Un amico", run: openInvitePicker },
+    ]);
+    seats.push(el("div", { class: "seat lb-seat add tappable", role: "button", tabindex: "0", "aria-label": "Aggiungi un giocatore",
+      onclick: () => { Sound.play("tap"); addOpen(); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addOpen(); } } },
+      el("span", { class: "av plus", "aria-hidden": "true" }, "+"),
+      el("div", { class: "who" }, el("div", { class: "name" }, total <= 5 ? "Aggiungi" : "Nuovo"))));
+  }
+  const top = el("div", { class: "lb-top" },
+    el("button", { type: "button", class: "lb-step quiet", "aria-label": isHost ? "Chiudi la stanza" : "Esci dalla stanza", onclick: leave }, svgNode(I_BACK)),
+    el("div", { class: "lb-title" }, el("b", { class: "display" }, st.title || "Stanza"), el("small", {}, isHost ? "Sei l'ospite" : `Ospite: ${hostName}`)),
+    el("button", { type: "button", class: "lb-code", "aria-label": `Codice ${st.code}: tocca per copiarlo`, onclick: () => {
+      navigator.clipboard?.writeText(st.code).catch(() => {});
+      toast("Codice copiato", "ok");
+    } }, el("span", {}, st.code), svgNode(I_COPY)));
+
+  // In basso. L'ospite: avanti e indietro tra le parole, le carte della parola attiva, una riga che la spiega e «Avvia partita».
+  // Gli altri: la regola dei mazzi condivisi (se ci sono) e «Sono pronto».
+  const oldRail = app.querySelector(".lb-rail");
+  const keepLeft = oldRail && oldRail.getAttribute("data-key") === lobbySel ? oldRail.scrollLeft : null;
+  /** @type {Node[]} */
+  const dock = [];
+  /** @type {HTMLElement|null} */
+  let rail = null;
+  if (isHost) {
+    const stepBy = (/** @type {number} */ by) => { lobbySel = lobbyStep(keys, lobbySel, by); Sound.play("tap"); render(); };
+    const afterDecks = () => { setBlocked(startBtn, !!problemNow()); sendDecksInfo(online?.state ?? st); syncShare(); render(); };
+    const opts = lobbyOptions(lobbySel, st, afterDecks);
+    dock.push(el("div", { class: "rail-tools lb-nav" },
+      el("button", { type: "button", class: "lb-step", "aria-label": "Parola precedente", onclick: () => stepBy(-1) }, svgNode(I_PREV)),
+      el("div", { class: "lb-now", "aria-live": "polite" },
+        el("span", { class: "lb-now-t" }, svgNode(LOBBY_ICONS[lobbySel]), el("b", {}, LOBBY_NAMES[lobbySel]), el("span", { class: "lb-count", "aria-hidden": "true" }, `${keys.indexOf(lobbySel) + 1}/${keys.length}`)),
+        el("p", { class: "lb-hint" }, lobbyHint(lobbySel, st, true))),
+      el("button", { type: "button", class: "lb-step", "aria-label": "Parola successiva", onclick: () => stepBy(1) }, svgNode(I_NEXT))));
+    rail = el("div", { class: "rail lb-rail", role: "group", "aria-label": `Scelte: ${LOBBY_NAMES[lobbySel]}`, "data-key": lobbySel },
+      opts.map((o, i) => {
+        const node = el("button", { type: "button", class: "card" + (o.on ? " sel" : ""), "aria-pressed": String(o.on), onclick: () => { Sound.play("pick"); o.run(); } },
+          el("span", { class: "num", "aria-hidden": "true" }, "✓"),
+          el("span", { class: "txt" },
+            o.big !== undefined ? el("span", { class: "lb-big" }, o.big) : null,
+            el("span", { class: "lb-lab" }, o.label),
+            ...(o.sub ?? []).map((s) => el("span", { class: "lb-sub" }, s))));
+        node.style.setProperty("--i", String(i));
+        node.style.setProperty("--cat", "#7d7468");
+        return node;
+      }));
+    dock.push(rail);
+    dock.push(el("div", { class: "lb-actions" }, startBtn));
+  } else {
+    const shared = st.share?.decks?.length ? el("button", { type: "button", class: "ghost", onclick: () => {
+      let bg;
+      bg = openSheet({ title: "Mazzi condivisi", body: [sharedDecksBox(st)], actions: [cancelBtn(() => closeSheet(bg))] });
+    } }, "Mazzi dell'ospite") : null;
+    dock.push(el("div", { class: "lb-actions" }, shared,
+      me ? el("button", { type: "button", class: me.ready ? "ghost" : "primary", onclick: () => netSend({ type: "ready" }) }, me.ready ? "Pronto: aspetto gli altri" : "Sono pronto") : null));
+  }
+  // Sotto la carta: perché non si può ancora partire (solo se manca qualcosa), o che si aspetta l'ospite.
+  const note = !ok ? el("p", { class: "hidden-msg" }, isHost ? `Servono almeno 3 giocatori (ora ${total}): tocca + per aggiungere un bot.` : "Servono almeno 3 giocatori per iniziare.")
+    : isHost ? null : el("p", { class: "hidden-msg" }, "In attesa che l'ospite avvii la partita…");
+
+  requestAnimationFrame(() => {
+    fitText(app); refreshFades(app); keepSeatsInView();
+    const r = /** @type {HTMLElement|null} */ (app.querySelector(".lb-rail"));
+    if (!r) return;
+    if (keepLeft !== null) r.scrollLeft = keepLeft;
+    else (r.querySelector(".card.sel") ?? r.firstElementChild)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
+  });
   app.replaceChildren(
-    el("section", { class: "setup" },
-      lobbyHead(),
-      el("div", { class: "panel" },
-        el("span", { class: "label" }, "Codice della stanza"),
-        el("div", { class: "code" }, st.code),
-        el("button", { type: "button", class: "ghost", onclick: () => {
-          navigator.clipboard?.writeText(st.code).catch(() => {});
-          toast("Codice copiato", "ok");
-        } }, "Copia codice"),
-        el("span", { class: "label", style: "margin-top:6px" }, `Giocatori (${total}/10)`),
-        el("ul", { class: "plist" }, st.players.map((p) => {
-          // Una persona con l'ID degli amici (lo manda entrando) si tocca per aprirne la scheda completa e aggiungerla.
-          const uid = !p.isBot && p.id !== online.you && p.uid ? String(p.uid) : "";
-          const friendTag = uid && getFriends().friends[uid] ? " · amico" : "";
-          const tail = `${p.id === st.hostId ? " · host" : ""}${p.id === online.you ? " (tu)" : ""}${friendTag}${p.ready ? " · pronto" : ""}`;
-          // Il nome sta su una riga (con i puntini se serve); host / tu / amico / pronto lo seguono, o vanno sotto se non c'è posto: la riga resta alta 52 px.
-          const who = [faceNode(p.avatar, "av-s"), el("span", { class: "dot" + (p.connected ? " on" : "") }),
-            el("span", { class: "pl-n" }, el("span", { class: "pl-nm" }, p.name), tail ? el("span", { class: "pl-tag" }, tail.trim()) : null)];
-          return el("li", {},
-            uid ? el("button", { type: "button", class: "pl-main", "aria-label": `Scheda di ${p.name}`, onclick: () => { Sound.play("tap"); openUserCard(uid, { name: p.name, avatar: p.avatar, stats: p.stats }); } },
-              ...who, el("span", { class: "fr-chev", "aria-hidden": "true" }, "›")) : who,
-            // L'ospite toglie un bot, o espelle una persona, con la ✕ sulla sua riga.
-            isHost && p.isBot ? el("button", { type: "button", class: "pl-x", "aria-label": `Togli ${p.name}`, onclick: () => netSend({ type: "removeBot", id: p.id }) }, "✕")
-              : isHost && p.id !== online.you ? el("button", { type: "button", class: "pl-x", "aria-label": `Espelli ${p.name}`, onclick: () => askKick(p) }, "✕") : null);
-        })),
-        ruleSummary(st, isHost),
-        isHost ? null : sharedDecksBox(st),
-        groups,
-        // Dopo una partita la stanza resta aperta: ognuno si dichiara pronto, e quando lo sono tutti si ricomincia.
-        me ? el("button", { type: "button", class: me.ready ? "ghost" : "primary", onclick: () => netSend({ type: "ready" }) },
-          me.ready ? "Pronto: aspetto gli altri" : "Sono pronto") : null,
-        isHost
-          ? startBtn
-          : el("p", { class: "hidden-msg" }, ok ? "In attesa che l'host avvii la partita." : "Servono almeno 3 giocatori per iniziare."),
-        isHost && !ok ? el("p", { class: "hidden-msg" }, "Servono almeno 3 giocatori: aggiungi dei bot se siete meno.") : null,
-        // Con pochi amici: l'ospite aggiunge dei bot (sceglie il personaggio), che giocano sul suo telefono.
-        isHost ? el("button", { type: "button", class: "ghost", disabled: total >= 10, onclick: () => pickBot(new Set(st.players.map((p) => p.avatar)), (avatar) => netSend({ type: "addBot", avatar })) }, "+ Aggiungi bot") : null,
-        isHost ? el("button", { type: "button", class: "ghost", onclick: openInvitePicker }, "+ Invita un amico") : null,
-        el("button", { type: "button", class: "ghost", onclick: () => { homeTab = "home"; leaveOnline(); } }, isHost ? "Chiudi la stanza" : "Esci dalla stanza"))));
+    el("div", { class: "game lobby-game" },
+      el("header", { class: "hud" }, top, boardWrap(el("div", { class: "board", role: "group", "aria-label": "Giocatori" }, seats))),
+      el("main", { class: "stage" }, sentence, note),
+      el("footer", { class: "dock" }, ...dock)));
 }
 
 function boot() {
@@ -5480,11 +5563,6 @@ function boot() {
 }
 
 document.head.append(el("style", {}, `
-.code{font-family:var(--card-font,inherit);font-size:44px;letter-spacing:.2em;font-weight:800;text-align:center;padding:8px 0}
-.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.plist li{display:flex;align-items:center;gap:8px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);display:inline-block}
-.dot.on{background:var(--ok)}
 .err{color:var(--accent)}
 `));
 

@@ -108,16 +108,8 @@ body.no-motion button.blocked.shake { animation: none; }
   color: color-mix(in srgb, var(--fg) 62%, var(--bg)); box-shadow: 0 0 0 8px var(--bg);
 }
 
-/* --- Stanza online: il codice è una carta nera, i giocatori sono righe leggibili ------- */
-.panel .code {
-  background: #111; color: #fbf8f0; border-radius: var(--r-l); padding: 14px 0 12px .2em;
-  border-bottom: 4px solid var(--accent); box-shadow: var(--shadow-card);
-}
-/* L'intestazione della stanza stava al centro, quella delle altre schermate a sinistra. */
+/* L'intestazione delle schermate «setup» sta a sinistra. */
 .setup > .subhead { align-self: stretch; align-items: flex-start; text-align: left; }
-.plist li { padding: 9px 12px; border-radius: var(--r-m); background: var(--paper); border: 1px solid var(--line); }
-/* Connesso = pallino pieno, assente = pallino vuoto: la differenza non è solo di colore. */
-.dot:not(.on) { background: transparent; border: 2px solid var(--muted); }
 
 /* --- Mazzi: stato vuoto progettato, non una riga di testo ------------------------------ */
 .deck-body > .hidden-msg {
@@ -400,11 +392,11 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 /* Simbolo arancione con anello arancione e numerino in alto (quanti cambi restano, ∞ se a ogni turno). Esaurito o già usato: tutto grigio. */
 .rail-tools { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 0 4px; }
 .rail-tools > button.reshuffle { margin-left: auto; }
-button.reshuffle {
+button.reshuffle, button.lb-step {
   position: relative; flex: none; width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center;
   background: var(--paper); color: var(--accent); border: 0; box-shadow: 0 0 0 2.5px var(--accent);
 }
-button.reshuffle svg { width: 24px; height: 24px; display: block; }
+button.reshuffle svg, button.lb-step svg { width: 24px; height: 24px; display: block; }
 button.reshuffle .rs-badge {
   position: absolute; top: -5px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px;
   display: flex; align-items: center; justify-content: center; background: var(--fg); color: var(--bg); box-shadow: 0 0 0 2px var(--bg);
@@ -469,13 +461,6 @@ body.no-motion .fs { transition: none; }
   .seat .av { width: 30px; height: 30px; }
   .seat .pts { font-size: 11px; min-width: 17px; height: 17px; left: calc(50% + 2px); }
 }
-/* Sala d'attesa: un piccolo volto accanto a ogni nome. */
-.plist li { display: flex; align-items: center; gap: 8px; min-height: 52px; padding-block: 7px; box-sizing: border-box; }   /* tutte le righe uguali, con o senza la X per togliere */
-.plist .pl-n { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; line-height: 1.25; }
-.plist .pl-nm { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plist .pl-tag { flex: 0 0 auto; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-.plist .pl-x { flex: 0 0 auto; width: 32px; height: 32px; min-width: 0; min-height: 0; box-sizing: border-box; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-.plist .av-s { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #2a221c; flex: 0 0 auto; }
 
 /* Scheda di un giocatore (online, toccando il suo volto): stessa tinta e stesso disegno della scheda personale in home. */
 .seat.tappable { cursor: pointer; transition: transform .12s, background-color .3s, box-shadow .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }
@@ -750,8 +735,6 @@ button.fr-main { min-height: 44px; height: auto; padding: 0; border: 0; backgrou
 .pcs-humor { padding: 2px 9px; border-radius: 999px; background: rgba(0, 0, 0, .42); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .pcs-meta { margin: 0; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .22); font-size: 13px; font-weight: 600; opacity: .92; }
 .pcs-tag.on::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #6cc08c; }
-/* Sala d'attesa: il giocatore con l'ID si tocca per la sua scheda. */
-.plist .pl-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 0; height: auto; padding: 0; border: 0; background: none; border-radius: 0; text-align: left; font-weight: inherit; }
 button.ghost.danger { color: var(--danger, #d4563a); border-color: color-mix(in srgb, var(--danger, #d4563a) 50%, transparent); }
 
 /* Foglio Amici: campo ID e "Cerca" sulla stessa riga */
@@ -810,51 +793,12 @@ body.no-motion .rail-ind { transition: none; }
 .jolly-typed.empty { min-height: 1.2em; min-width: 9ch; vertical-align: -.2em; border: 2px dashed var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .jolly-typed.empty::after { content: "scrivi qui"; display: block; padding: 0 .4em; font-size: .62em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .75; line-height: 1.9; }
 
-/* --- Sala d'attesa: riepilogo delle regole (per tutti) e gruppi di regole (per l'ospite) ------------------------------- */
+/* Mazzi condivisi dall'ospite (foglio della sala d'attesa) */
 .rules-card { display: flex; flex-direction: column; gap: 8px; }
-.rule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-button.rule-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 60px; min-width: 0; padding: 9px 12px 10px; text-align: left;
-  border-radius: 16px; border: 1.5px solid var(--line); background: var(--paper); color: var(--fg); font-weight: 400; }
-.rule-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; color: var(--muted); }
-.rule-i { flex: 0 0 auto; display: inline-flex; }
-.rule-i svg { width: 16px; height: 16px; display: block; }
-.rule-l { font-size: 12px; line-height: 1.25; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rule-v { font-size: 16px; line-height: 1.2; font-weight: 800; max-width: 100%; overflow-wrap: anywhere; }
-button.rule-tile.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-button.rule-tile.on .rule-h { color: var(--accent-ink); }
-/* Telefoni molto stretti (320 px): senza l'icona piccola l'etichetta entra per intero nella metà della riga. */
-@media (max-width: 339px) { .rule-i { display: none; } button.rule-tile { padding-inline: 10px; } }
-/* Icona tonda: nelle intestazioni dei gruppi dell'ospite */
-.rule-ic { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
-.rule-ic svg { width: 19px; height: 19px; }
-.rule-note { margin: 0; padding: 10px 12px; border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
-  font-size: 13.5px; line-height: 1.4; text-wrap: pretty; }
-.rule-groups { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-.rg { border: 1.5px solid var(--line); border-radius: var(--r-l); background: var(--paper); overflow: hidden; }
-.rg.open { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-button.rg-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 12px; text-align: left;
-  background: none; border: 0; border-radius: 0; color: var(--fg); font-weight: 400; }
-.rg-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.rg-t b { font-size: 15.5px; line-height: 1.2; }
-.rg-t small { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
-.rg-chev { flex: 0 0 auto; font-size: 24px; line-height: 1; color: var(--muted); transition: rotate .2s ease; }
-.rg.open .rg-chev { rotate: 90deg; color: var(--accent-ink); }
-body.no-motion .rg-chev { transition: none; }
-.rg.open .rule-ic { background: var(--accent); color: var(--on-accent); }
-.rg-body { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 14px; }
-.rg-body > .label { margin-top: 8px; }
-.rg-body > .seg { display: flex; gap: 8px; flex-wrap: wrap; }
-.rg-body > .seg > button { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
-.rg-body > .hidden-msg { margin: 0; }
 .room-row .rr-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .room-row .rr-tags i { font-style: normal; font-size: 11.5px; font-weight: 600; line-height: 1; padding: 4px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .room-row .rr-tags i.on { border-color: var(--accent); color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .fast-me { color: var(--accent-ink); font-weight: 700; }
-/* Tempo: «Nessun limite» occupa la riga, i quattro tempi stanno sotto in colonne uguali (cinque pulsanti in fila non entrano su un telefono). */
-.rg-body > .seg.time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.rg-body > .seg.time > button:first-child { grid-column: 1 / -1; }
-.rg-body > .seg.time > button { white-space: nowrap; }
 
 /* ===== Scheda allenatore: titolo, righe in più, sfondi e cornici dei premi (gli id sono quelli di tools/goals.js) ===== */
 .pcs-title { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.4; max-width: 54%; }
@@ -1014,3 +958,78 @@ body.no-motion .sl-btn.flag.sent .sl-ic { animation: none; }
 /* La voce, nelle impostazioni. */
 .voice-select { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; min-height: 46px; padding: 0 12px; max-width: 62%; min-width: 0; box-sizing: border-box; }
 .voice-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* --- Sala d'attesa: le regole della stanza sono una carta nera da completare ----------------------------------------------------
+   Gli stessi pezzi della partita (fila dei giocatori in alto, carta nera al centro, carte bianche in basso, tondi come il «cambia mano»).
+   Le parole arancioni della frase si toccano (quella attiva è piena); le scelte della parola attiva sono le carte bianche. */
+@media (orientation: portrait) {
+  /* Su uno schermo basso la pagina scorre invece di schiacciare la carta. */
+  #app:has(.game.lobby-game) { height: auto; min-height: calc(100dvh - 44px); display: flex; flex-direction: column; }
+  body:has(.game.lobby-game) { overflow-x: clip; overflow-y: auto; }
+  .game.lobby-game { flex: 1 1 auto; height: auto; grid-template-rows: auto minmax(290px, 1fr) auto; --ch: clamp(130px, 20dvh, 190px); }
+  @media (max-height: 800px) { .game.lobby-game { grid-template-rows: auto minmax(240px, 1fr) auto; } }
+}
+.lobby-game .hud { gap: 6px; }
+.lobby-game .stage { overflow: visible; }   /* l'ombra della carta nera non si taglia sul bordo della scena */
+.lb-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+button.lb-step.quiet { color: var(--fg); box-shadow: 0 0 0 2px color-mix(in srgb, var(--muted) 60%, transparent); }
+button.lb-step:active { transform: scale(.94); }
+.lb-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.12; }
+.lb-title b { font-size: 21px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-title small { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Il codice è una piccola carta nera con il bordo arancione (come in home); si tocca per copiarlo. */
+button.lb-code {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 46px; min-height: 46px; padding: 0 12px 0 15px; border: 0; border-bottom: 4px solid var(--accent);
+  border-radius: 12px; background: #111; color: #fbf8f0; box-shadow: var(--shadow-card), inset 0 0 0 1px rgba(251, 248, 240, .16);
+  font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 20px; letter-spacing: .14em; line-height: 1;
+}
+button.lb-code svg { width: 16px; height: 16px; opacity: .65; }
+button.lb-code:active { transform: scale(.96); }
+.seat.lb-seat.add { background: transparent; border-style: dashed; }
+.seat.add .av.plus { display: grid; place-items: center; background: transparent; color: var(--accent); font-size: 24px; font-weight: 700; line-height: 1; }
+.seat.add .name { color: var(--muted); }
+
+/* La carta nera: più testo che in partita, quindi un corpo più piccolo (poi fitText lo adatta). Le parole da riempire sono arancioni e sottolineate. */
+.lobby-game .stage .black { padding: 16px 15px 13px; }
+.lobby-game .black .text { font-size: calc(7.8cqi * var(--fit, 1)); line-height: 1.38; }
+.black .text .rb {
+  color: var(--accent); font-weight: 700; cursor: pointer; border-radius: .24em; padding: .1em .16em; margin: 0 -.16em;
+  text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .18s, color .18s;
+}
+.black .text .rb.on { background: var(--accent); color: #111; text-decoration-color: transparent; }
+.black .text .rb.ro { cursor: default; text-decoration: none; }
+.black .text .rb:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.black .text .rb.fresh { animation: rv-focus .6s cubic-bezier(.2, .8, .2, 1) both; }
+body.no-motion .black .text .rb.fresh { animation: none; }
+.lobby-game .black .foot .turn-no { margin-left: auto; }
+
+/* In basso: avanti e indietro tra le parole (due tondi come il cambia mano), la parola attiva con i puntini, le carte bianche delle scelte. */
+.lobby-game .dock { gap: 4px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.lb-nav { gap: 10px; padding: 0 2px; }
+.lb-now { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.lb-now-t { display: flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--fg); }
+.lb-now-t b { min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-now-t svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.lb-count { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.lb-hint { margin: 0; min-height: 2.6em; display: flex; align-items: flex-start; justify-content: center; text-wrap: balance; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.dock .rail.lb-rail { padding: 18px 6px 10px; }
+.lb-rail .card.sel { transform: translateY(-10px) scale(1.03); }   /* alzata meno che in partita: la fila è bassa e taglierebbe la carta */
+.lb-rail .card .txt { margin-top: 12px; margin-bottom: 2px; }   /* un filo sopra il fondo: fitText misura al pixel e un arrotondamento lo farebbe rimpicciolire */
+/* Telefono girato: le scelte restano una fila di carte che scorre (in partita la mano diventa una griglia, ma qui le carte hanno il testo in basso e la griglia lo taglierebbe). */
+@media (orientation: landscape) and (max-height: 640px) {
+  .dock .rail.lb-rail { display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; align-items: flex-end; align-content: normal; padding: 16px 6px 6px; }
+  .game.lobby-game .lb-rail .card { width: calc(31dvh * 5 / 7); height: 31dvh; aspect-ratio: auto; container-type: normal; font-size: calc(31dvh * .105); }
+  .lb-nav { padding: 0; }
+  .lb-hint { min-height: 0; }
+}
+.lb-rail > :first-child { margin-left: auto; }
+.lb-rail > :last-child { margin-right: auto; }
+.lb-rail .card { font-size: calc(var(--ch) * .105 * var(--ts, 1) * var(--cs, 1)); }
+.lb-rail .card .txt { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.lb-big { display: block; font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 2.5em; line-height: .95; letter-spacing: -.03em; }
+.lb-big svg { width: 1.05em; height: 1.05em; display: block; }
+.lb-lab { display: block; font-weight: 700; line-height: 1.15; }
+.lb-sub { display: block; font-size: .8em; font-weight: 500; line-height: 1.2; color: #6a6258; }
+.lb-actions { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 0; }
+.lb-actions > button { width: 100%; }

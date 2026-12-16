@@ -11,6 +11,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 - `test/game.test.js` — test delle regole.
 - `tools/play_local.js` — partita da terminale tra 4 bot.
 - `tools/goals.js` — obiettivi, premi e scheda allenatore (logica pura, vedi «Obiettivi, scheda allenatore e statistiche»).
+- `tools/lobby.js` — la frase della sala d'attesa (logica pura, vedi «Sala d'attesa: regole della stanza e tempo»; prove in `test/lobby.test.js`).
 - `tools/speech.js` — lettura ad alta voce; `tools/reports.js` — «Segnala frase strana» (vedi «Lettura ad alta voce, Magia del motore e segnalazioni»).
 
 ## Comandi
@@ -108,10 +109,10 @@ senza, i bot non saprebbero in quali spazi giocarle. Ogni carta sta in una mano 
   e il Re bot ci mette 5 secondi a ogni passo (sfoglia le combinazioni, confronta, sceglie, assegna). Nella partita di prova del tutorial restano i tempi più svelti.
 - **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
 
-**Aggiungere un bot** (`pickBot`, che usa `avatarSheet` in `tools/app.js`, lo stesso foglio con cui si cambia il personaggio nel profilo): non si scrive nessun nome. "+ Aggiungi bot" apre un foglio con gli otto personaggi in tondi (nome e tipo di
+**Aggiungere un bot** (`pickBot`, che usa `avatarSheet` in `tools/app.js`, lo stesso foglio con cui si cambia il personaggio nel profilo): non si scrive nessun nome. Il «+» della fila dei giocatori (voce «Un bot») apre un foglio con gli otto personaggi in tondi (nome e tipo di
 umorismo sotto); quelli già in stanza (te compreso, e gli altri bot) sono spenti. Il bot ha il nome del personaggio. In Locale i bot scelti stanno in una sezione "Bot"
 con volto, nome, umorismo e ✕ per toglierli (`cfg.botAv`, poi `assignLocalAvatars`); online l'ospite manda `addBot` con l'`avatar` scelto (se è già preso o non valido
-la stanza ne dà uno libero) e toglie un bot con la ✕ sulla sua riga (`removeBot` con `id`; senza `id` toglie l'ultimo, come prima). Una vecchia versione
+la stanza ne dà uno libero) e toglie un bot toccandolo nella fila e scegliendo «Togli …» (`removeBot` con `id`; senza `id` toglie l'ultimo, come prima). Una vecchia versione
 dell'app che manda ancora un nome continua a funzionare.
 
 Toccando un bot in partita (locale e online) si apre la sua scheda: personaggio, umorismo e ciò che gli piace. Online, toccando una persona si
@@ -299,14 +300,29 @@ Ogni tanto un turno cambia regola. Le decide il motore (`Game.pickTwist`, in `sr
 
 ## Sala d'attesa: regole della stanza e tempo
 
-La sala d'attesa mostra a **tutti** un riepilogo "Come si gioca" (`ruleSummary` in `tools/app.js`): sette riquadri (Vittoria, Tempo, Jolly, Cambia mano, Round speciali, Carte, Stanza), uno per
-regola, aggiornati dal vivo. Un tocco su un riquadro **spiega la regola** a chi gioca; all'ospite apre il gruppo
-che la cambia. L'ospite le regola in **quattro gruppi** a fisarmonica (`ruleGroup`, uno aperto per volta, lo stato sta in `lobbyGroup` perché la sala si ridisegna a ogni cambiamento): **Partita** (vittoria
-e tempo), **Regole di gioco** (jolly, cambia mano, round speciali e quali), **Carte** (i mazzi) e **Stanza** (nome, pubblica/privata). Messaggi dell'ospite, tutti validi solo prima della partita:
-`setWin` (3/5/8; vale anche per il nuovo giro dopo una partita), `setTime`, `setDecks` (solo numeri: quanti mazzi e quante carte, per il riquadro Carte degli altri), oltre ai già esistenti
+La sala d'attesa è fatta con gli stessi pezzi della schermata di gioco (`renderLobby` in `tools/app.js`, stile in `tools/design-v2.css`, sezione «Sala d'attesa»): in alto la **fila dei giocatori** (le stesse schede
+tonde della partita, con la corona per l'ospite e un posto tratteggiato «+» per aggiungere un bot o un amico), al centro **una carta nera da completare** e in basso **la mano di carte bianche** con il pulsante
+«Avvia partita». Niente tendine e niente scorrimento della pagina: le regole sono una frase con degli spazi, come sulle carte nere del gioco, e le parole in arancione sono quelle che si cambiano.
+
+> «Vince chi arriva a **5 punti**. Si risponde **senza limite di tempo**, **con il jolly** e **con 3 cambi mano a testa**. **Ogni tanto** un turno cambia regola: **tutti e 4**. Si pesca **da 2 mazzi**. La stanza è **pubblica**.»
+
+- **La frase** è costruita da `lobbyParts` (in `tools/lobby.js`, senza pagina né rete: prove in `test/lobby.test.js`): testo fisso e parole (`{t: "blank", key, v}`), nell'ordine di `LOBBY_KEYS`
+  (`win`, `time`, `jolly`, `reshuffle`, `twists`, `kinds`, `decks`, `room`). `kinds` («quali round») c'è solo se i round speciali non sono «Mai» (`lobbyKeys`). Chi non è l'ospite e non sa quanti mazzi
+  ci sono legge «dai mazzi dell'ospite». `ROOM_WINS` e `TIME_CHOICES` (stesse scelte di `ROOM_WIN_SCORES` e `ROOM_ANSWER_TIMES` in `tools/room.js`) stanno qui; un test le tiene allineate.
+- **L'ospite** ha sempre una parola attiva (di partenza «5 punti», tutta arancione piena): sotto la carta, la mano di carte bianche mostra le scelte di quella parola (`lobbyOptions`: numero grande e
+  «punti», ∞/30/60/90/2 min, con o senza jolly, 0/3/∞ cambi, Mai/Ogni tanto/Spesso, le quattro varianti accendibili una a una — ne resta sempre una — , un riquadro per ogni mazzo più «Condividi i mazzi»,
+  Pubblica/Privata/Nome). Si cambia parola **toccandola nella frase** oppure con i due tondi **‹ ›** accanto al nome della parola (girano in tondo: dall'ultima si torna alla prima). Una riga di due righe
+  dice cosa fa la parola attiva (`lobbyHint`). La carta scelta ha la spunta; la parola cambiata si accende un attimo (`.rb.fresh`). «Privata» chiede la password in un foglio (`askHostPassword`;
+  quella di chi **entra** in una stanza privata resta `askRoomPassword`), «Nome» il titolo (`askRoomName`): entrambi mandano `setVisibility`. Toccando un giocatore l'ospite apre il menu (scheda, togli bot,
+  espelli con conferma); un bot si aggiunge dal «+» (`pickBot`), un amico con `openInvitePicker`. «Avvia partita» ha la logica di prima: se manca qualcosa il motivo compare sul pulsante (`nudge`).
+- **Gli altri giocatori** vedono la stessa carta in sola lettura (`.rb.ro`): toccando una parola compare la regola. Sotto, «Sono pronto» e, se l'ospite condivide i mazzi, «Mazzi dell'ospite».
+- **Schermi**: in verticale le tre fasce stanno in uno schermo da 360×740; sotto i 700 px di altezza la pagina scorre di poco. In orizzontale (`landscape` e `max-height: 640px`) la carta sta a sinistra e la mano
+  diventa una fila orizzontale.
+
+Messaggi dell'ospite, tutti validi solo prima della partita:
+`setWin` (3/5/8; vale anche per il nuovo giro dopo una partita), `setTime`, `setDecks` (solo numeri: quanti mazzi e quante carte, per la frase degli altri), oltre ai già esistenti
 `setJolly`, `setReshuffles`, `setTwists`, `setTwistKinds`, `setVisibility`. Stanno nello stato (`win`, `turnSeconds`, `decks`, …), nella fotografia della stanza (`answerChoice`,
 `winChoice`, `decksInfo`) e nella riga dell'elenco delle stanze (`time`, `win`: due pillole "5 punti · Senza limite" sotto il nome, ripulite da `cleanLobby`).
-Su 320 px le icone piccole dei riquadri spariscono per lasciare spazio alle etichette; il tempo ha "Nessun limite" a tutta riga e 30 s / 60 s / 90 s / 2 min sotto.
 
 - **Tempo** (`ROOM_ANSWER_TIMES` = 0, 30, 60, 90, 120 secondi): vale per rispondere e per scegliere. Di default **senza limite** (`answerSeconds: 0` in `startHosting`); se l'ospite ne sceglie uno,
   a scadenza il motore gioca una carta a caso per chi non ha risposto (`autoPlay(id, true)`) e sceglie a caso per il Re (`autoPick`). Un valore non previsto torna a "senza limite". La pausa tra
@@ -350,7 +366,7 @@ filtra per codice, nome della stanza o nome dell'ospite, e "Entra con un codice"
   anche dalla sala d'attesa (`setVisibility`); "Privata" senza password non si attiva.
   **Limite onesto**: senza un server (qui c'è solo il database condiviso) è una chiusura da stanza tra amici, non una cassaforte. Chi sapesse leggere il database potrebbe vedere
   l'impronta nei messaggi in transito o ascoltare il canale di un giocatore. Per una protezione vera servirebbero l'accesso anonimo di Firebase e regole che lo usino.
-- **Espellere**: in sala d'attesa l'ospite ha una ✕ accanto a ogni persona (con conferma). `kick` libera il posto, avvisa gli altri ("<nome> è stato espulso dalla stanza"), manda
+- **Espellere**: in sala d'attesa l'ospite tocca una persona nella fila dei giocatori e sceglie «Espelli …» (con conferma). `kick` libera il posto, avvisa gli altri ("<nome> è stato espulso dalla stanza"), manda
   all'espulso `kicked` (torna alla home e lo legge) e ne ricorda il telefono: non rientra in quella stanza nemmeno con la password giusta (l'elenco degli esclusi sta nella fotografia della stanza).
   **Anche in partita**: l'ospite tocca il volto di un giocatore (o di un bot) e preme «Espelli» («Togli il bot»), oppure dal menu della partita sceglie «Espelli un giocatore…»; chiede conferma e dice che
   cosa succede. Lo fa `Game.removePlayer` (`src/game.js`): le carte dell'espulso vanno negli scarti, il jolly torna libero, la sua risposta e il suo Lampo non contano più. Se si stava rispondendo e
@@ -507,7 +523,7 @@ Per avere il percorso pulito si può aggiungere, accanto alla regola di `rooms` 
 
 ## Condividere i mazzi in stanza
 
-Nel gruppo «Carte» della sala d'attesa l'ospite trova **«Condividi i mazzi con gli altri»** (No / Sì, **spento** di default). Se lo accende, i suoi mazzi personali accesi e con delle carte
+Tra le parole della sala d'attesa («Mazzi») l'ospite trova la carta **«Condividi i mazzi»** (Acceso / Spento, **spento** di default). Se lo accende, i suoi mazzi personali accesi e con delle carte
 (il Base ce l'hanno tutti e non viaggia) si caricano con lo stesso servizio dei codici di «Passa un mazzo» (`sendDeckCode`, 6 caratteri) e la stanza porta a tutti, nel messaggio `setShare`,
 solo nome, codice e numero di carte (`share: { decks: [{ name, code, w, b }] }` nello stato; al massimo 8 mazzi, ripuliti dalla stanza, presenti anche nella fotografia per la ripresa dopo una chiusura dell'app).
 Chi non è l'ospite vede in sala d'attesa **«Mazzi dell'ospite»** con **«Salva sul mio telefono»** (`receiveDeck`: il mazzo arriva come mazzo nuovo, acceso) oppure «Già sul tuo telefono» se ha un mazzo con lo stesso nome e le stesse carte.
