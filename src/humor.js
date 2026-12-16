@@ -118,3 +118,73 @@ export function affinity(humor, hum = "") {
 export const BOT_HAND_BIAS = 0.7;    // probabilità che una carta pescata dal bot sia del suo tipo, se ce n'è nel mazzo
 export const BOT_PLAY_NOISE = 1.4;   // il bot gioca la carta che gli somiglia di più, ma non sempre
 export const BOT_JUDGE_NOISE = 1.3;  // il Re bot premia ciò che gli piace di più, ma non sempre
+export const BOT_OPP_WEIGHT = 0.9;   // quanto conta, accanto al gusto, che la risposta si opponga allo script della carta nera (1 = quanto il gusto)
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// Script e opposizione (SSTH, Raskin 1985). Una carta nera apre uno «script» (il mondo in cui la frase è ambientata: medico, scuola, famiglia...) e
+// la carta bianca è l'innesco che ne apre un altro. La frase fa ridere quando i due script si oppongono (sesso / non sesso, vita / morte, normale /
+// anormale) pur lasciando in piedi una frase sensata. Il gusto del bot (sopra) guarda solo la bianca; qui si guarda la coppia.
+// Le carte del mazzo base portano il loro script in "dom" (data/cards.json), le nere anche "fit": le lettere delle categorie di risposta che ci stanno
+// bene (S situazioni, P soggetti, O oggetti, A azioni, F frasi, L luoghi). Le carte scritte dai giocatori non ne hanno: lo script si deduce dall'etichetta.
+// ------------------------------------------------------------------------------------------------------------------------------
+
+/** Script «marcati»: quelli che irrompono in una frase ordinaria. */
+export const DOM_MARKED = ["ses", "mor", "cor", "tab", "irr", "viz"];
+/** Script ordinari, con il gruppo di mondi vicini a cui appartengono (due script dello stesso gruppo si oppongono poco). */
+export const DOM_GROUPS = { sal: "ist", sco: "ist", lav: "ist", pol: "ist", sol: "ist", rel: "ist", fam: "pri", cop: "pri", cib: "pri", fes: "pri", gio: "pri", via: "lib", spo: "lib", tvs: "lib", tec: "lib", ani: "nat", sto: "nat" };
+/** Nome in chiaro di ogni script (per gli strumenti e il README). */
+export const DOMS = {
+  ses: "sesso e corpo erotico", mor: "morte, malattie gravi, violenza", cor: "corpo basso: escrementi, vomito, flatulenze", tab: "tabù e stereotipi", irr: "irreale, assurdo, creature impossibili", viz: "vizi: droga, alcol, azzardo",
+  sal: "salute e medicina", sco: "scuola e studio", lav: "lavoro e carriera", fam: "famiglia e casa", cop: "coppia e amore", cib: "cibo e bevande", via: "viaggi e trasporti", spo: "sport", rel: "religione",
+  pol: "politica, Stato, legge", tvs: "tv, spettacolo, vip", tec: "tecnologia e social", sol: "soldi e acquisti", ani: "animali e natura", sto: "storia e cultura", fes: "feste", gio: "infanzia e giochi", gen: "nessuno script riconoscibile",
+};
+
+/** Lo script valido per un codice qualsiasi ("gen" se non lo è). @param {unknown} raw */
+export function cleanDom(raw) {
+  const s = String(raw ?? "");
+  return Object.hasOwn(DOMS, s) ? s : "gen";
+}
+
+/** Lo script che tradisce un'etichetta di umorismo (solo dove è chiaro: «ignorante» e l'assenza di etichetta non dicono niente). @param {string} [hum] */
+export function domFromHum(hum = "") {
+  return ({ s: "ses", c: "mor", x: "tab", a: "irr", t: "pol", n: "tec", f: "sto" })[hum[0] ?? ""] ?? "gen";
+}
+
+/** Lo script di una carta: quello scritto nel mazzo, altrimenti dedotto dall'etichetta (o dalle parole). @param {{dom?: string, hum?: string, text?: string}} card */
+export function cardDom(card) {
+  return typeof card?.dom === "string" && Object.hasOwn(DOMS, card.dom) ? card.dom : domFromHum(cardHumor(card));
+}
+
+/**
+ * Quanto lo script della bianca (w) si oppone a quello della nera (b): da 0 (stesso mondo, nessuno scarto) a 1 (irrompe un altro mondo).
+ * `humor` è il tipo del bot: i tabù e gli stereotipi sono forti solo per chi li ama (lo «scorretto»), per gli altri valgono meno.
+ * @param {string} b @param {string} w @param {string|null} [humor]
+ */
+export function opposition(b, w, humor = null) {
+  const marked = (/** @type {string} */ d) => DOM_MARKED.includes(d);
+  let o;
+  if (w === "gen") o = 0.2;                                      // la risposta non apre un mondo suo: resta dentro la frase
+  else if (w === b) o = 0.1;                                     // stesso mondo: coerente ma senza scarto
+  else if (marked(b)) o = marked(w) ? 0.5 : 0.95;                // la nera è già «marcata»: l'opposizione è col mondo ordinario (sesso / non sesso)
+  else if (marked(w)) o = 1;                                     // uno script marcato che irrompe in una nera ordinaria
+  else if (b === "gen") o = 0.4;
+  else o = DOM_GROUPS[/** @type {keyof typeof DOM_GROUPS} */ (w)] === DOM_GROUPS[/** @type {keyof typeof DOM_GROUPS} */ (b)] ? 0.35 : 0.65;   // due mondi ordinari: vicini o lontani
+  if (w === "tab" && humor !== "scorretto") o *= 0.6;
+  return o;
+}
+
+const FIT_LETTER = { Situazioni: "S", Soggetti: "P", Oggetti: "O", Azioni: "A", Frasi: "F", Luoghi: "L" };
+/** 1 se la categoria della risposta è tra quelle che stanno bene nella nera (o se non lo si sa), 0.6 altrimenti. @param {{fit?: string}} black @param {{cat?: string}} white */
+export function fitFactor(black, white) {
+  const want = typeof black?.fit === "string" ? black.fit : "";
+  const letter = FIT_LETTER[/** @type {keyof typeof FIT_LETTER} */ (white?.cat ?? "")];
+  return !want || !letter || want.includes(letter) ? 1 : 0.6;
+}
+
+/**
+ * Quanto la coppia nera + bianca ha di «script opposti», da 0 a 1.
+ * @param {{dom?: string, hum?: string, text?: string, fit?: string}} black @param {{dom?: string, hum?: string, text?: string, cat?: string}} white @param {string|null} [humor] tipo del bot
+ */
+export function scriptScore(black, white, humor = null) {
+  return opposition(black?.dom ? cleanDom(black.dom) : "gen", cardDom(white), humor) * fitFactor(black, white);
+}

@@ -104,10 +104,28 @@ conta di più, oppure nessuno); con "Auto" l'etichetta si indovina dalle parole 
 Le carte personali prendono anche la famiglia grammaticale dal testo (`familyOf`, la stessa regola di `tools/classify_cards.mjs`):
 senza, i bot non saprebbero in quali spazi giocarle. Ogni carta sta in una mano sola: mani, mazzo e scarti non hanno mai carte in comune. Il motore (`Game`, opzione `humor` del giocatore bot) usa l'umorismo in tre punti:
 - **mano**: si dà prima alle persone, poi ai bot (`dealOrder`): ciò che non prendi tu lo prendono i bot, mai il contrario. Un bot pesca, spesso (`BOT_HAND_BIAS`), carte del suo tipo; ogni turno le carte che ci stanno grammaticalmente sono quelle del suo gusto, se ce ne sono;
-- **giocata**: tra le carte che ci stanno, gioca la più vicina al suo gusto (con un po' di caso, `BOT_PLAY_NOISE`);
+- **giocata**: tra le carte che ci stanno, gioca la più vicina al suo gusto e che meglio si oppone allo script della nera (con un po' di caso, `BOT_PLAY_NOISE`; vedi «Script e opposizione»);
 - **Tempi dei bot** (`BOT_PLAY_MIN_MS`…`BOT_PLAY_MAX_MS`, `BOT_JUDGE_VIEW_MS` in `src/game.js`): un bot risponde dopo 3,5–7 secondi, ognuno col suo tempo a caso (in locale e online),
   e il Re bot ci mette 5 secondi a ogni passo (sfoglia le combinazioni, confronta, sceglie, assegna). Nella partita di prova del tutorial restano i tempi più svelti.
-- **Re bot**: premia la risposta che piace di più al suo umorismo (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
+- **Re bot**: premia la risposta che piace di più al suo umorismo e che crea l'opposizione più forte con la nera (`botChoice`, con un po' di caso, `BOT_JUDGE_NOISE`). Chi ama il forbito storce il naso davanti all'ignorante e viceversa.
+
+### Script e opposizione (SSTH)
+
+Il gusto dei bot guarda solo la carta bianca. Per la teoria degli script di Raskin (*Semantic Mechanisms of Humor*, 1985) una frase fa ridere quando è compatibile con **due script opposti**
+(sesso / non sesso, vita / morte, normale / anormale): la carta nera apre uno script (medico, scuola, famiglia…) e la bianca è l'innesco che ne apre un altro. Il gioco ha già questa forma;
+`src/humor.js` (sezione «Script e opposizione») misura la **coppia**.
+
+- **Dati**: ogni carta del mazzo base ha `dom` (il suo script) e le nere anche `fit` (le categorie di risposta che ci stanno bene: S situazioni, P soggetti, O oggetti, A azioni, F frasi, L luoghi) in `data/cards.json`.
+  La tabella è `tools/humor/dom_raw.txt` (una riga per carta) e si applica con `python3 tools/humor/merge_dom.py`, come `hum` con `merge_tags.py`. Le etichette sono fatte a mano e grossolane: si correggono lì. Una carta base
+  nuova senza riga fa fallire `test/humor_script.test.js`. Script **marcati** (irrompono in una frase ordinaria): `ses` sesso, `mor` morte e violenza, `cor` corpo basso, `tab` tabù e stereotipi, `irr` irreale, `viz` vizi.
+  **Ordinari**, in gruppi di mondi vicini: `sal sco lav pol sol rel` (istituzioni), `fam cop cib fes gio` (vita privata), `via spo tvs tec` (tempo libero), `ani sto`. `gen` = nessuno script riconoscibile.
+  Le carte scritte dai giocatori non ne hanno: lo script si deduce dall'etichetta di umorismo (`domFromHum`: `s`→sesso, `c`→morte, `x`→tabù, `a`→irreale, `t`→politica, `n`→tecnologia, `f`→storia, altrimenti `gen`) o dalle parole.
+- **Punteggio**: `opposition(b, w, humor)` va da 0 a 1: stesso mondo 0,1; risposta senza script 0,2; script marcato in una nera ordinaria 1; due mondi ordinari 0,35 (vicini) o 0,65 (lontani); una nera già marcata
+  (es. «Durante il sesso mi piace pensare a…») si oppone invece alle risposte *ordinarie* (0,95): sesso / non sesso. I tabù valgono 0,6 per tutti tranne il bot scorretto. `fitFactor` toglie il 40 % se la categoria della risposta non è tra quelle
+  che stanno bene nella nera. `scriptScore` è il prodotto. Sono le famiglie grammaticali (`blankAccepts`) a decidere dove una carta *può* stare; lo script decide quanto *funziona*.
+- **Nel motore** (`Game.scriptOf`): il bot gioca la carta col punteggio `affinity + BOT_OPP_WEIGHT × script + caso` e il Re bot premia la risposta col `taste + BOT_OPP_WEIGHT × script + caso` più alto (il testo del jolly si legge come una carta qualsiasi).
+  Misurato su 150 partite con un bot per tipo: lo script medio delle carte giocate dai bot passa da 0,56 (come una mano a caso, 0,53) a 0,65; il Re bot sceglie la coppia più forte in gara nel 53 % dei casi (prima 23 %) e la distribuzione degli script giocati resta varia (nessuno oltre il 15 %).
+- **Limiti**: non c'è un legame tra *quale* mondo marcato calza con *quale* nera (la sovrapposizione): oggi conta solo che ci sia opposizione. Prove: `test/humor_script.test.js`.
 
 **Aggiungere un bot** (`pickBot`, che usa `avatarSheet` in `tools/app.js`, lo stesso foglio con cui si cambia il personaggio nel profilo): non si scrive nessun nome. Il «+» della fila dei giocatori (voce «Un bot») apre un foglio con gli otto personaggi in tondi (nome e tipo di
 umorismo sotto); quelli già in stanza (te compreso, e gli altri bot) sono spenti. Il bot ha il nome del personaggio. In Locale i bot scelti stanno in una sezione "Bot"

@@ -1,5 +1,5 @@
 import { blankAccepts, isQuoteSlot, familyOf, hasLexicon } from "./agreement.js";
-import { affinity, cardHumor, cleanHum, guessHumor, HUMOR_CODES, BOT_HAND_BIAS, BOT_PLAY_NOISE, BOT_JUDGE_NOISE } from "./humor.js";
+import { affinity, cardHumor, cleanHum, guessHumor, HUMOR_CODES, BOT_HAND_BIAS, BOT_PLAY_NOISE, BOT_JUDGE_NOISE, BOT_OPP_WEIGHT, scriptScore } from "./humor.js";
 // Motore delle regole di Cards Against Humanity (versione italiana).
 // Nessuna dipendenza esterna: gira identico nel server Node e nel client.
 // Ogni mutazione restituisce una lista di eventi, utile per animare la UI.
@@ -671,15 +671,23 @@ export class Game {
 
   // ------------------------------------------------ fallback per timeout / bot
 
+  /** Quanto una carta bianca (o il testo del jolly) si oppone allo script della nera in gioco, da 0 a 1 (vedi humor.js). */
+  scriptOf(/** @type {string} */ id, /** @type {string|null} */ humor, /** @type {string|undefined} */ jollyText = undefined) {
+    const black = this.activeBlack();
+    if (id === JOLLY) return scriptScore(black, { text: jollyText ?? "" }, humor);
+    const white = this.whiteById.get(id);
+    return white ? scriptScore(black, white, humor) : 0;
+  }
+
   /** Gioca per conto di un giocatore: carte casuali, nell'ordine di pesca. */
   autoPlay(playerId, late = false) {
     const p = this.player(playerId);
     const n = this.activeBlack().blanks;
     // Per ogni spazio una carta che ci sta (la sua famiglia è accettata); se non c'è, una qualsiasi: così i bot non giocano "BATMAN!!!" dopo "è vietato".
-    // Un bot con un suo umorismo gioca la carta che gli somiglia di più (con un po' di caso); gli altri, a caso.
+    // Un bot con un suo umorismo gioca la carta che gli somiglia di più e che meglio si oppone allo script della nera (con un po' di caso); gli altri, a caso.
     const own = p.hand.filter((id) => id !== JOLLY);
     const pool = p.humor && p.isBot
-      ? own.map((id) => /** @type {[number, string]} */ ([affinity(p.humor, this.humById.get(id) ?? "") + this.rng() * BOT_PLAY_NOISE, id])).sort((a, b) => b[0] - a[0]).map((x) => x[1])
+      ? own.map((id) => /** @type {[number, string]} */ ([affinity(p.humor, this.humById.get(id) ?? "") + BOT_OPP_WEIGHT * this.scriptOf(id, p.humor) + this.rng() * BOT_PLAY_NOISE, id])).sort((a, b) => b[0] - a[0]).map((x) => x[1])
       : shuffle(own, this.rng);
     const accepts = blankAccepts(this.activeBlack().text);
     /** @type {string[]} */
@@ -710,7 +718,7 @@ export class Game {
     return events;
   }
 
-  /** La risposta che il Re bot premia: quella che piace di più al suo umorismo (con un po' di caso). Senza umorismo, a caso. */
+  /** La risposta che il Re bot premia: quella che piace di più al suo umorismo e che più si oppone allo script della nera (con un po' di caso). Senza umorismo, a caso. */
   botChoice() {
     const judge = this.activeJudge();
     if (!judge.humor) return Math.floor(this.rng() * this.revealOrder.length);
@@ -719,7 +727,8 @@ export class Game {
       const ids = this.submissions.get(pid) ?? [];
       const hum = (id) => (id === JOLLY ? guessHumor(this.jollyTexts.get(pid)) : this.humById.get(id) ?? "");
       const taste = ids.reduce((sum, id) => sum + affinity(judge.humor, hum(id)), 0) / Math.max(1, ids.length);
-      const score = taste + this.rng() * BOT_JUDGE_NOISE;
+      const clash = ids.reduce((sum, id) => sum + this.scriptOf(id, judge.humor, id === JOLLY ? this.jollyTexts.get(pid) : undefined), 0) / Math.max(1, ids.length);
+      const score = taste + BOT_OPP_WEIGHT * clash + this.rng() * BOT_JUDGE_NOISE;
       if (score > bestScore) { bestScore = score; best = i; }
     });
     return best;

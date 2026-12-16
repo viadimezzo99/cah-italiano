@@ -1,0 +1,922 @@
+# Script (SSTH) di ogni carta del mazzo base: una riga per carta.
+#   bianche:  <id> <script>
+#   nere:     <id> <script> <fit>     fit = lettere delle categorie di risposta che ci stanno bene (S situazioni, P soggetti, O oggetti, A azioni, F frasi, L luoghi)
+# Script marcati: ses mor cor tab irr viz. Ordinari: sal sco lav fam cop cib via spo rel pol tvs tec sol ani sto fes gio. gen = nessuno script riconoscibile.
+# Si applica con:  python3 tools/humor/merge_dom.py   (le carte senza riga restano senza script: il test test/humor_script.test.js lo segnala)
+
+w001 tab
+w002 gen
+w003 ses
+w004 pol
+w005 mor
+w006 mor
+w007 irr
+w008 tab
+w009 ses
+w010 tvs
+w011 ses
+w012 mor
+w013 ses
+w014 mor
+w015 tec
+w016 cib
+w017 sol
+w018 lav
+w020 fam
+w021 tvs
+w022 mor
+w023 pol
+w024 ses
+w025 sal
+w026 ani
+w027 ses
+w028 gen
+w029 gen
+w030 viz
+w031 cor
+w032 mor
+w033 fam
+w034 irr
+w035 ses
+w036 tab
+w037 tab
+w038 tvs
+w039 sol
+w040 rel
+w041 sal
+w042 tvs
+w043 gen
+w044 tab
+w045 ani
+w046 mor
+w047 cib
+w048 pol
+w049 tec
+w050 gen
+w051 sal
+w052 ses
+w053 sal
+w054 ses
+w055 ses
+w056 cib
+w057 cib
+w058 tvs
+w059 cib
+w060 irr
+w061 ses
+w062 cor
+w063 viz
+w064 gen
+w065 tvs
+w066 cor
+w067 ses
+w068 sal
+w069 fam
+w070 ses
+w071 rel
+w072 ses
+w073 mor
+w074 fam
+w075 sto
+w076 gen
+w077 spo
+w078 lav
+w079 ses
+w080 ses
+w081 mor
+w082 tec
+w083 ses
+w084 ani
+w085 viz
+w086 mor
+w087 cib
+w088 rel
+w471 tab
+w090 mor
+w091 cor
+w092 lav
+w093 spo
+w094 sol
+w095 cor
+w096 tvs
+w097 ses
+w098 tab
+w099 ses
+w100 ses
+w101 gen
+w102 gen
+w103 ses
+w104 ses
+w105 ses
+w106 tvs
+w107 sol
+w108 sol
+w109 gen
+w110 pol
+w111 irr
+w112 cor
+w113 tvs
+w114 ses
+w115 mor
+w116 tvs
+w472 tab
+w118 tab
+w119 ani
+w120 tab
+w121 tec
+w122 ses
+w123 sol
+w124 sto
+w125 gen
+w126 sto
+w127 fam
+w128 pol
+w129 tvs
+w130 gen
+w131 tvs
+w132 tvs
+w133 gen
+w134 sal
+w135 irr
+w136 ses
+w137 ses
+w138 ses
+w139 ses
+w140 cib
+w141 mor
+w142 mor
+w143 fam
+w144 mor
+w145 tab
+w146 tec
+w147 tvs
+w148 ses
+w149 gen
+w150 cor
+w151 sal
+w152 sal
+w153 ses
+w154 ses
+w155 mor
+w156 tvs
+w157 sal
+w158 ani
+w159 tab
+w160 ses
+w161 ses
+w162 ses
+w163 mor
+w164 spo
+w165 rel
+w166 cor
+w167 cor
+w168 gen
+w169 gen
+w170 cib
+w171 sal
+w172 mor
+w173 ses
+w174 gio
+w175 cor
+w176 gen
+w177 sal
+w178 cor
+w179 sto
+w180 cop
+w181 gen
+w182 ani
+w183 mor
+w184 pol
+w185 fes
+w186 tab
+w187 sco
+w188 ani
+w189 tvs
+w190 gen
+w191 tvs
+w473 gen
+w193 mor
+w194 tab
+w195 cib
+w196 mor
+w197 ani
+w198 sto
+w199 tab
+w200 sto
+w201 tvs
+w202 tvs
+w203 cor
+w204 rel
+w205 ses
+w206 mor
+w207 ses
+w208 sto
+w209 pol
+w210 tvs
+w211 viz
+w212 rel
+w213 ses
+w214 tab
+w215 gen
+w216 cor
+w217 tab
+w218 sto
+w219 viz
+w220 sto
+w474 gio
+w475 spo
+w224 pol
+w225 ses
+w226 sal
+w227 tab
+w228 tab
+w229 gen
+w230 irr
+w231 mor
+w232 ses
+w233 cor
+w234 mor
+w235 tvs
+w236 gen
+w237 gen
+w238 mor
+w239 ses
+w240 ses
+w241 mor
+w242 ani
+w243 viz
+w244 sal
+w245 ses
+w246 ses
+w247 gen
+w248 mor
+w249 gio
+w250 sol
+w251 cop
+w252 gen
+w476 sol
+w254 fes
+w255 ses
+w256 ses
+w257 mor
+w258 ses
+w259 rel
+w260 tab
+w261 ses
+w262 cor
+w263 gen
+w264 mor
+w265 tab
+w266 tab
+w267 gen
+w268 tvs
+w269 tvs
+w270 tvs
+w271 gen
+w272 cor
+w273 mor
+w274 gen
+w275 via
+w276 pol
+w277 tec
+w278 mor
+w279 gen
+w280 ses
+w281 tvs
+w282 tab
+w283 sto
+w284 cib
+w285 gen
+w286 tab
+w287 mor
+w288 mor
+w289 cor
+w290 tvs
+w291 gio
+w292 fes
+w293 sal
+w294 cib
+w295 sol
+w296 sal
+w297 cor
+w298 tvs
+w299 tec
+w300 cop
+w301 mor
+w302 ses
+w303 sol
+w304 cor
+w305 ses
+w306 ses
+w307 ses
+w308 cib
+w309 rel
+w310 ses
+w311 tec
+w312 viz
+w313 ses
+w314 mor
+w315 cor
+w316 mor
+w317 ses
+w318 mor
+w319 ses
+w320 tvs
+w321 cib
+w322 sol
+w323 pol
+w324 cor
+w325 rel
+w326 pol
+w327 ses
+w328 tvs
+w329 tec
+w428 gen
+w331 mor
+w332 sol
+w333 cor
+w334 irr
+w335 lav
+w336 mor
+w337 sol
+w338 viz
+w339 cor
+w340 gen
+w341 mor
+w342 ses
+w343 tvs
+w344 tab
+w345 mor
+w346 ses
+w347 pol
+w348 mor
+w349 mor
+w350 cop
+w351 tvs
+w352 ani
+w353 ses
+w354 sco
+w355 viz
+w356 mor
+w357 viz
+w358 ses
+w359 mor
+w477 sco
+w361 ani
+w362 tab
+w363 gen
+w364 irr
+w365 tvs
+w366 tvs
+w367 mor
+w368 viz
+w369 irr
+w370 pol
+w371 viz
+w372 ses
+w373 ses
+w374 tvs
+w375 lav
+w376 pol
+w377 tvs
+w378 gen
+w379 irr
+w380 gen
+w381 sto
+w382 ses
+w383 rel
+w384 ses
+w385 sto
+w386 ses
+w387 ses
+w388 ses
+w389 ani
+w390 pol
+w391 tvs
+w392 sol
+w393 gen
+w394 mor
+w395 pol
+w396 ses
+w397 sto
+w398 tab
+w399 mor
+w400 pol
+w401 tab
+w402 tab
+w403 gen
+w404 tab
+w405 rel
+w406 tvs
+w407 ses
+w408 spo
+w409 fes
+w410 ani
+w411 irr
+w412 gen
+w413 ses
+w414 mor
+w415 ses
+w416 mor
+w417 ses
+w418 tec
+w419 mor
+w420 cib
+w421 ani
+w478 sto
+w423 ses
+w424 ses
+w425 gen
+w426 via
+w427 mor
+w429 ses
+w430 tvs
+w431 tvs
+w432 ses
+w433 irr
+w434 ses
+w479 ses
+w436 ses
+w437 ses
+w438 fam
+w439 tec
+w440 gen
+w441 cor
+w442 gen
+w443 mor
+w444 sol
+w445 mor
+w446 mor
+w447 tab
+w448 sal
+w449 gen
+w450 rel
+w451 irr
+w452 lav
+w453 mor
+w454 tvs
+w455 sal
+w480 tvs
+w457 fam
+w458 gen
+w459 cor
+w460 ses
+w461 ses
+w462 irr
+w463 pol
+w464 irr
+w465 ses
+w466 ses
+w467 ses
+w468 ses
+w469 viz
+w470 ses
+w481 cor
+w482 ses
+w483 ses
+w484 ses
+w485 cor
+w486 cor
+w487 ses
+w488 ses
+w489 cor
+w490 cor
+w491 ses
+w492 lav
+w493 tec
+w494 fam
+w495 tvs
+w496 tec
+w497 via
+w498 cib
+w499 fam
+w500 lav
+w501 cop
+w502 tvs
+w503 irr
+w504 irr
+w505 irr
+w506 irr
+w507 irr
+w508 tec
+w509 pol
+w510 cib
+w511 cib
+w512 cib
+w513 cib
+w514 cib
+w515 cib
+w516 cib
+w517 fes
+w518 tec
+w519 tec
+w520 sol
+w521 via
+w522 pol
+w523 sol
+w524 pol
+w525 pol
+w526 sol
+w527 tec
+w528 pol
+w529 pol
+w530 cib
+w531 tvs
+w532 mor
+w533 cop
+w534 tvs
+w535 cop
+w536 cib
+w537 cib
+w538 tvs
+w539 via
+w540 tvs
+w541 irr
+w542 via
+w543 fam
+w544 fam
+w545 sol
+w546 lav
+w547 lav
+w548 cib
+w549 tec
+w550 tec
+w551 tec
+w552 tec
+w553 tec
+w554 tec
+w555 cib
+w556 cib
+w557 cib
+w558 mor
+w559 lav
+w560 lav
+w561 sal
+w562 fam
+w563 sol
+w564 sol
+w565 via
+w566 sal
+w567 tec
+w568 via
+w569 cib
+w570 cib
+w571 cib
+w572 tec
+w573 tec
+w574 lav
+w575 pol
+w576 pol
+w577 gen
+w578 tec
+w579 gen
+w580 pol
+w581 ani
+w582 tvs
+w583 gen
+w584 tec
+w585 tec
+w586 cib
+w587 cib
+w588 cib
+w589 cib
+w590 cib
+w591 cib
+w592 sto
+w593 fes
+w594 sco
+w595 cib
+w596 cib
+w597 sol
+w598 tec
+w599 cop
+w600 tec
+w601 tvs
+w602 irr
+w603 tec
+w604 irr
+w605 tec
+w606 tec
+w607 tec
+w608 tec
+w609 tec
+w610 fam
+w611 cop
+w612 lav
+w613 tec
+w614 fam
+w615 fam
+w616 tvs
+w617 tvs
+w618 viz
+w619 tvs
+w620 fes
+w621 tec
+w622 tvs
+w623 tvs
+w624 tvs
+w625 tvs
+w626 tvs
+w627 lav
+w628 ani
+w629 ani
+w630 pol
+w631 ani
+w632 gen
+w633 sol
+w634 via
+w635 tvs
+w636 pol
+w637 via
+w638 sol
+w639 sol
+w640 pol
+w641 spo
+w642 cop
+w643 cop
+w644 cop
+w645 cop
+w646 gen
+w647 sol
+w648 cor
+w649 fes
+w650 tvs
+w651 tec
+w652 gio
+w653 spo
+w654 cor
+w655 fam
+w656 cor
+w657 via
+w658 gen
+w659 via
+w660 fes
+w661 lav
+w662 mor
+w663 tab
+w664 sol
+w665 gen
+
+b001 via OAS
+b002 gio SA
+b103 sol OS
+b104 spo OAS
+b005 tvs AOS
+b108 tvs OS
+b092 gen SAO
+b008 sco SAP
+b009 tvs SAPO
+b010 tvs SAOP
+b011 gen SOAP
+b012 via OS
+b109 tec AS
+b014 sol A
+b110 sol O
+b016 viz OAS
+b017 pol SAO
+b018 tvs PS
+b019 tvs AOS
+b020 sal OAS
+b021 cib O
+b105 rel OSP
+b023 cop AS
+b024 cor OS
+b106 viz POS
+b026 pol OSA
+b027 mor OS
+b028 fes O
+b029 sto OS
+b107 sco OA
+b031 sol OS
+b032 mor SOPA
+b111 tab OSAP
+b112 sal AOS
+b035 sal SA
+b036 cop OAS
+b037 sto O
+b038 tvs SOP
+b039 sco SPO
+b040 gen OP
+b041 cop SA
+b042 pol SAO
+b043 fam SO
+b044 fes OAS
+b096 mor SO
+b046 sto SO
+b113 tvs SA
+b048 gen OSP
+b114 cib O
+b115 gen SOA
+b116 gen PSO
+b052 tvs POS
+b098 fam OSA
+b054 gen P
+b055 gen SPOA
+b056 ses SOPA
+b057 cop SAP
+b058 gen OS
+b117 mor AS
+b060 cor OS
+b061 gio O
+b062 rel OS
+b063 mor O
+b064 ses OAS
+b065 cib O
+b066 tvs SP
+b118 sol O
+b068 sal SPA
+b069 cor OSP
+b070 pol OAS
+b099 mor SO
+b119 tvs SPO
+b073 sto POS
+b100 tvs OAS
+b075 tec OAS
+b076 tvs P
+b077 spo AS
+b078 sol POS
+b079 sto SOP
+b080 mor SO
+b081 cor OS
+b082 cor OS
+b083 rel OAS
+b084 sal OSP
+b101 mor O
+b086 pol OSAP
+b102 sto SOP
+b088 cib O
+b089 viz SPO
+b121 gen A
+b122 sco SAO
+b123 via SA
+b124 sco SA
+b125 sal SAO
+b126 gen SAP
+b127 tvs OSP
+b128 ani O
+b129 sco OSP
+b130 sol O
+b131 sal AO
+b132 tvs PSO
+b133 cib O
+b134 tvs PSO
+b135 viz SPO
+b136 fam O
+b137 cop SPO
+b139 mor OP
+b140 tec O
+b141 fam OS
+b142 pol OAS
+b143 tec P
+b144 lav OS
+b146 gen SPO
+b147 lav SAO
+b148 sto OS
+b149 tec SPA
+b150 gen SO
+b151 fam AOS
+b152 tvs AS
+b153 sol O
+b154 spo O
+b155 tvs OP
+b156 tvs O
+b157 tvs SPA
+b158 tvs O
+b159 tvs OSP
+b160 tvs SO
+b161 tvs SOP
+b162 tvs SOP
+b163 tvs SOP
+b164 tvs SOP
+b165 tvs OSA
+b166 gio AOS
+b167 tvs SOA
+b168 sal SPA
+b169 lav SOA
+b172 gen A
+b173 fam SPAO
+b174 lav AS
+b175 fes OSA
+b178 cop PSA
+b179 sto SPO
+b181 cib O
+b182 cib O
+b183 gen OPA
+b184 cib O
+b185 fam AS
+b186 tvs P
+b187 lav OS
+b188 sal OA
+b189 fam SAO
+b190 sco O
+b191 sol OS
+b192 via SA
+b193 sal AO
+b194 sco SOP
+b195 fam OAS
+b196 sto SP
+b197 pol OS
+b198 tvs OSP
+b199 cib O
+b200 tec OSF
+b201 lav AS
+b202 fam SAP
+b203 pol ASF
+b204 cop O
+b205 tec AS
+b206 sol O
+b207 cib O
+b208 via LSA
+b209 fam O
+b210 fes OSA
+b211 tvs P
+b212 mor FA
+b213 fam FA
+b214 mor FA
+b215 gen FA
+b216 spo FA
+b217 cop FA
+b218 via FA
+b219 sal FA
+b220 tec FA
+b221 rel FA
+b222 tvs FA
+b223 fam FA
+b224 cop FA
+b225 gen FA
+b226 fam FA
+b227 tec FA
+b228 cop FA
+b229 sal FA
+b230 tec FA
+b231 tec FA
+b232 fam FA
+b233 tec FA
+b234 cop FA
+b235 tec FA
+b236 cib FA
+b237 lav AS
+b238 tvs SO
+b239 lav SA
+b240 tec SA
+b241 tvs SP
+b242 tec SPA
+b243 pol OSA
+b244 gen SA
+b245 sol O
+b246 fes SP
+b247 sal AOS
+b248 tec OS
+b249 gen PSO
+b250 gio ASO
+b251 lav ASF
+b252 via OSA
+b253 tec SPA
+b254 tec OSP
+b255 lav OSP
+b256 cib O
+b257 fam SPO
+b258 sol A
+b259 gen OSP
+b260 tvs P
+b261 cop P
+b262 tec A
+b263 tec AO
+b264 fam SO
+b265 fam S
+b266 tvs OS
+b267 irr PO
+b268 tec OS
+b269 ani OP
+b270 ani AOS
+b271 pol AS
+b272 gen A
+b273 via OS
+b274 sol O
+b275 pol AS
+b276 sol O
+b277 tec AO
+b278 cop SPA
+b279 fam SO
+b280 cib SO
+b281 spo O
+b282 cib SO
+b283 cib PO
+b284 cib O
+b285 tvs OP
+b286 tvs P
+b287 tec O
+b288 fes OS
+b289 tvs PO
+b290 tvs A
+b291 tvs SAO
+b292 tec PS
+b293 gen SA
+b294 fes O
+b295 fes O
+b296 tec S
+b297 gen AS
+b298 spo AS
+b299 lav S
+b300 via OSA
+b301 gen SAO
