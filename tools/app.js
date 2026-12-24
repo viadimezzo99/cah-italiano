@@ -200,14 +200,17 @@ function speechGroup(toggle) {
 }
 
 // Le frasi segnalate durante le partite: quante sono, copiarle tutte, svuotarle.
-/** @param {() => void} rebuild */
-function reportsGroup(rebuild) {
+/** @param {() => void} rebuild @param {() => void} closeSettings */
+function reportsGroup(rebuild, closeSettings) {
   const n = reportsCount();
   return el("div", { class: "col", style: "gap:8px" },
     el("div", { class: "row" }, el("span", {}, "Frasi strane segnalate"), el("span", { class: "status" }, String(n))),
-    el("p", { class: "hidden-msg" }, "La bandierina sulle frasi del Re ne salva una qui e la copia. Qui le copi tutte insieme, una per riga."),
+    el("p", { class: "hidden-msg" }, "La bandierina sulle frasi del Re ne salva una qui e la copia; «Segnala» nella Prova frasi (Mazzi) ne salva con una nota. Qui le leggi, le condividi con chi deve correggerle o le copi per intero."),
     el("div", { class: "row" },
-      el("button", { type: "button", class: "ghost", disabled: n === 0, onclick: () => copyText(reportsText(), `${n} ${n === 1 ? "segnalazione copiata" : "segnalazioni copiate"}`) }, "Copia tutte"),
+      el("button", { type: "button", class: "ghost", disabled: n === 0, onclick: () => frasiSalvate({ prima: closeSettings, apri: !inGame(), cambiato: rebuild }) }, "Apri l'elenco"),
+      el("button", { type: "button", class: "ghost", disabled: n === 0, onclick: () => frasiCondividi(reportsReadable()) }, "Condividi")),
+    el("div", { class: "row" },
+      el("button", { type: "button", class: "ghost", disabled: n === 0, onclick: () => copyText(reportsText(), `${n} ${n === 1 ? "segnalazione copiata" : "segnalazioni copiate"}`) }, "Copia (JSON)"),
       el("button", { type: "button", class: "ghost danger", disabled: n === 0,
         onclick: () => askConfirm(n === 1 ? "Svuotare la segnalazione?" : `Svuotare le ${n} segnalazioni?`, () => { reportsClear(); toast("Segnalazioni svuotate", "ok"); rebuild(); }, "Svuota") }, "Svuota")));
 }
@@ -269,7 +272,7 @@ function openSettings() {
       el("p", { class: "hidden-msg" }, "Sperimentale: quando una frase compare, per un istante si illuminano le parole che il motore ha adattato (articoli, preposizioni, concordanze). Si vede con le animazioni attive."),
       toggle("flagBtn", "Pulsante «Segnala» sulla carta"),
       el("p", { class: "hidden-msg" }, settings.flagBtn ? "La bandierina in alto a destra sulla carta nera salva una frase che suona strana." : "Spento: la carta nera non ha la bandierina per segnalare."),
-      reportsGroup(rebuild)),
+      reportsGroup(rebuild, close)),
     el("div", { class: "group" }, el("span", { class: "label" }, `Aggiornamenti · versione ${APP_VERSION}`),
       updateBox()),
     el("button", { type: "button", class: "ghost", onclick: () => { settings = { ...DEFAULT_SETTINGS }; saveSettings(); applySettings(); rebuild(); } }, "Ripristina predefiniti"),

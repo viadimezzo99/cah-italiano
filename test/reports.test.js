@@ -10,7 +10,7 @@ function world(storage = {}) {
   const store = new Map(Object.entries(storage));
   const sandbox = { localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) }, JSON, Math, String, Array, Date };
   vm.createContext(sandbox);
-  vm.runInContext(code + "\nglobalThis.__R = { reportsLoad, reportKey, reportLine, reportHas, reportAdd, reportsText, reportsCount, reportsClear, REPORTS_MAX };", sandbox);
+  vm.runInContext(code + "\nglobalThis.__R = { reportsLoad, reportKey, reportLine, reportHas, reportAdd, reportsText, reportsCount, reportsClear, reportSave, reportRemove, reportReadable, reportsReadable, REPORTS_MAX };", sandbox);
   return { R: sandbox.__R, store };
 }
 const D1 = new Date("2026-03-01T10:00:00Z"), D2 = new Date("2026-03-02T11:30:00Z");
@@ -83,4 +83,78 @@ test("al massimo 500 segnalazioni: oltre, si perdono le più vecchie", () => {
   assert.equal(R.reportsCount(), R.REPORTS_MAX);
   assert.equal(R.reportsLoad()[0].blackId, "b20");
   assert.equal(R.reportsLoad().at(-1).blackId, "b" + (R.REPORTS_MAX + 19));
+});
+
+// --- Dalla «Prova frasi»: testi veri, controlli, nota, modifica, elenco leggibile ---------------------------------------------------------
+const prova = {
+  blackId: "testo:Ho parlato con ____.", whiteIds: ["testo:Barbara Palombelli"], renderedText: "Ho parlato con una barbara Palombelli.",
+  black: "Ho parlato con ____.", whites: ["Barbara Palombelli"], checks: ["Errore · Articolo davanti a un nome proprio: «una» davanti a «Barbara Palombelli»"], source: "Prova frasi",
+};
+
+test("dalla Prova frasi si salvano anche i testi veri, i controlli, la nota e da dove viene", () => {
+  const { R } = world();
+  const r = R.reportSave({ ...prova, note: "  ci vuole il nome senza articolo  " }, D1);
+  assert.equal(r.added, true);
+  const rec = JSON.parse(r.line);
+  assert.equal(rec.black, "Ho parlato con ____.");
+  assert.deepEqual(rec.whites, ["Barbara Palombelli"]);
+  assert.equal(rec.note, "ci vuole il nome senza articolo", "la nota si ripulisce dagli spazi");
+  assert.deepEqual(rec.checks, prova.checks);
+  assert.equal(rec.source, "Prova frasi");
+  assert.equal(r.line.includes("\n"), false, "una riga sola anche con i campi in più");
+  assert.deepEqual(Object.keys(JSON.parse(R.reportAdd(rep, D2).line)), ["blackId", "whiteIds", "renderedText", "date"], "senza campi in più le segnalazioni di partita restano come prima");
+});
+
+test("salvare di nuovo la stessa combinazione aggiorna nota e controlli e tiene la data; una nota vuota la toglie", () => {
+  const { R } = world();
+  R.reportSave({ ...prova, note: "prima" }, D1);
+  const b = R.reportSave({ ...prova, note: "dopo", checks: [] }, D2);
+  assert.equal(b.added, false);
+  assert.equal(b.total, 1);
+  const rec = R.reportsLoad()[0];
+  assert.equal(rec.note, "dopo");
+  assert.equal(rec.checks, undefined, "i controlli nuovi (nessuno) sostituiscono i vecchi");
+  assert.equal(rec.date, D1.toISOString(), "la data resta quella della prima volta");
+  R.reportSave({ ...prova, note: "   " }, D2);
+  assert.equal(R.reportsLoad()[0].note, undefined);
+});
+
+test("togliere una segnalazione toglie solo quella", () => {
+  const { R } = world();
+  R.reportAdd(rep, D1);
+  R.reportSave(prova, D2);
+  R.reportRemove(prova);
+  assert.equal(R.reportsCount(), 1);
+  assert.equal(R.reportHas(rep), true);
+  assert.equal(R.reportHas(prova), false);
+  R.reportRemove(prova);   // già tolta: niente da fare, niente errori
+  assert.equal(R.reportsCount(), 1);
+});
+
+test("i campi in più sono ripuliti: tipi sbagliati si scartano, controlli e nota hanno un tetto", () => {
+  const { R } = world();
+  const r = R.reportSave({ blackId: "b1", whiteIds: ["w1"], renderedText: "x", black: 5, whites: "no", note: 7, checks: Array.from({ length: 20 }, () => "c".repeat(500)), source: 3 }, D1);
+  const rec = JSON.parse(r.line);
+  assert.equal(rec.black, undefined);
+  assert.equal(rec.whites, undefined);
+  assert.equal(rec.note, undefined);
+  assert.equal(rec.source, undefined);
+  assert.equal(rec.checks.length, 8);
+  assert.equal(rec.checks[0].length, 300);
+});
+
+test("l'elenco leggibile mette frase, carte con il loro id, controlli, nota e data; le carte scritte a mano senza id", () => {
+  const { R } = world();
+  R.reportAdd(rep, D1);
+  R.reportSave({ ...prova, note: "ci vuole il nome senza articolo" }, D2);
+  R.reportSave({ blackId: "b002", whiteIds: ["w178", "w9"], renderedText: "Una frase.", black: "Penso a ____ e ____.", whites: ["Un Liquidator", "Il Papa"], source: "Rassegna" }, D2);
+  const t = R.reportsReadable();
+  assert.match(t, /^Frasi strane · Cards Against Humanity \(3\)\n\n1\. Passo 1: una maledizione/);
+  assert.match(t, /Nera: b014\n/, "una segnalazione di partita: solo l'id, che è tutto quello che c'è");
+  assert.match(t, /Bianca 1: w001\n   Bianca 2: w115/);
+  assert.match(t, /2\. Ho parlato con una barbara Palombelli\.\n   Nera: Ho parlato con ____\.\n   Bianca: Barbara Palombelli\n/, "carta scritta a mano: solo il testo");
+  assert.match(t, /Controlli: Errore · Articolo davanti a un nome proprio/);
+  assert.match(t, /Nota: ci vuole il nome senza articolo/);
+  assert.match(t, /Da: Prova frasi · 2026-03-02/);
+  assert.match(t, /Nera: Penso a ____ e ____\. \[b002\]\n   Bianca 1: Un Liquidator \[w178\]\n   Bianca 2: Il Papa \[w9\]/, "carta del mazzo: testo e id");
 });

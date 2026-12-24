@@ -79,16 +79,116 @@ function frasiScegli(color, slot, done) {
   paint();
 }
 
-/** Il testo da copiare per segnalare una frase: nera, bianche, frase e controlli. */
-function frasiRiga() {
+/** Il titolo di un controllo, come si legge nell'elenco e nelle segnalazioni. @param {{level: string, rule: string, msg: string}} f */
+const frasiControllo = (f) => `${/** @type {any} */ (FRASI_GRADI)[f.level]} · ${/** @type {any} */ (CHECK_RULES)[f.rule]?.title ?? f.rule}: ${f.msg}`;
+
+/** L'id con cui una carta entra in una segnalazione: quello del mazzo se il testo è rimasto com'è, altrimenti il testo scritto a mano. @param {FrasiCarta|null} c @param {string} t */
+const frasiId = (c, t) => (c && c.text === t ? String(c.id) : "testo:" + t);
+
+/** La combinazione di adesso come segnalazione, con i controlli (null se la frase non è completa). */
+function frasiRep() {
   const st = frasiState;
   const k = frasiBlanks(st.black);
-  const bianche = st.whites.slice(0, k);
-  const tutte = bianche.length === k && bianche.every((w) => w.trim());
-  const frase = tutte ? sentencePlain(st.black, bianche) : "";
-  const fam = bianche.map((w, i) => frasiFamiglia(w, st.cards[i]));
-  const trovati = tutte ? checkSentence(st.black, bianche, fam).map((f) => `[${FRASI_GRADI[f.level]}] ${f.msg}`) : [];
-  return [`Nera: ${st.black}`, ...bianche.map((w, i) => `Bianca ${i + 1}: ${w}`), `Frase: ${frase}`, ...trovati].join("\n");
+  const w = st.whites.slice(0, k);
+  if (!st.black.trim() || !k || w.some((x) => !x.trim())) return null;
+  const trovati = checkSentence(st.black, w, w.map((x, i) => frasiFamiglia(x, st.cards[i])));
+  return {
+    trovati,
+    rep: { blackId: frasiId(st.blackCard, st.black), whiteIds: w.map((x, i) => frasiId(st.cards[i], x)), renderedText: sentencePlain(st.black, w),
+      black: st.black, whites: w, checks: trovati.filter((f) => f.level !== "nota").map(frasiControllo), source: "Prova frasi" },
+  };
+}
+
+/** Condivide un testo: menu di Android, condivisione del browser o, in mancanza, appunti. @param {string} testo */
+function frasiCondividi(testo) {
+  const bridge = window.AndroidBridge;
+  if (bridge && typeof bridge.shareText === "function") { bridge.shareText(testo); return; }
+  if (typeof navigator.share === "function") { navigator.share({ text: testo }).catch(() => { /* annullato */ }); return; }
+  copyText(testo, "Testo copiato: incollalo dove vuoi");
+}
+
+/** Foglio «Segnala questa frase»: la frase, che cosa ne dicono i controlli e una nota tua (facoltativa). @param {NonNullable<ReturnType<typeof frasiRep>>} r @param {() => void} fatto */
+function frasiSegnala(r, fatto) {
+  const prima = reportsLoad().find((x) => reportKey(x) === reportKey(r.rep));
+  /** @type {HTMLElement} */
+  let bg;
+  const nota = el("textarea", { rows: "3", class: "tf-note", placeholder: "Che cosa non va? Per esempio: ci vuole «la», non «il» (facoltativo)", "aria-label": "Nota sulla frase" });
+  nota.value = prima?.note ?? "";
+  bg = openSheet({ title: prima ? "Frase già salvata" : "Segnala questa frase",
+    body: [el("div", { class: "tf-plain" }, r.rep.renderedText),
+      r.rep.checks.length ? el("div", { class: "tf-sec" }, el("span", { class: "label" }, "Che cosa dicono i controlli"), ...r.rep.checks.map((c) => el("p", { class: "tf-cap" }, c))) : el("p", { class: "tf-cap" }, "I controlli automatici non trovano niente: la nota è importante."),
+      nota],
+    actions: [cancelBtn(() => closeSheet(bg)), primaryBtn(prima ? "Aggiorna" : "Salva", () => {
+      const res = reportSave({ ...r.rep, note: nota.value });
+      closeSheet(bg);
+      toast(res.added ? `Frase salvata (${res.total})` : "Frase aggiornata", "ok");
+      fatto();
+    })] });
+}
+
+/** Le carte di una segnalazione, se si ritrovano: la nera, le bianche e le carte vere (per la famiglia). @param {SentenceReport} r */
+function frasiRisolvi(r) {
+  const { orig, mine } = allCards();
+  const tutte = [...orig, ...mine];
+  const mano = (/** @type {string} */ id) => (/^(testo|jolly):/.test(id) ? id.replace(/^(testo|jolly):/, "") : null);
+  const carta = (/** @type {string} */ id, /** @type {string} */ colore) => (mano(id) !== null ? null : tutte.find((c) => String(c.id) === id && c.color === colore) ?? null);
+  const nera = carta(r.blackId, "b");
+  const black = typeof r.black === "string" ? r.black : mano(r.blackId) ?? nera?.text;
+  const bianche = r.whiteIds.map((id) => carta(id, "w"));
+  const whites = r.whiteIds.map((id, i) => (Array.isArray(r.whites) && typeof r.whites[i] === "string" ? r.whites[i] : mano(id) ?? bianche[i]?.text));
+  if (typeof black !== "string" || whites.some((x) => typeof x !== "string")) return null;
+  return { black, blackCard: nera && nera.text === black ? nera : null, whites, cards: bianche.map((c, i) => (c && c.text === whites[i] ? c : null)) };
+}
+
+/**
+ * Elenco delle frasi salvate: aprirle nella prova, eliminarle, copiarle o condividerle tutte.
+ * @param {{prima?: () => void, apri?: boolean, cambiato?: () => void}} [opt] `prima`: eseguita prima di aprire una frase (chiude un foglio sotto); `apri`: false se non si può lasciare la schermata (in partita); `cambiato`: dopo aver tolto frasi
+ */
+function frasiSalvate(opt = {}) {
+  const { prima = () => {}, apri = true, cambiato = () => {} } = opt;
+  /** @type {HTMLElement} */
+  let bg;
+  const corpo = el("div", { class: "tf-sec" });
+  const condividi = primaryBtn("Condividi", () => frasiCondividi(reportsReadable()));
+  const paint = () => {
+    const list = reportsLoad();
+    const n = list.length;
+    const titolo = bg?.querySelector(".label");
+    if (titolo) titolo.textContent = `Frasi salvate · ${n}`;
+    condividi.disabled = n === 0;
+    corpo.replaceChildren(
+      n === 0 ? el("p", { class: "hidden-msg" }, "Nessuna frase salvata. «Segnala» nella Prova frasi, o la bandierina sulla frase del Re in partita, la salva qui.") : el("div", { class: "tf-tools" },
+        el("button", { type: "button", class: "tf-pill sm", onclick: () => copyText(reportsReadable(), `${n} ${n === 1 ? "frase copiata" : "frasi copiate"}`) }, frasiIcona("copia"), el("span", {}, "Copia tutte")),
+        el("button", { type: "button", class: "tf-pill sm", onclick: () => askConfirm(n === 1 ? "Svuotare la frase salvata?" : `Svuotare le ${n} frasi salvate?`, () => { reportsClear(); toast("Elenco svuotato", "ok"); paint(); cambiato(); }, "Svuota") }, el("span", {}, "Svuota"))),
+      n === 0 ? null : el("div", { class: "tf-saved" }, [...list].reverse().map((r) => {
+        const c = frasiRisolvi(r);
+        return el("div", { class: "tf-sv" },
+          el("div", { class: "tf-sv-t" }, r.renderedText),
+          r.note ? el("div", { class: "tf-sv-n" }, "Nota: " + r.note) : null,
+          Array.isArray(r.checks) && r.checks.length ? el("div", { class: "tf-sv-m" }, r.checks.join(" · ")) : null,
+          el("div", { class: "tf-sv-a" },
+            c && apri ? el("button", { type: "button", class: "ghost sm", onclick: () => {
+              Object.assign(frasiState, { black: c.black, blackCard: c.blackCard, whites: c.whites, cards: c.cards, sweep: null });
+              closeSheet(bg); prima(); frasiScreen();
+            } }, "Apri nella prova") : null,
+            el("button", { type: "button", class: "ghost sm danger", onclick: () => { reportRemove(r); paint(); cambiato(); } }, "Elimina")));
+      })));
+  };
+  bg = openSheet({ title: "Frasi salvate", body: [corpo], actions: [el("button", { type: "button", class: "ghost", onclick: () => closeSheet(bg) }, "Chiudi"), condividi] });
+  paint();
+}
+
+/** Salva in blocco le frasi della rassegna, con i controlli che le hanno fatte segnalare. @param {{hits: {card: FrasiCarta, findings: any[]}[]}} r @param {() => void} fatto */
+function frasiSalvaRassegna(r, fatto) {
+  const st = frasiState;
+  let nuove = 0;
+  for (const h of r.hits) {
+    const res = reportSave({ blackId: frasiId(st.blackCard, st.black), whiteIds: [frasiId(h.card, h.card.text)], renderedText: sentencePlain(st.black, [h.card.text]),
+      black: st.black, whites: [h.card.text], checks: h.findings.map(frasiControllo), source: "Rassegna" });
+    if (res.added) nuove++;
+  }
+  toast(nuove ? `${nuove} ${nuove === 1 ? "frase salvata" : "frasi salvate"}` : "Erano già tutte salvate", "ok");
+  fatto();
 }
 
 /** Icone della schermata (tratto come le altre del gioco). */
@@ -97,6 +197,8 @@ const FRASI_ICONE = {
   copia: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>',
   elenco: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   lente: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  bandiera: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  segnalibro: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.8L6 20V5a1 1 0 0 1 1-1z"/>',
 };
 /** @param {keyof typeof FRASI_ICONE} k */
 function frasiIcona(k) { const n = svgNode(`<svg ${CAT_ICON_ATTRS}>${FRASI_ICONE[k]}</svg>`); n.setAttribute("class", "tf-ico"); return n; }
@@ -120,6 +222,24 @@ function frasiScreen() {
   /** @type {HTMLElement[]} */
   let didascalie = [];
 
+  const segnalaBtn = el("button", { type: "button", class: "tf-pill", "aria-pressed": "false", onclick: () => {
+    const r = frasiRep();
+    if (!r) { toast("Completa prima la frase: nera e risposte", "info"); return; }
+    frasiSegnala(r, aggiornaStrumenti);
+  } }, frasiIcona("bandiera"), el("span", {}, "Segnala"));
+  const salvateN = el("span", { class: "tf-n" });
+  const salvateBtn = el("button", { type: "button", class: "tf-pill", onclick: () => frasiSalvate({ cambiato: aggiornaStrumenti }) }, frasiIcona("segnalibro"), el("span", {}, "Salvate"), salvateN);
+  // «Segnala» si accende se questa combinazione è già salvata; «Salvate» dice quante sono.
+  const aggiornaStrumenti = () => {
+    const r = frasiRep();
+    const gia = !!r && reportHas(r.rep);
+    segnalaBtn.classList.toggle("on", gia);
+    segnalaBtn.setAttribute("aria-pressed", String(gia));
+    segnalaBtn.querySelector("span").textContent = gia ? "Salvata" : "Segnala";
+    const n = reportsCount();
+    salvateN.textContent = String(n);
+    salvateN.hidden = n === 0;
+  };
   const blackIn = el("textarea", { rows: "2", class: "tf-black", placeholder: "Scrivi la carta nera, con ____ dove va la risposta", "aria-label": "Testo della carta nera", spellcheck: "false" });
   const ricarica = () => { blackIn.value = st.black; righe(); aggiorna(); };
   const scelgoNera = el("button", { type: "button", class: "tf-inbtn", title: "Scegli dall'elenco", "aria-label": "Scegli la carta nera dall'elenco",
@@ -156,6 +276,7 @@ function frasiScreen() {
     const k = frasiBlanks(st.black);
     nota.classList.toggle("warn", !!st.black.trim() && !k);
     sweepBtn.hidden = k !== 1;
+    aggiornaStrumenti();
     if (!st.black.trim()) {
       pannello.replaceChildren(el("p", { class: "tf-empty" }, "Scegli o scrivi una carta nera per cominciare."));
       problemi.replaceChildren(); rassegna.replaceChildren();
@@ -188,7 +309,8 @@ function frasiScreen() {
     problemi.replaceChildren(...trovati.map((f) => el("div", { class: "tf-find " + f.level },
       el("b", {}, `${FRASI_GRADI[f.level]} · ${/** @type {any} */ (CHECK_RULES)[f.rule]?.title ?? f.rule}`),
       el("span", {}, `${f.slot != null && k > 1 ? `Risposta ${f.slot + 1}: ` : ""}${f.msg}`))));
-    rassegna.replaceChildren(...(st.sweep ? [frasiRassegnaNodo(st.sweep, (carta) => { st.whites[0] = carta.text; st.cards[0] = carta; st.sweep = null; righe(); aggiorna(); })] : []));
+    rassegna.replaceChildren(...(st.sweep ? [frasiRassegnaNodo(st.sweep, (carta) => { st.whites[0] = carta.text; st.cards[0] = carta; st.sweep = null; righe(); aggiorna(); },
+      () => frasiSalvaRassegna(/** @type {any} */ (st.sweep), aggiornaStrumenti))] : []));
   };
 
   blackIn.value = st.black;
@@ -201,7 +323,8 @@ function frasiScreen() {
       el("h2", { class: "display" }, "Prova frasi"),
       el("div", { class: "tf-tools" },
         el("button", { type: "button", class: "tf-pill", onclick: () => { frasiCasuale(); ricarica(); } }, frasiIcona("dado"), el("span", {}, "A caso")),
-        el("button", { type: "button", class: "tf-pill", onclick: () => copyText(frasiRiga(), "Copiato: incollalo dove vuoi") }, frasiIcona("copia"), el("span", {}, "Copia")))),
+        segnalaBtn,
+        salvateBtn)),
     pannello,
     problemi,
     el("div", { class: "tf-sec" }, el("span", { class: "label" }, "Carta nera"), el("div", { class: "tf-field area" }, blackIn, scelgoNera), nota),
@@ -219,10 +342,11 @@ function frasiRassegna() {
   return { checked: r.checked, hits };
 }
 
-/** L'elenco della rassegna: toccando una riga quella bianca va nello spazio. @param {{checked: number, hits: {card: FrasiCarta, findings: any[]}[]}} r @param {(c: FrasiCarta) => void} load */
-function frasiRassegnaNodo(r, load) {
+/** L'elenco della rassegna: toccando una riga quella bianca va nello spazio. @param {{checked: number, hits: {card: FrasiCarta, findings: any[]}[]}} r @param {(c: FrasiCarta) => void} load @param {() => void} salva */
+function frasiRassegnaNodo(r, load, salva) {
   return el("div", { class: "tf-sec tf-sweep" },
     el("span", { class: "label" }, `Provate ${nCarte(r.checked)} bianche: ${r.hits.length ? `${r.hits.length} da guardare` : "nessuna da guardare"}`),
+    r.hits.length ? el("button", { type: "button", class: "tf-wide", onclick: salva }, frasiIcona("bandiera"), el("span", {}, r.hits.length === 1 ? "Salva questa frase" : `Salva tutte e ${r.hits.length} le frasi`)) : null,
     ...r.hits.slice(0, 40).map((h) => el("button", { type: "button", class: "tf-hit " + h.findings[0].level, onclick: () => load(h.card) },
       el("b", {}, h.card.text),
       el("span", {}, `${FRASI_GRADI[/** @type {keyof typeof FRASI_GRADI} */ (h.findings[0].level)]}: ${h.findings[0].msg}`))),

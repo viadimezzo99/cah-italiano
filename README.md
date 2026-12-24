@@ -258,7 +258,11 @@ Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). T
 - Accanto a «Leggi» (vedi sopra dove compare) c'è una **bandierina**. Un tocco salva `{ blackId, whiteIds, renderedText, date }` in `localStorage` (`cah-reports`, al massimo 500, le più vecchie si perdono) e copia **la riga** negli appunti
   (una riga di JSON; su Android passa da `AndroidBridge.copyText`, perché la copia della pagina nella WebView non è sempre permessa). La stessa combinazione (stessa nera, stesse bianche nello stesso ordine) non si salva due volte:
   il tocco copia di nuovo la riga e lo dice. La bandierina resta piena se la combinazione è già segnalata; il jolly ha come id `jolly:<testo>`.
-- **Impostazioni → Frasi → «Frasi strane segnalate»**: il numero, **«Copia tutte»** (una riga per segnalazione) e **«Svuota»** (con conferma).
+- **Impostazioni → Frasi → «Frasi strane segnalate»**: il numero, **«Apri l'elenco»**, **«Condividi»**, **«Copia (JSON)»** (una riga per segnalazione) e **«Svuota»** (con conferma).
+- **Dalla «Prova frasi»** (vedi sotto) si salva anche con una **nota** tua e con i controlli automatici che hanno scattato: la segnalazione prende in più `black`, `whites` (i testi veri, che servono quando la carta è scritta a mano o è tua),
+  `note`, `checks` e `source` (`reportSave`: se la combinazione c'era già, la aggiorna e tiene la data; `reportRemove` la toglie). I campi in più sono facoltativi e ripuliti (`reportExtras`): le segnalazioni di partita restano com'erano.
+  **«Salvate»** (nella Prova frasi e nelle Impostazioni, `frasiSalvate`) elenca le frasi, con nota e controlli: **«Apri nella prova»** (non in partita) rimette nera e bianche nei campi, **«Elimina»** toglie una frase, **«Copia tutte»** e **«Condividi»**
+  danno il testo leggibile (`reportsReadable`: frase, carte con il loro id, controlli, nota, data) invece del JSON; la condivisione passa dal menu di Android (`AndroidBridge.shareText`), dal browser o, in mancanza, dagli appunti.
 
 **Testo delle carte e telefono girato** (note di questo giro): le risposte dentro la carta nera (`.word`) sono **in linea**, non più blocchi: una risposta lunga va a capo come il resto del testo e non lascia righe quasi vuote davanti a sé
 («prevede» da sola, «con» da sola). Il piede della carta (`.black .foot`) segue la larghezza della carta (7–11 px, senza andare a capo, «Turno N» sempre intero). Girando il telefono la fila delle combinazioni spariva (altezza 0): in `tools/app.js`
@@ -268,12 +272,12 @@ le regole di `.combo-row` e `.rv-*` stavano per sbaglio dentro `@media (orientat
 
 Dove l'articolazione delle frasi sbaglia (articolo davanti a un nome proprio, genere cambiato, parola persa) si vede solo giocando tante partite. Per trovarlo in fretta e in autonomia ci sono tre strumenti.
 
-- **«Prova frasi»** — nei Mazzi, terza tessera accanto a «Nuovo mazzo» e «Ricevi mazzo» (`tools/tester.js`). In alto, nella testata, due strumenti: **«A caso»** (una combinazione a caso, con le bianche che il gioco metterebbe in quegli spazi) e
-  **«Copia»** (negli appunti: nera, bianche, frase e controlli, da incollare in una segnalazione). Subito sotto c'è il **pannello della frase**: una carta nera compatta con le parole inserite in arancione, che **resta fissa in alto mentre si scorre
+- **«Prova frasi»** — nei Mazzi, terza tessera accanto a «Nuovo mazzo» e «Ricevi mazzo» (`tools/tester.js`). In alto, nella testata, tre strumenti: **«A caso»** (una combinazione a caso, con le bianche che il gioco metterebbe in quegli spazi),
+  **«Segnala»** (salva la frase con una nota facoltativa e i controlli; diventa «Salvata» se c'è già) e **«Salvate»** (l'elenco, con il numero). Subito sotto c'è il **pannello della frase**: una carta nera compatta con le parole inserite in arancione, che **resta fissa in alto mentre si scorre
   e si scrive**; nel suo piede c'è il verdetto (verde «Tutto a posto», giallo «N da guardare», rosso «N errori», grigio «Scrivi o scegli la risposta 2»). Sotto il pannello l'elenco dei controlli (**Errore**, **Da guardare**, **Nota**, con il numero della
   risposta). Poi **Carta nera** (si scrive con `____` dove va la risposta, o si sceglie dall'elenco con il pulsante dentro il campo: ricerca e filtro per numero di risposte) e una riga numerata per ogni **risposta** (stesso pulsante dell'elenco, con la ricerca e
   «solo quelle adatte a questo spazio»); sotto ogni risposta una riga dice la famiglia che il gioco le dà e, in giallo, se lo spazio non l'accetterebbe. Con una nera a un solo spazio **«Prova tutte le bianche in questo spazio»** le passa tutte e mostra
-  quelle da guardare (un tocco la carica nel campo).
+  quelle da guardare (un tocco la carica nel campo; **«Salva tutte»** le mette nell'elenco delle frasi salvate, ciascuna con il suo controllo).
 - **`src/check.js`** — il controllore. `checkSentence(nera, bianche, famiglie)` guarda la frase che `fillSentence` ha composto e restituisce `{rule, level, slot, msg}`. Regole: *errore* — genere-cambiato (l'articolo della carta dice «un», la frase
   «alla»), articolo-nome-proprio, maiuscola-persa in un nome proprio, parola-persa, articolo-forma (il/lo, un/uno, i/gli), articolo-nome (genere/numero), elisione (la/una/un'), preposizione-separata («di il»), articolo-doppio; *controlla* —
   maiuscola-abbassata, parola-ripetuta, con-senza-articolo, punteggiatura, maiuscola-dopo-punto; *nota* — famiglia-non-prevista. Dove il lessico non conosce la parola il controllo tace (meglio un difetto non visto che un falso allarme), e quello
