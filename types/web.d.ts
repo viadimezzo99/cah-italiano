@@ -4,6 +4,7 @@ import type * as GameMod from "../src/game.js";
 import type * as Agree from "../src/agreement.js";
 import type * as Humor from "../src/humor.js";
 import type * as Check from "../src/check.js";
+import type * as Ruoli from "../src/ruoli.js";
 import type { CardSet } from "./cah.js";
 
 declare global {
@@ -41,6 +42,10 @@ declare global {
   const checkSentence: typeof Check.checkSentence;
   const sweepBlack: typeof Check.sweepBlack;
   const CHECK_RULES: typeof Check.CHECK_RULES;
+  // Ruoli degli spazi (src/ruoli.js)
+  const RUOLI: typeof Ruoli.RUOLI;
+  const blackRoles: typeof Ruoli.blackRoles;
+  const roleFits: typeof Ruoli.roleFits;
   // Umorismo dei bot (src/humor.js)
   const HUMORS: typeof Humor.HUMORS;
   const PERSONAS: typeof Humor.PERSONAS;

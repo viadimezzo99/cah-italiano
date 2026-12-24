@@ -7,6 +7,7 @@
     "test": "node --test test/*.test.js",
     "play": "node tools/play_local.js",
     "frasi": "node tools/frasi_scan.mjs",
+    "ruoli": "node tools/ruoli_scan.mjs",
     "start": "node server/index.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json"
   },

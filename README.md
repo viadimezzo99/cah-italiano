@@ -13,7 +13,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 - `tools/goals.js` — obiettivi, premi e scheda allenatore (logica pura, vedi «Obiettivi, scheda allenatore e statistiche»).
 - `tools/lobby.js` — la frase della sala d'attesa (logica pura, vedi «Sala d'attesa: regole della stanza e tempo»; prove in `test/lobby.test.js`).
 - `tools/speech.js` — lettura ad alta voce; `tools/reports.js` — «Segnala frase strana» (vedi «Lettura ad alta voce, Magia del motore e segnalazioni»).
-- `src/check.js` — controllo delle frasi composte (vedi «Prova frasi e controllo delle frasi»); `tools/tester.js` — la schermata «Prova frasi» nei Mazzi; `tools/frasi_scan.mjs` — lo stesso controllo su tutto il mazzo, da terminale.
+- `src/check.js` — controllo delle frasi composte (vedi «Prova frasi e controllo delle frasi»); `tools/tester.js` — la schermata «Prova frasi» nei Mazzi; `tools/frasi_scan.mjs` — lo stesso controllo su tutto il mazzo, da terminale; `src/ruoli.js` — che cosa chiede ogni spazio (soggetto, oggetto, azione, situazione, luogo, frase), con `tools/ruoli_scan.mjs` per il censimento.
 
 ## Comandi
 
@@ -284,6 +284,16 @@ Dove l'articolazione delle frasi sbaglia (articolo davanti a un nome proprio, ge
   che stava già scritto nei testi di partenza non si segnala. `sweepBlack` passa una nera con tutte le bianche; `lintText` controlla un testo qualsiasi.
 - **`npm run frasi`** (`tools/frasi_scan.mjs`) — lo stesso controllo su tutte le combinazioni del mazzo ufficiale (circa centomila), con un riepilogo per regola e qualche esempio; esce con codice 1 se trova un *errore*.
   `test/frasi_particolari.test.js` fa lo stesso su un campione a ogni `npm test`: un errore nuovo nel mazzo fa fallire i test.
+- **`src/ruoli.js`** — il motore dei ruoli: che cosa chiede ogni `____` di una carta nera, visto dal significato (le famiglie di `blankAccepts` dicono se una risposta ci entra come parole, i ruoli se ha senso lì). Le lettere sono quelle delle categorie del mazzo: **P** Soggetti, **O** Oggetti,
+  **A** Azioni, **S** Situazioni, **L** Luoghi, **F** Frasi. `blackRoles(testo)` restituisce, per ogni spazio, l'ordine dei ruoli (il primo è il più tipico), l'indizio (`cue`), il motivo in italiano (`why`) e `sure`: **netto** se c'è una parola o una costruzione che lo dice, **debole** se il motore ripiega
+  su «ci sta quasi tutto» (`OSPA`). Gli indizi, in quest'ordine: virgolette → frase; elenco («____, ____ e ____», «____ contro ____») → come lo spazio di prima; domanda («Chi…?» persona, «Cosa…?» oggetto, «Come…?» azione, «Dove…?» luogo, «Perché…?» situazione, «Quale + nome…?» ciò che dice il nome);
+  ciò che regge lo spazio («ho voglia di», «ho fatto in tempo a» → azione; «vado a», «vivevo in» → luogo; «per colpa di» → motivo; «parla di», «un video su» → argomento; «ho bevuto», «sopporta» → oggetto; «rovinato da» → chi lo fa; «Vietato» → azione); il soggetto («Quando sarò milionario, ____ verrà…»);
+  il nome-guida dopo «è» o i due punti («il mio hobby è» → azione, «il nome della mia band:» → oggetto, «il protagonista è» → persona; un nome dentro un complemento, «di mia zia», «per il mio capo», non conta); i verbi dopo i due punti («ha confessato:» → ASF, «chiede in regalo:» → OS). Per sapere se una parola è un verbo
+  usa il lessico (`isVerbForm`), quindi come `agreement.js` va caricato prima (`tools/load_lexicon.mjs` in Node). La «Prova frasi» scrive sotto ogni risposta che cosa chiede lo spazio («lo spazio chiede oggetti, situazioni, azioni»; «a occhio» se l'indizio è debole) e, se la risposta è una carta del mazzo e l'indizio è
+  netto, avvisa quando la sua categoria di solito non va lì. Non cambia ancora nessuna scelta del gioco: `fit` in `data/cards.json` (le etichette a mano che usano i bot, `fitFactor`) resta com'è; il motore le legge solo a confronto.
+- **`npm run ruoli`** (`tools/ruoli_scan.mjs`) — il censimento sul mazzo: quante carte nere chiedono soprattutto un soggetto, un oggetto, un'azione, una situazione, un luogo, una frase (e di queste quante con indizio netto), più il confronto con le etichette a mano. Opzioni: `--lista O` (le carte il cui primo spazio
+  chiede oggetti), `--tutte P` (dove un soggetto sta bene in almeno uno spazio), `--deboli`, `--confronto` (dove motore ed etichette non si incontrano), `--nera b211` (spazio per spazio, con il motivo), `--testo "…____…"` (una carta che non è nel mazzo), `--md file.md` (il rapporto completo), `--json`.
+  `test/ruoli.test.js` prova le regole anche su carte che il mazzo non ha e controlla che la concordanza con le etichette a mano non scenda sotto l'85% (primo ruolo del motore tra quelli a mano) e il 95% (primo ruolo a mano tra quelli del motore).
 
 **Nomi di persona e marchi** (`src/agreement.js`, «Nomi di persona»). Un nome di battesimo seguito da un cognome maiuscolo (`isBareName`: «Barbara Palombelli», «Eros Ramazzotti», «Marco Pantani», «Mister Bean», «Leonardo da Vinci», «Di Maio»,
 «Al Bano») non prende mai l'articolo né la preposizione articolata, e non si abbassa: il lessico conosce «barbara», «romano», «marco», «eros» come parole comuni e prima ne usciva «una barbara Palombelli». Titoli di parentela e di professione

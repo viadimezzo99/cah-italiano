@@ -300,11 +300,18 @@ function frasiScreen() {
     else { tono = "ok"; verdetto = note ? `Tutto a posto · ${note === 1 ? "1 nota" : note + " note"}` : "Tutto a posto"; }
     pannello.replaceChildren(el("div", { class: "tf-card " + tono }, blackCard({ black: { text: st.black, blanks: Math.max(1, k) } }, usate, { label: verdetto })));
     // Sotto ogni risposta: la famiglia che il gioco le dà e se lo spazio la accetta.
+    const ruoli = blackRoles(st.black).slots;
     didascalie.forEach((c, i) => {
       const x = (w[i] ?? "").trim();
       const fuori = !!x && !!acc[i] && !acc[i].includes(fam[i]);
       c.classList.toggle("warn", fuori);
-      c.textContent = !x ? "" : `${frasiNome(fam[i])}${fuori ? " · qui nel gioco questa carta non uscirebbe" : ""}`;
+      // Che cosa chiede lo spazio (src/ruoli.js); se la risposta è una carta del mazzo con un'altra categoria e l'indizio è netto, lo dice.
+      const r = ruoli[i];
+      const chiede = r ? `lo spazio chiede ${[...r.roles].map((k) => /** @type {Record<string,string>} */ (RUOLI)[k].toLowerCase()).join(", ")}${r.sure ? "" : " (a occhio)"}` : "";
+      const cat = st.cards[i]?.cat;
+      const altra = !!x && !!r && r.sure && !!cat && !roleFits(r, cat);
+      c.textContent = !x ? (chiede ? chiede.charAt(0).toUpperCase() + chiede.slice(1) : "")
+        : `${frasiNome(fam[i])}${fuori ? " · qui nel gioco questa carta non uscirebbe" : ""}${chiede ? " · " + chiede : ""}${altra ? ` · di solito qui non vanno le ${cat.toLowerCase()}` : ""}`;
     });
     problemi.replaceChildren(...trovati.map((f) => el("div", { class: "tf-find " + f.level },
       el("b", {}, `${FRASI_GRADI[f.level]} · ${/** @type {any} */ (CHECK_RULES)[f.rule]?.title ?? f.rule}`),
