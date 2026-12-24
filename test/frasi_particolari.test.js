@@ -201,6 +201,20 @@ test("«Quando arriva ____»: lo spazio è il soggetto, senza «a» e col verbo 
   assert.equal(fill("Mio fratello arriva ____.", "Una password."), "Mio fratello arriva a una password.");
 });
 
+test("il soggetto dopo il verbo vale per ogni verbo simile e per i tempi composti, non solo per «arriva»", () => {
+  assert.equal(fill("Quando esce ____, tutti applaudono.", "Iniezioni ormonali."), "Quando escono le iniezioni ormonali, tutti applaudono.");
+  assert.equal(fill("Appena entra ____, il bar si svuota.", "Un cugino ubriaco."), "Appena entra un cugino ubriaco, il bar si svuota.");
+  assert.equal(fill("Se scoppia ____, scappo.", "Una guerra."), "Se scoppia una guerra, scappo.");
+  assert.equal(fill("Quando appare ____, scappo.", "Iniezioni ormonali."), "Quando appaiono le iniezioni ormonali, scappo.");
+  assert.equal(fill("Quando esplode ____, scappo.", "Le caccole."), "Quando esplodono le caccole, scappo.");
+  // Essere + participio: ausiliare e participio prendono numero e genere della risposta.
+  assert.equal(fill("Quando è arrivato ____, ho chiamato.", "Iniezioni ormonali."), "Quando sono arrivate le iniezioni ormonali, ho chiamato.");
+  assert.equal(fill("Quando sono arrivate ____, ho chiamato.", "Il tetano."), "Quando è arrivato il tetano, ho chiamato.");
+  assert.equal(fill("Quando è arrivata ____, ho chiamato.", "Un cane."), "Quando è arrivato un cane, ho chiamato.");
+  assert.equal(fill("Quando è finalmente arrivato ____, ho chiamato.", "Una password dimenticata."), "Quando è finalmente arrivata una password dimenticata, ho chiamato.");
+  assert.equal(fill("Quando è nato ____, ero in ospedale.", "Una bambina."), "Quando è nata una bambina, ero in ospedale.");
+});
+
 test("preposizione richiesta dal verbo + nome nudo: niente «alle delle» («Penso ____» → «penso alle caccole»)", () => {
   assert.equal(fill("Penso ____.", "Caccole."), "Penso alle caccole.");
   assert.equal(fill("Penso ____.", "Tetano."), "Penso al tetano.");

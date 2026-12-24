@@ -300,7 +300,7 @@ un'insegna o una citazione («Da ____»), la carta prende la forma unita («Dal 
 mai «alle delle»), con i verbi di gestione e cura (`DEFINITE_OBJECT_VERB`: «saper gestire il tetano», «curare l'alcolismo»), con la copula, la negazione e le domande «Qual è…?».
 
 **Il soggetto dopo il verbo.** In «Quando arriva ____», «Ecco che parte ____», «Se non arriva ____» (verbi di `POSTVERBAL_VERBS`, preceduti da una congiunzione o da inizio frase, `postverbalSubject`) lo spazio è il soggetto: niente «arrivare a», articolo determinativo e il verbo
-prende il numero della risposta («Quando arrivano le iniezioni ormonali»). Con un altro soggetto davanti al verbo («Mio fratello arriva ____») resta la preposizione del verbo. Il controllo automatico segnala «alle delle», «al del» (`preposizione-articolo-doppio`).
+prende il numero della risposta («Quando arrivano le iniezioni ormonali»); con essere + participio anche il genere («Quando è arrivata una password», «sono arrivate le iniezioni»). Con un altro soggetto davanti al verbo («Mio fratello arriva ____») resta la preposizione del verbo. Il controllo automatico segnala «alle delle», «al del» (`preposizione-articolo-doppio`).
 
 ## Round speciali
 

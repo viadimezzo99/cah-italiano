@@ -29,7 +29,8 @@ function verbAgree(word, num) {
   if (cur === num) return null;
   const f = VERB_INV.get(`${lemma}|${tense}|${num}`);
   if (!f) return null;
-  return /^\p{Lu}/u.test(word) ? f.charAt(0).toUpperCase() + f.slice(1) : f;
+  const form = f === "é" ? "è" : f;   // il lessico ha anche «é» (accento acuto): in italiano si scrive «è»
+  return /^\p{Lu}/u.test(word) ? form.charAt(0).toUpperCase() + form.slice(1) : form;
 }
 
 // Flessione: lemma -> forme di nomi e aggettivi per genere e numero (Morph-it!).
@@ -1011,13 +1012,22 @@ function startsWithVerb(text) {
   return false;
 }
 
-/** Il soggetto sta dopo il verbo («Quando arriva ____»): il verbo prende il numero della risposta. */
+/** Il soggetto sta dopo il verbo («Quando arriva ____»): il verbo prende il numero della risposta, e con essere + participio anche il genere. */
 function phasePostverbalVerb(st, sl) {
   if (!sl.postSubj || !sl.feat) return;
-  const m = sl.before.match(/([\p{L}']+)(\s*)$/u);
-  const v = m ? verbAgree(m[1], sl.feat.n) : null;
-  if (!m || !v) return;
-  sl.before = sl.before.slice(0, m.index) + v + m[2];
+  const g = sl.feat.g === "f" ? "f" : "m", n = sl.feat.n === "p" ? "p" : "s";
+  if (sl.postSubj.kind === "simple") {
+    const m = sl.before.match(/([\p{L}']+)(\s*)$/u);
+    const v = m ? verbAgree(m[1], n) : null;
+    if (m && v) { sl.before = sl.before.slice(0, m.index) + v + m[2]; st.parts[sl.i] = sl.before; }
+    return;
+  }
+  const tail = sl.before.match(new RegExp(`(^|[\\s(«“"])(${POSTVERBAL_AUX_SRC})((?:\\s+(?:${POSTVERBAL_SKIP_SRC}))*)(\\s+)([\\p{L}]+)(\\s*)$`, "iu"));
+  if (!tail || tail.index === undefined) return;
+  const [, lead, aux, adv, gap, part, end] = tail;
+  const aux2 = verbAgree(aux, n) ?? aux;
+  const part2 = adjForm(part, g, n) ?? (POSTVERBAL_PARTICIPLE.test(part) ? agreeEnding(part, g, n) : part);
+  sl.before = sl.before.slice(0, tail.index) + lead + aux2 + adv + gap + part2 + end;
   st.parts[sl.i] = sl.before;
 }
 
@@ -1250,21 +1260,35 @@ const DEFINITE_OBJECT_VERB = /^(gest(?:ir|isc|ì|it|iv)\p{L}*|affront\p{L}*|comb
 /** L'ultima parola prima dello spazio è uno di quei verbi. @param {string} before */
 const afterDefiniteVerb = (before) => DEFINITE_OBJECT_VERB.test((before.match(/([\p{L}]+)\s*$/u) || [])[1] ?? "");
 
-// Verbi che si mettono davanti al loro soggetto: «Quando arriva ____», «Ecco che parte ____». Lo spazio è il soggetto: niente preposizione
-// («arrivare a»), articolo determinativo, e il verbo (terza persona) prende il numero della risposta: «arrivano le iniezioni».
-const POSTVERBAL_VERBS = new Set("arrivare partire entrare uscire cominciare iniziare finire continuare morire tornare ritornare scappare fuggire scoppiare nascere cadere venire succedere accadere capitare mancare esistere".split(" "));
+// Verbi che si mettono davanti al loro soggetto: «Quando arriva ____», «Ecco che parte ____», «Quando è arrivata ____». Lo spazio è il soggetto:
+// niente preposizione («arrivare a»), articolo determinativo, e il verbo (terza persona, anche con essere + participio) prende genere e numero della risposta:
+// «arrivano le iniezioni», «sono arrivate le iniezioni».
+const POSTVERBAL_VERBS = new Set(("arrivare partire entrare uscire cominciare iniziare finire continuare morire tornare ritornare scappare fuggire scoppiare nascere cadere venire succedere accadere capitare mancare esistere "
+  + "apparire comparire sparire scomparire esplodere crollare scattare spuntare sbucare giungere scendere salire passare risuonare suonare squillare").split(" "));
+// I participi di quei verbi, senza la desinenza (regolari e irregolari): «arrivat» + o/a/i/e.
+const POSTVERBAL_PARTICIPLE = /^(arrivat|partit|entrat|uscit|cominciat|iniziat|finit|continuat|mort|tornat|ritornat|scappat|fuggit|scoppiat|nat|cadut|venut|success|accadut|capitat|mancat|esistit|appars|compars|sparit|scompars|esplos|crollat|scattat|spuntat|sbucat|giunt|sces|salit|passat|risuonat|suonat|squillat)[oaie]$/iu;
+const POSTVERBAL_AUX_SRC = "è|era|fu|sarà|sarebbe|sono|erano|furono|saranno|sarebbero";
 const POSTVERBAL_LEAD = /^(quando|se|appena|finché|finche|mentre|ecco|ma|e|ed|poi|come|dove|che|ora|adesso|quindi|allora|perché|siccome|sennò|altrimenti)$/i;
-const POSTVERBAL_SKIP = /^(non|mai|sempre|già|ancora|finalmente|subito|improvvisamente|ormai|presto|tardi)$/i;
-/** @param {string} before il testo prima dello spazio */
+const POSTVERBAL_SKIP_SRC = "non|mai|sempre|già|ancora|finalmente|subito|improvvisamente|ormai|presto|tardi";
+const POSTVERBAL_SKIP = new RegExp(`^(${POSTVERBAL_SKIP_SRC})$`, "i");
+/** @param {string} before il testo prima dello spazio @returns {{kind: "simple"|"compound"}|null} */
 function postverbalSubject(before) {
   const words = before.trim().split(/\s+/);
-  const verb = (words.pop() ?? "").replace(/[^\p{L}']/gu, "").toLowerCase();
-  const e = (VERBS3_DB[verb] || [])[0];
-  if (!e || !POSTVERBAL_VERBS.has(e[0])) return false;
+  const last = (words.pop() ?? "").replace(/[^\p{L}']/gu, "").toLowerCase();
+  /** @type {"simple"|"compound"} */
+  let kind = "simple";
+  const e = (VERBS3_DB[last] || [])[0];
+  if (!(e && POSTVERBAL_VERBS.has(e[0]))) {
+    // «è arrivata», «sono finalmente arrivate»: ausiliare + participio.
+    if (!POSTVERBAL_PARTICIPLE.test(last)) return null;
+    while (words.length && POSTVERBAL_SKIP.test(words[words.length - 1])) words.pop();
+    if (!new RegExp(`^(${POSTVERBAL_AUX_SRC})$`, "i").test((words.pop() ?? "").replace(/[^\p{L}]/gu, ""))) return null;
+    kind = "compound";
+  }
   // Prima del verbo: niente, una punteggiatura, o una congiunzione («quando», «se», «ecco che»): non un altro soggetto («mio fratello arriva …»).
   while (words.length && POSTVERBAL_SKIP.test(words[words.length - 1])) words.pop();
   const lead = words[words.length - 1];
-  return !lead || /[,;:.!?«“"(]$/.test(lead) || POSTVERBAL_LEAD.test(lead.replace(/[^\p{L}]/gu, ""));
+  return !lead || /[,;:.!?«“"(]$/.test(lead) || POSTVERBAL_LEAD.test(lead.replace(/[^\p{L}]/gu, "")) ? { kind } : null;
 }
 
 // Preposizione richiesta dal verbo o già nel nero ("partecipino a ____"), o preposizione della domanda ("A cosa ...?").
