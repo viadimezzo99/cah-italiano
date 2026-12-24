@@ -54,6 +54,7 @@ function frasiScegli(color, slot, done) {
   const acc = color === "w" ? blankAccepts(frasiState.black)[slot] : null;
   let soloFit = !!acc;
   let q = "";
+  let spazi = 0;   // nelle nere: quante risposte (0 = tutte)
   /** @type {HTMLElement} */
   let bg;
   const lista = el("div", { class: "tf-pick" });
@@ -61,9 +62,12 @@ function frasiScegli(color, slot, done) {
     oninput: (/** @type {any} */ e) => { q = e.target.value.trim().toLowerCase(); paint(); } });
   const solo = acc ? el("button", { type: "button", class: "chip", "aria-pressed": "true", onclick: (/** @type {any} */ e) => {
     soloFit = !soloFit; e.currentTarget.setAttribute("aria-pressed", String(soloFit)); paint();
-  } }, "Solo quelle che il gioco metterebbe qui") : null;
+  } }, "Solo quelle adatte a questo spazio") : null;
+  const filtroSpazi = color === "b" ? el("div", { class: "tf-chips", role: "group", "aria-label": "Numero di risposte" }, el("span", {}, "Risposte:"),
+    [[0, "Tutte"], [1, "1"], [2, "2"], [3, "3"]].map(([n, nome]) => el("button", { type: "button", class: "chip", "data-n": String(n), "aria-pressed": String(n === spazi), "aria-label": n ? `${n} ${n === 1 ? "risposta" : "risposte"}` : "Tutte",
+      onclick: () => { spazi = /** @type {number} */ (n); filtroSpazi.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === spazi))); paint(); } }, nome))) : null;
   const paint = () => {
-    const items = pool.filter((c) => (!q || c.text.toLowerCase().includes(q)) && (!soloFit || !acc || acc.includes(frasiFamiglia(c.text, c))));
+    const items = pool.filter((c) => (!q || c.text.toLowerCase().includes(q)) && (!spazi || frasiBlanks(c.text) === spazi) && (!soloFit || !acc || acc.includes(frasiFamiglia(c.text, c))));
     lista.replaceChildren(...[
       ...items.slice(0, FRASI_MOSTRATE).map((c) => el("button", { type: "button", class: "tf-pick-row " + color, onclick: () => { closeSheet(bg); done(c); } },
         el("span", { class: "tf-pick-t" }, c.text),
@@ -71,7 +75,7 @@ function frasiScegli(color, slot, done) {
       items.length > FRASI_MOSTRATE ? el("p", { class: "hidden-msg" }, `Altre ${items.length - FRASI_MOSTRATE}: scrivi per cercare.`) : null,
       items.length ? null : el("p", { class: "hidden-msg" }, "Nessuna carta.")].filter(Boolean));
   };
-  bg = openSheet({ title: color === "b" ? "Scegli la carta nera" : `Scegli la risposta ${slot + 1}`, body: [ricerca, solo, lista], actions: [cancelBtn(() => closeSheet(bg))] });
+  bg = openSheet({ title: color === "b" ? "Scegli la carta nera" : `Scegli la risposta ${slot + 1}`, body: [ricerca, solo, filtroSpazi, lista], actions: [cancelBtn(() => closeSheet(bg))] });
   paint();
 }
 
@@ -87,7 +91,17 @@ function frasiRiga() {
   return [`Nera: ${st.black}`, ...bianche.map((w, i) => `Bianca ${i + 1}: ${w}`), `Frase: ${frase}`, ...trovati].join("\n");
 }
 
-/** La schermata. */
+/** Icone della schermata (tratto come le altre del gioco). */
+const FRASI_ICONE = {
+  dado: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none"/>',
+  copia: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>',
+  elenco: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  lente: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+};
+/** @param {keyof typeof FRASI_ICONE} k */
+function frasiIcona(k) { const n = svgNode(`<svg ${CAT_ICON_ATTRS}>${FRASI_ICONE[k]}</svg>`); n.setAttribute("class", "tf-ico"); return n; }
+
+/** La schermata: in alto il pannello con la frase (resta visibile mentre scrivi), sotto la carta nera e una riga per ogni risposta. */
 function frasiScreen() {
   game = null;
   still("frasi");
@@ -97,75 +111,103 @@ function frasiScreen() {
   window.scrollTo(0, 0);
   const st = frasiState;
   if (!st.black) frasiCasuale();
-  const blackIn = el("textarea", { rows: "3", class: "tf-black", placeholder: "Scrivi la carta nera. Metti ____ dove va la risposta.", "aria-label": "Testo della carta nera", spellcheck: "false" });
-  const scelgoNera = el("button", { type: "button", class: "sm", onclick: () => frasiScegli("b", 0, (c) => { st.black = c.text; st.blackCard = c; st.sweep = null; blackIn.value = c.text; righe(); risultato(); }) }, "Scegli");
-  const bianche = el("div", { class: "tf-sec" });
-  const esito = el("div", { class: "tf-sec" });
-  const sweepBtn = el("button", { type: "button", onclick: () => { st.sweep = frasiRassegna(); risultato(); } }, "Prova con tutte le bianche");
-  const copia = el("button", { type: "button", class: "ghost", onclick: () => copyText(frasiRiga(), "Copiato: incollalo dove vuoi") }, "Copia");
 
-  // Una riga per ogni spazio della carta nera: si scrive la risposta o si sceglie dall'elenco.
+  const pannello = el("div", { class: "tf-panel" });
+  const problemi = el("div", { class: "tf-finds" });
+  const nota = el("p", { class: "tf-cap" }, "Metti ____ dove va la risposta.");
+  const rispBox = el("div", { class: "tf-sec" });
+  const rassegna = el("div", { class: "tf-sec" });
+  /** @type {HTMLElement[]} */
+  let didascalie = [];
+
+  const blackIn = el("textarea", { rows: "2", class: "tf-black", placeholder: "Scrivi la carta nera, con ____ dove va la risposta", "aria-label": "Testo della carta nera", spellcheck: "false" });
+  const ricarica = () => { blackIn.value = st.black; righe(); aggiorna(); };
+  const scelgoNera = el("button", { type: "button", class: "tf-inbtn", title: "Scegli dall'elenco", "aria-label": "Scegli la carta nera dall'elenco",
+    onclick: () => frasiScegli("b", 0, (c) => { st.black = c.text; st.blackCard = c; st.sweep = null; ricarica(); }) }, frasiIcona("elenco"));
+  const sweepBtn = el("button", { type: "button", class: "tf-wide", onclick: () => { st.sweep = frasiRassegna(); aggiorna(); rassegna.scrollIntoView({ block: "nearest", behavior: motionOn() ? "smooth" : "auto" }); } },
+    frasiIcona("lente"), el("span", {}, "Prova tutte le bianche in questo spazio"));
+
+  // Una riga per ogni spazio della carta nera: numero, campo (si scrive o si sceglie dall'elenco) e, sotto, che cosa ne pensa il gioco.
   const righe = () => {
     const k = Math.max(1, frasiBlanks(st.black));
     while (st.whites.length < k) { st.whites.push(""); st.cards.push(null); }
     st.whites.length = k; st.cards.length = k;
-    bianche.replaceChildren(el("span", { class: "label" }, k === 1 ? "Risposta" : "Risposte"),
+    didascalie = [];
+    rispBox.replaceChildren(el("span", { class: "label" }, k === 1 ? "Risposta" : "Risposte"),
       ...st.whites.map((w, i) => {
-        const campo = el("input", { type: "text", placeholder: k === 1 ? "Scrivi una risposta o scegline una" : `Risposta ${i + 1}`, "aria-label": `Risposta ${i + 1}`, autocomplete: "off", spellcheck: "false",
-          oninput: (/** @type {any} */ e) => { st.whites[i] = e.target.value; st.cards[i] = null; st.sweep = null; risultato(); } });
+        const campo = el("input", { type: "text", placeholder: "Scrivi o scegli una risposta", "aria-label": `Risposta ${i + 1}`, autocomplete: "off", spellcheck: "false",
+          oninput: (/** @type {any} */ e) => { st.whites[i] = e.target.value; st.cards[i] = null; st.sweep = null; aggiorna(); } });
         campo.value = w;
-        return el("div", { class: "tf-row" }, campo,
-          el("button", { type: "button", class: "sm", onclick: () => frasiScegli("w", i, (c) => { st.whites[i] = c.text; st.cards[i] = c; st.sweep = null; campo.value = c.text; risultato(); }) }, "Scegli"));
+        const cap = el("span", { class: "tf-cap" });
+        didascalie.push(cap);
+        return el("div", { class: "tf-slot" },
+          k > 1 ? el("span", { class: "tf-num", "aria-hidden": "true" }, String(i + 1)) : null,
+          el("div", { class: "tf-slotbody" },
+            el("div", { class: "tf-field" }, campo,
+              el("button", { type: "button", class: "tf-inbtn", title: "Scegli dall'elenco", "aria-label": `Scegli la risposta ${i + 1} dall'elenco`,
+                onclick: () => frasiScegli("w", i, (c) => { st.whites[i] = c.text; st.cards[i] = c; st.sweep = null; campo.value = c.text; aggiorna(); }) }, frasiIcona("elenco"))),
+            cap));
       }));
-    sweepBtn.hidden = frasiBlanks(st.black) !== 1;
+    sweepBtn.hidden = frasiBlanks(st.black) !== 1 || !st.whites[0];
   };
 
-  // La frase composta, i controlli e (a richiesta) la rassegna su tutte le bianche.
-  const risultato = () => {
+  // Il pannello (la frase), i controlli e la rassegna: si ridisegna a ogni tasto.
+  const aggiorna = () => {
     const k = frasiBlanks(st.black);
-    if (!st.black.trim()) return esito.replaceChildren(el("p", { class: "hidden-msg" }, "Scrivi o scegli una carta nera."));
-    if (!k) return esito.replaceChildren(el("p", { class: "hidden-msg" }, "Nella carta nera manca ____: è lì che va la risposta."));
-    const w = st.whites.slice(0, k);
-    const pronte = w.every((x) => x.trim());
-    const parti = [];
-    if (!pronte) {
-      parti.push(el("p", { class: "hidden-msg" }, k === 1 ? "Scrivi o scegli la risposta." : "Scrivi o scegli tutte le risposte."));
-    } else {
-      const fam = w.map((x, i) => frasiFamiglia(x, st.cards[i]));
-      const acc = blankAccepts(st.black);
-      const trovati = checkSentence(st.black, w, fam);
-      const frase = sentencePlain(st.black, w);
-      parti.push(
-        el("div", { class: "tf-card" }, blackCard({ black: { text: st.black, blanks: k } }, w, { label: "Prova frasi" })),
-        el("div", { class: "tf-plain", "aria-label": "La frase" }, frase),
-        trovati.length
-          ? el("div", { class: "tf-finds" }, trovati.map((f) => el("div", { class: "tf-find " + f.level },
-            el("b", {}, FRASI_GRADI[f.level]), el("span", {}, `${/** @type {any} */ (CHECK_RULES)[f.rule]?.title ?? f.rule}: ${f.msg}`))))
-          : el("div", { class: "tf-find ok" }, el("b", {}, "Tutto a posto"), el("span", {}, "I controlli automatici non trovano niente da dire.")),
-        el("details", { class: "tf-det" }, el("summary", {}, "Come ragiona il gioco"),
-          ...w.map((x, i) => el("p", { class: "hidden-msg" }, `«${x.replace(/[.!?]+$/, "")}»: ${frasiNome(fam[i])}. Lo spazio ${k > 1 ? i + 1 + " " : ""}accetta: ${(acc[i] ?? []).map(frasiNome).join(", ") || "tutto"}.${acc[i] && !acc[i].includes(fam[i]) ? " Qui nel gioco questa carta non uscirebbe." : ""}`))));
+    nota.classList.toggle("warn", !!st.black.trim() && !k);
+    sweepBtn.hidden = k !== 1;
+    if (!st.black.trim()) {
+      pannello.replaceChildren(el("p", { class: "tf-empty" }, "Scegli o scrivi una carta nera per cominciare."));
+      problemi.replaceChildren(); rassegna.replaceChildren();
+      return;
     }
-    if (st.sweep) parti.push(frasiRassegnaNodo(st.sweep, (carta) => { st.whites[0] = carta.text; st.cards[0] = carta; st.sweep = null; righe(); risultato(); }));
-    esito.replaceChildren(...parti);
-    fitText(esito);
+    const w = st.whites.slice(0, k);
+    const primoVuoto = w.findIndex((x) => !x.trim());
+    const pronte = k > 0 && primoVuoto === -1;
+    const usate = pronte ? w : w.slice(0, Math.max(0, primoVuoto));
+    const fam = w.map((x, i) => frasiFamiglia(x, st.cards[i]));
+    const acc = blankAccepts(st.black);
+    const trovati = pronte ? checkSentence(st.black, w, fam) : [];
+    const errori = trovati.filter((f) => f.level === "errore").length;
+    const guardare = trovati.filter((f) => f.level === "controlla").length;
+    const note = trovati.length - errori - guardare;
+    let tono = "wait", verdetto;
+    if (!k) { tono = "warn"; verdetto = "Manca ____ nella carta nera"; }
+    else if (!pronte) verdetto = k === 1 ? "Scrivi o scegli la risposta" : `Scrivi o scegli la risposta ${primoVuoto + 1}`;
+    else if (errori) { tono = "bad"; verdetto = `${errori === 1 ? "1 errore" : errori + " errori"}${guardare ? ` · ${guardare} da guardare` : ""}`; }
+    else if (guardare) { tono = "warn"; verdetto = `${guardare} da guardare`; }
+    else { tono = "ok"; verdetto = note ? `Tutto a posto · ${note === 1 ? "1 nota" : note + " note"}` : "Tutto a posto"; }
+    pannello.replaceChildren(el("div", { class: "tf-card " + tono }, blackCard({ black: { text: st.black, blanks: Math.max(1, k) } }, usate, { label: verdetto })));
+    // Sotto ogni risposta: la famiglia che il gioco le dà e se lo spazio la accetta.
+    didascalie.forEach((c, i) => {
+      const x = (w[i] ?? "").trim();
+      const fuori = !!x && !!acc[i] && !acc[i].includes(fam[i]);
+      c.classList.toggle("warn", fuori);
+      c.textContent = !x ? "" : `${frasiNome(fam[i])}${fuori ? " · qui nel gioco questa carta non uscirebbe" : ""}`;
+    });
+    problemi.replaceChildren(...trovati.map((f) => el("div", { class: "tf-find " + f.level },
+      el("b", {}, `${FRASI_GRADI[f.level]} · ${/** @type {any} */ (CHECK_RULES)[f.rule]?.title ?? f.rule}`),
+      el("span", {}, `${f.slot != null && k > 1 ? `Risposta ${f.slot + 1}: ` : ""}${f.msg}`))));
+    rassegna.replaceChildren(...(st.sweep ? [frasiRassegnaNodo(st.sweep, (carta) => { st.whites[0] = carta.text; st.cards[0] = carta; st.sweep = null; righe(); aggiorna(); })] : []));
   };
 
   blackIn.value = st.black;
-  blackIn.addEventListener("input", () => { st.black = blackIn.value; st.blackCard = null; st.sweep = null; righe(); risultato(); });
+  blackIn.addEventListener("input", () => { st.black = blackIn.value; st.blackCard = null; st.sweep = null; righe(); aggiorna(); });
   righe();
-  risultato();
+  aggiorna();
   app.replaceChildren(el("section", { class: "cards-screen frasi-screen" },
-    el("div", { class: "subhead" },
-      el("button", { type: "button", class: "ghost back", onclick: () => { cardsView.deck = null; cardsScreen(); } }, "← Mazzi"),
-      el("div", { class: "head-row" }, el("h2", { class: "display" }, "Prova frasi"))),
-    el("p", { class: "hidden-msg" }, "Scegli (o scrivi) una carta nera e le bianche: vedi la frase come la compone il gioco, e i controlli automatici ti dicono se qualcosa non torna."),
-    el("div", { class: "tf-top" },
-      el("button", { type: "button", class: "primary", onclick: () => { frasiCasuale(); blackIn.value = st.black; righe(); risultato(); } }, "Combinazione a caso"),
-      sweepBtn),
-    el("div", { class: "tf-sec" }, el("span", { class: "label" }, "Carta nera"), el("div", { class: "tf-row top" }, blackIn, scelgoNera)),
-    bianche,
-    esito,
-    el("div", { class: "tf-sec" }, copia)));
+    el("div", { class: "subhead" }, el("button", { type: "button", class: "ghost back", onclick: () => { cardsView.deck = null; cardsScreen(); } }, "← Mazzi")),
+    el("div", { class: "tf-head" },
+      el("h2", { class: "display" }, "Prova frasi"),
+      el("div", { class: "tf-tools" },
+        el("button", { type: "button", class: "tf-pill", onclick: () => { frasiCasuale(); ricarica(); } }, frasiIcona("dado"), el("span", {}, "A caso")),
+        el("button", { type: "button", class: "tf-pill", onclick: () => copyText(frasiRiga(), "Copiato: incollalo dove vuoi") }, frasiIcona("copia"), el("span", {}, "Copia")))),
+    pannello,
+    problemi,
+    el("div", { class: "tf-sec" }, el("span", { class: "label" }, "Carta nera"), el("div", { class: "tf-field area" }, blackIn, scelgoNera), nota),
+    rispBox,
+    sweepBtn,
+    rassegna));
 }
 
 /** Passa la carta nera con tutte le bianche compatibili (solo con uno spazio) e raccoglie quelle da guardare, le peggiori prima. */

@@ -268,10 +268,12 @@ le regole di `.combo-row` e `.rv-*` stavano per sbaglio dentro `@media (orientat
 
 Dove l'articolazione delle frasi sbaglia (articolo davanti a un nome proprio, genere cambiato, parola persa) si vede solo giocando tante partite. Per trovarlo in fretta e in autonomia ci sono tre strumenti.
 
-- **«Prova frasi»** — nei Mazzi, terza tessera accanto a «Nuovo mazzo» e «Ricevi mazzo» (`tools/tester.js`). Si sceglie dall'elenco (con ricerca, e per le bianche con «solo quelle che il gioco metterebbe qui») o si scrive a mano la carta nera
-  (con `____` dove va la risposta) e una risposta per spazio. Sotto compaiono: la carta nera come nel gioco (con la «Magia del motore»), la frase in chiaro, l'elenco dei controlli (**Errore**, **Da guardare**, **Nota**) e «Come ragiona il gioco»
-  (famiglia di ogni risposta e che cosa accetta lo spazio). **«Combinazione a caso»** ne propone una; con una nera a un solo spazio **«Prova con tutte le bianche»** le passa tutte e mostra quelle da guardare (un tocco la carica nello spazio);
-  **«Copia»** mette negli appunti nera, bianche, frase e controlli, da incollare in una segnalazione.
+- **«Prova frasi»** — nei Mazzi, terza tessera accanto a «Nuovo mazzo» e «Ricevi mazzo» (`tools/tester.js`). In alto, nella testata, due strumenti: **«A caso»** (una combinazione a caso, con le bianche che il gioco metterebbe in quegli spazi) e
+  **«Copia»** (negli appunti: nera, bianche, frase e controlli, da incollare in una segnalazione). Subito sotto c'è il **pannello della frase**: una carta nera compatta con le parole inserite in arancione, che **resta fissa in alto mentre si scorre
+  e si scrive**; nel suo piede c'è il verdetto (verde «Tutto a posto», giallo «N da guardare», rosso «N errori», grigio «Scrivi o scegli la risposta 2»). Sotto il pannello l'elenco dei controlli (**Errore**, **Da guardare**, **Nota**, con il numero della
+  risposta). Poi **Carta nera** (si scrive con `____` dove va la risposta, o si sceglie dall'elenco con il pulsante dentro il campo: ricerca e filtro per numero di risposte) e una riga numerata per ogni **risposta** (stesso pulsante dell'elenco, con la ricerca e
+  «solo quelle adatte a questo spazio»); sotto ogni risposta una riga dice la famiglia che il gioco le dà e, in giallo, se lo spazio non l'accetterebbe. Con una nera a un solo spazio **«Prova tutte le bianche in questo spazio»** le passa tutte e mostra
+  quelle da guardare (un tocco la carica nel campo).
 - **`src/check.js`** — il controllore. `checkSentence(nera, bianche, famiglie)` guarda la frase che `fillSentence` ha composto e restituisce `{rule, level, slot, msg}`. Regole: *errore* — genere-cambiato (l'articolo della carta dice «un», la frase
   «alla»), articolo-nome-proprio, maiuscola-persa in un nome proprio, parola-persa, articolo-forma (il/lo, un/uno, i/gli), articolo-nome (genere/numero), elisione (la/una/un'), preposizione-separata («di il»), articolo-doppio; *controlla* —
   maiuscola-abbassata, parola-ripetuta, con-senza-articolo, punteggiatura, maiuscola-dopo-punto; *nota* — famiglia-non-prevista. Dove il lessico non conosce la parola il controllo tace (meglio un difetto non visto che un falso allarme), e quello
