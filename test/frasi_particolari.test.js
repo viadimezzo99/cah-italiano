@@ -20,13 +20,16 @@ test("«La supplente precaria» resta femminile: il lessico conosce «supplente�
   assert.equal(fill("Non sopporto ____.", "Le supplenti precarie."), "Non sopporto le supplenti precarie.");
 });
 
-test("«Un concorrente…» dopo una preposizione resta maschile («al», non «alla»), come «Un francese» e «Un cliente»", () => {
-  assert.equal(fill("Penso a ____.", "Un concorrente del Grande Fratello che bestemmia in diretta."), "Penso al concorrente del Grande Fratello che bestemmia in diretta.");
-  assert.equal(fill("Penso a ____.", "Un francese arrabbiato per il caro vita."), "Penso al francese arrabbiato per il caro vita.");
-  assert.equal(fill("La colpa è di ____.", "Un concorrente fuori sede."), "La colpa è del concorrente fuori sede.");
-  assert.equal(fill("Penso a ____.", "Una concorrente fuori sede."), "Penso alla concorrente fuori sede.");
+test("«Un concorrente…» dopo una preposizione resta com'è: il genere e l'articolo della carta non cambiano («a un», «a una»)", () => {
+  assert.equal(fill("Penso a ____.", "Un concorrente del Grande Fratello che bestemmia in diretta."), "Penso a un concorrente del Grande Fratello che bestemmia in diretta.");
+  assert.equal(fill("Penso a ____.", "Un francese arrabbiato per il caro vita."), "Penso a un francese arrabbiato per il caro vita.");
+  assert.equal(fill("La colpa è di ____.", "Un concorrente fuori sede."), "La colpa è di un concorrente fuori sede.");
+  assert.equal(fill("Penso a ____.", "Una concorrente fuori sede."), "Penso a una concorrente fuori sede.");
   // «uno che…» non è un nome: la preposizione resta semplice.
   assert.equal(fill("Penso a ____.", "Uno che va a protestare in piazza."), "Penso a uno che va a protestare in piazza.");
+  // Nelle insegne («Da ____») la forma unita resta, e il genere è quello della carta.
+  assert.equal(fill("Ristorante: «Da ____».", "Un concorrente fuori sede."), "Ristorante: «Dal concorrente fuori sede».");
+  assert.equal(fill("Ristorante: «Da ____».", "Una concorrente fuori sede."), "Ristorante: «Dalla concorrente fuori sede».");
 });
 
 // ---- nomi di persona ------------------------------------------------------------------------------------------------------------------
@@ -171,4 +174,56 @@ test("la pagina finale include il controllore e la schermata «Prova frasi», e 
   assert.ok(app.includes('"Prova frasi"') && app.includes("frasiScreen"));
   const web = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
   assert.ok(web.includes("function frasiScreen") && web.includes("export function checkSentence"), "la pagina compilata è aggiornata: rilancia python3 tools/build_web.py");
+});
+
+// ---- articoli e verbi: il determinativo dopo «gestire», il soggetto dopo «arriva», «un» dopo la preposizione, i parenti ---------------------
+test("«saper gestire ____»: i nomi di malattie e vizi vogliono il determinativo, non il partitivo", () => {
+  const b = "Il concorso per diventare bidello chiede di saper gestire ____.";
+  assert.equal(fill(b, "Tetano."), "Il concorso per diventare bidello chiede di saper gestire il tetano.");
+  assert.equal(fill(b, "Alcolismo."), "Il concorso per diventare bidello chiede di saper gestire l'alcolismo.");
+  assert.equal(fill(b, "Iniezioni ormonali."), "Il concorso per diventare bidello chiede di saper gestire le iniezioni ormonali.");
+  assert.equal(fill("Affronto ____ ogni giorno.", "Pigrizia."), "Affronto la pigrizia ogni giorno.");
+  assert.equal(fill("Il medico sa curare ____.", "Alcolismo."), "Il medico sa curare l'alcolismo.");
+  // Con i verbi che indicano consumare, avere, dare resta il partitivo.
+  assert.equal(fill("Ho bevuto ____.", "Tetano."), "Ho bevuto del tetano.");
+});
+
+test("«Quando arriva ____»: lo spazio è il soggetto, senza «a» e col verbo al numero della risposta", () => {
+  const b = "Quando arriva ____, in ufficio scatta il silenzio.";
+  assert.equal(fill(b, "Una password dimenticata."), "Quando arriva una password dimenticata, in ufficio scatta il silenzio.");
+  assert.equal(fill(b, "Iniezioni ormonali."), "Quando arrivano le iniezioni ormonali, in ufficio scatta il silenzio.");
+  assert.equal(fill(b, "I Batteri Mangia-Carne."), "Quando arrivano i Batteri Mangia-Carne, in ufficio scatta il silenzio.");
+  assert.equal(fill(b, "Tetano."), "Quando arriva il tetano, in ufficio scatta il silenzio.");
+  assert.equal(fill(b, "Barbara Palombelli."), "Quando arriva Barbara Palombelli, in ufficio scatta il silenzio.");
+  assert.equal(fill("Ecco che parte ____!", "Le caccole."), "Ecco che partono le caccole!");
+  assert.equal(fill("Se non arriva ____, chiamo.", "Una password dimenticata."), "Se non arriva una password dimenticata, chiamo.");
+  // Con un altro soggetto davanti al verbo («Mio fratello arriva ____») lo spazio non è il soggetto: la preposizione del verbo resta.
+  assert.equal(fill("Mio fratello arriva ____.", "Una password."), "Mio fratello arriva a una password.");
+});
+
+test("preposizione richiesta dal verbo + nome nudo: niente «alle delle» («Penso ____» → «penso alle caccole»)", () => {
+  assert.equal(fill("Penso ____.", "Caccole."), "Penso alle caccole.");
+  assert.equal(fill("Penso ____.", "Tetano."), "Penso al tetano.");
+  assert.equal(fill("Rinuncio ____.", "Iniezioni ormonali."), "Rinuncio alle iniezioni ormonali.");
+  assert.equal(fill("Penso ____.", "I fantasmi."), "Penso ai fantasmi.");
+  assert.equal(fill("Penso ____.", "Un cane."), "Penso a un cane.");
+});
+
+test("parenti e titoli: «un cugino ubriaco» ha il suo articolo, «nonna Pina» no", () => {
+  assert.equal(fill("Penso a ____.", "Un cugino imprenditore digitale."), "Penso a un cugino imprenditore digitale.");
+  assert.equal(fill("Parlo di ____.", "Un nonno ubriaco."), "Parlo di un nonno ubriaco.");
+  assert.equal(fill("Penso a ____.", "Una suocera invadente."), "Penso a una suocera invadente.");
+  assert.equal(fill("Penso a ____.", "Nonna Pina."), "Penso a nonna Pina.");
+  assert.equal(fill("Penso a ____.", "Mia nonna."), "Penso a mia nonna.");
+  assert.equal(fill("Penso a ____.", "Zio Mario."), "Penso a zio Mario.");
+});
+
+test("controllo: «alle delle», «al del» (preposizione articolata e poi un altro articolo) è un errore", () => {
+  for (const frase of ["Quando arriva alle delle iniezioni ormonali, in ufficio scatta il silenzio.", "Penso al del tetano.", "Vado nel il bar."]) {
+    assert.ok(lintText(frase).some((f) => f.rule === "preposizione-articolo-doppio"), frase);
+  }
+  assert.equal(lintText("Quando arrivano le iniezioni ormonali, in ufficio scatta il silenzio.").length, 0);
+  assert.equal(lintText("Penso alle caccole e a un cane.").length, 0);
+  // Quello che c'è già nei testi di partenza non si segnala.
+  assert.equal(lintText("Dice che al del tetano non crede.", "Dice che al del tetano non crede.").some((f) => f.rule === "preposizione-articolo-doppio"), false);
 });

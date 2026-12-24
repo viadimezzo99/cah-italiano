@@ -974,7 +974,7 @@ function fillSlot(st, i) {
     return;
   }
   // Genere e numero si leggono dalla carta com'è, prima che le fasi la trasformino (articolo, partitivo, preposizione).
-  const sl = { i, before: st.parts[i], white: orig, fusedPrep: false, subjNum: null, feat: orig == null ? null : subjectFeatures(orig), isSubj: false };
+  const sl = { i, before: st.parts[i], white: orig, fusedPrep: false, subjNum: null, feat: orig == null ? null : subjectFeatures(orig), isSubj: false, postSubj: postverbalSubject(st.parts[i]) };
   phasePrepareWhite(st, sl);
   // Lo spazio è il soggetto della frase: il verbo che segue deve concordare con la risposta.
   // Due spazi uniti da "," o "e" sono un soggetto solo, plurale ("____ e ____ vanno ritirati").
@@ -991,6 +991,7 @@ function fillSlot(st, i) {
   phaseFusePreposition(st, sl);
   phaseArticleAndAdjective(st, sl);
   phaseNounAgreement(st, sl);
+  phasePostverbalVerb(st, sl);
   if (sl.isSubj) phaseSubjectVerb(st, sl);
   phaseAnaphora(st, sl);
   phaseGovernPreposition(st, sl);
@@ -1008,6 +1009,16 @@ function startsWithVerb(text) {
     return !!VERBS3_DB[lw];
   }
   return false;
+}
+
+/** Il soggetto sta dopo il verbo («Quando arriva ____»): il verbo prende il numero della risposta. */
+function phasePostverbalVerb(st, sl) {
+  if (!sl.postSubj || !sl.feat) return;
+  const m = sl.before.match(/([\p{L}']+)(\s*)$/u);
+  const v = m ? verbAgree(m[1], sl.feat.n) : null;
+  if (!m || !v) return;
+  sl.before = sl.before.slice(0, m.index) + v + m[2];
+  st.parts[sl.i] = sl.before;
 }
 
 // Il testo fisso dopo lo spazio che riprende la risposta ("lo ha vietato", "soltanto questo") ne prende genere e numero.
@@ -1085,7 +1096,10 @@ function phaseFusePreposition(st, sl) {
   const preWord = ((sl.before.replace(/\s*(a|di|da|in|su)\s*$/i, "").match(/[\p{L}']+\s*$/u) || [""])[0] ?? "").trim();
   if (tp && ind && tp[2].toLowerCase() === "in" && TRANSFORM_VERB.test(preWord)) {
     // "si è trasformato in un metodo": l'articolo indeterminativo resta com'è.
+  } else if (tp && ind && !/^\p{Lu}/u.test(tp[2])) {
+    // «per colpa di un robusto mongoloide», «penso a una password»: la carta ha il suo articolo indeterminativo e se lo tiene (non diventa «del», «alla»).
   } else if (tp && ind && CONTRACT[tp[2].toLowerCase()]) {
+    // Solo se la preposizione è maiuscola, cioè apre un'insegna o una citazione («Da ____»: «Dal cane»), la carta ne prende la forma unita.
     const prep = tp[2].toLowerCase();
     // Genere e numero li dice l'articolo della carta ("Un concorrente" resta maschile anche se il lessico ha solo «la concorrente»).
     const restInfo = whiteAgreement(ind[2]);   // «uno che va a…» non è un nome: lì la preposizione resta semplice
@@ -1165,7 +1179,10 @@ function phaseNounAgreement(st, sl) {
   const kind = hasArt ? (/^(il|lo|la|l'|i|gli|le)$/.test(artWord) ? "def" : "indef") : null;
   const det = /(^|\s)(quante|quanti|quanta|quanto|tante|tanti|tanta|tanto|poche|pochi|poca|poco|troppe|troppi|troppa|troppo|parecchi|parecchie|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|questo|questa|quest'|quel|quella|ogni|mio|mia|tuo|tua|suo|sua|nostro|nostra|vostro|vostra|loro|alcuni|alcune|qualche|nessun|nessuna|molto|molti|molte|poco|tanto|troppo|ogni)\s*$/i.test(sl.before);
   if (det) sl.before = fixDeterminer(sl.before, own.g, cue ?? own.n);
-  const afterPrep = /(^|\s)(di|a|da|in|su|con|per|tra|fra|senza|contro|dopo|verso|sotto|sopra|oltre|durante|presso|lungo|entro)\s*$/i.test(sl.before) || (i === 0 && QUESTION_PREP.test(blackText));
+  // La preposizione può essere già nel nero o richiesta dal verbo che sta davanti («Penso ____» → «a ____», messa dopo): in tutti e due i casi la risposta
+  // non prende il partitivo («penso alle caccole», non «alle delle caccole»).
+  const verbGoverned = !sl.postSubj && !!governedPrep(sl.before) && !/sogn\p{L}*\s*$/iu.test(sl.before);
+  const afterPrep = /(^|\s)(di|a|da|in|su|con|per|tra|fra|senza|contro|dopo|verso|sotto|sopra|oltre|durante|presso|lungo|entro)\s*$/i.test(sl.before) || (i === 0 && QUESTION_PREP.test(blackText)) || verbGoverned;
   const blackArt = /(^|\s)(un|uno|una|un'|il|lo|la|l'|i|gli|le)\s*$/i.test(sl.before);
   // Nomi di massa o astratti: senza articolo nella carta prendono il determinativo ("il tetano"), non "un tetano".
   const massNoun = !hasArt && !det && isMassWord(firstWord(stripped).toLowerCase());
@@ -1189,10 +1206,11 @@ function phaseNounAgreement(st, sl) {
   const versus = /^\s*(contro|vs\.?)\s/i.test(parts[i + 1] ?? "");
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
-  const massDef = !!signed || preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
+  const objDef = afterDefiniteVerb(sl.before);
+  const massDef = !!signed || preverbal || objDef || sl.postSubj || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
   // Un'istituzione con il nome in maiuscolo ("Guardia di Finanza", "Agenzia delle Entrate") è una sola e vuole il determinativo.
   const institution = !hasArt && isInstitution(stripped.replace(/[.!?]+$/, "").split(/\s+/));
-  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (institution ? "def" : signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (institution ? "def" : signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated || objDef || sl.postSubj ? "def" : "indef") : undefined));
   // Elenco di passi ("Passo 2: ____"): il nome di massa o plurale sta senza articolo, come un titolo ("Passo 2: selezione naturale"), non col partitivo.
   const stepLabel = /\bPass[oi]\s+\d+\s*:\s*$/i.test(sl.before) && !hasArt && (kindNow === "part" || ((cue ?? own.n) === "p" && kindNow === "indef"));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
@@ -1226,6 +1244,29 @@ function phaseSubjectVerb(st, sl) {
   st.parts[i + 1] = agreeFollowing(st.parts[i + 1], { g: gender, n: plural ? "p" : "s" });
 }
 
+// Verbi dopo i quali un nome astratto (una malattia, un vizio, un problema) è l'oggetto di cui si parla, non una quantità:
+// «saper gestire il tetano», non «gestire del tetano» (il partitivo vale per consumare, avere, dare: «ho bevuto del vino»).
+const DEFINITE_OBJECT_VERB = /^(gest(?:ir|isc|ì|it|iv)\p{L}*|affront\p{L}*|combatt\p{L}*|cur(?:are|ar|a|ano|ava|avano|erà|erebbe|ato|i|iamo)|evit\p{L}*|preven(?:ir|g|ut|iv)\p{L}*|super(?:are|ar|a|ano|iamo|erà|erebbe|ato|i)|sconfigg\p{L}*|sconfitt\p{L}*|tem(?:ere|e|ono|iamo|evo|eva|uto)|odi(?:are|a|ano|amo|o)|studi\p{L}*|conosc\p{L}*|capir\p{L}*|capisc\p{L}*|spieg\p{L}*|insegn\p{L}*|vietar\p{L}*|aboli\p{L}*|elimin\p{L}*|risolv\p{L}*|risolt\p{L}*|ignor\p{L}*|difend\p{L}*|difes\p{L}*|sopport\p{L}*|accett\p{L}*|rispett\p{L}*|denunci\p{L}*|critic\p{L}*|giustific\p{L}*|festegg\p{L}*|celebr\p{L}*|legalizz\p{L}*|sfrutt\p{L}*|domin\p{L}*|controll\p{L}*|amministr\p{L}*|organizz\p{L}*|pianific\p{L}*|monitor\p{L}*|riconosc\p{L}*|diagnostic\p{L}*|trattar\p{L}*|cancell\p{L}*|rimuov\p{L}*|rimoss\p{L}*|debell\p{L}*|contrast\p{L}*|reprim\p{L}*|tollera\p{L}*|apprezz\p{L}*|detest\p{L}*)$/iu;
+/** L'ultima parola prima dello spazio è uno di quei verbi. @param {string} before */
+const afterDefiniteVerb = (before) => DEFINITE_OBJECT_VERB.test((before.match(/([\p{L}]+)\s*$/u) || [])[1] ?? "");
+
+// Verbi che si mettono davanti al loro soggetto: «Quando arriva ____», «Ecco che parte ____». Lo spazio è il soggetto: niente preposizione
+// («arrivare a»), articolo determinativo, e il verbo (terza persona) prende il numero della risposta: «arrivano le iniezioni».
+const POSTVERBAL_VERBS = new Set("arrivare partire entrare uscire cominciare iniziare finire continuare morire tornare ritornare scappare fuggire scoppiare nascere cadere venire succedere accadere capitare mancare esistere".split(" "));
+const POSTVERBAL_LEAD = /^(quando|se|appena|finché|finche|mentre|ecco|ma|e|ed|poi|come|dove|che|ora|adesso|quindi|allora|perché|siccome|sennò|altrimenti)$/i;
+const POSTVERBAL_SKIP = /^(non|mai|sempre|già|ancora|finalmente|subito|improvvisamente|ormai|presto|tardi)$/i;
+/** @param {string} before il testo prima dello spazio */
+function postverbalSubject(before) {
+  const words = before.trim().split(/\s+/);
+  const verb = (words.pop() ?? "").replace(/[^\p{L}']/gu, "").toLowerCase();
+  const e = (VERBS3_DB[verb] || [])[0];
+  if (!e || !POSTVERBAL_VERBS.has(e[0])) return false;
+  // Prima del verbo: niente, una punteggiatura, o una congiunzione («quando», «se», «ecco che»): non un altro soggetto («mio fratello arriva …»).
+  while (words.length && POSTVERBAL_SKIP.test(words[words.length - 1])) words.pop();
+  const lead = words[words.length - 1];
+  return !lead || /[,;:.!?«“"(]$/.test(lead) || POSTVERBAL_LEAD.test(lead.replace(/[^\p{L}]/gu, ""));
+}
+
 // Preposizione richiesta dal verbo o già nel nero ("partecipino a ____"), o preposizione della domanda ("A cosa ...?").
 const TRANSFORM_VERB = /(trasform|cambi|convert|divent|riduc|sciogli|trasfigur)\p{L}*$/iu;
 // Nomi e aggettivi dopo i quali "di" introduce il contenuto o la quantità, senza articolo: "pieno di", "un pizzico di".
@@ -1233,7 +1274,9 @@ const BARE_DI_HEAD = /^(ripien[oaie]|pien[oaie]|pizzico|po'|poco|mare|sacco|mucc
 // Misure e porzioni: "un pizzico di", "una manciata di", "un sorso di" + contenuto senza articolo.
 const MEASURE_DI_HEAD = /^(pizzico|spruzzat[ae]|manciata|spolverata|goccia|gocci[ao]|goccio|sorso|filo|fiotto|rivolo|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|dose|strato|bicchiere|tazza|mucchio|sacco|cumulo|montagna|valanga|nuvola)$/iu;
 // Cartello: «Vietato ____», «Proibita ____»: il participio davanti alla risposta ne prende genere e numero, e la risposta vuole il determinativo.
-const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)?|dottor(?:e|essa)?|signor(?:a|ina)?|prof\.?|dott\.?|ing\.?|avv\.?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
+/** Titolo o grado di parentela seguito da un nome con la maiuscola («Zia Maria», «Dottor House»): non «un cugino ubriaco». */
+const TITLE_NAME = { test: (/** @type {string} */ t) => TITLE_WORD.test(t) && /^\S+\s+\p{Lu}/u.test(t) };
+const TITLE_WORD = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)?|dottor(?:e|essa)?|signor(?:a|ina)?|prof\.?|dott\.?|ing\.?|avv\.?|commissario|ingegnere|avvocato)\s+\p{L}+/iu;
 /** Titolo religioso con la maiuscola + nome ("Padre Pio", "Madre Teresa", "San Francesco"): nome proprio intero, non si accorda nulla ("Pio" non è l'aggettivo). */
 const SACRED_NAME = /^(?:Papa|Madre|Padre|Don|San|Sant|Santa|Suor|Frate|Fra|Monsignor)\s+\p{Lu}\p{L}+/u;
 const SIGN_PARTICIPLE = /(^|[\s«“"(])(vietat|proibit|consentit|permess|ammess)([oaie])(\s*)$/i;
@@ -1243,14 +1286,14 @@ function phaseGovernPreposition(st, sl) {
   const i = sl.i;
   const { white } = sl;
   let before = sl.before;
-  const gov = /sogn\p{L}*\s*$/iu.test(before) && whiteAgreement(white.trim()) !== null ? null : governedPrep(before);
+  const gov = sl.postSubj || (/sogn\p{L}*\s*$/iu.test(before) && whiteAgreement(white.trim()) !== null) ? null : governedPrep(before);
   sl.prefixed = false;
   sl.pre = null;
   // Preposizione (richiesta dal verbo, oppure già nel nero: "partecipino a ____") + nome senza articolo: si unisce all'articolo giusto ("ai Ditalini", "alle caccole").
   const govWord = (white.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^\p{L}']/gu, "");
   const trailPrep = !gov ? before.match(/(^|[\s«“"(])(a|di|da|in|su)\s*$/i) : null;
   const prepKey = gov ?? (trailPrep ? trailPrep[2].toLowerCase() : null);
-  const barePlain = !sl.counted && !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
+  const barePlain = !sl.counted && !sl.hasArt && !sl.verbFirst && !sl.adjAfterCopula && !sl.fusedPrep && !DET_START.test(white.trim()) && !/^(del|dello|della|dell'|dei|degli|delle)(\s|(?<=')(?=\p{L}))/iu.test(white.trim()) && !isProperName(white) && !TITLE_NAME.test(white.trim()) && !ART[govWord] && !/^(l'|un')/i.test(white.trim()) && !((LEX_DB[govWord] || []).some((c) => c.startsWith("A")) && !(LEX_DB[govWord] || []).some((c) => c.startsWith("N")));
   // Il sostantivo in -e (pane, latte) non ha desinenza che dica il genere: lo tratto come singolare maschile.
   const barInfo = barePlain ? (whiteAgreement(white.trim()) ?? nounOf(white.trim()) ?? (/^\p{Ll}+e[.!?]*$/u.test(white.trim()) && !/(ole|ile|ule|ate|ose)[.!?]*$/.test(white.trim()) ? { g: "m", n: "s" } : null)) : null;
   // "ripiena di caccole", "un pizzico di sale", "si è trasformata in caccole": qui il nome resta nudo.

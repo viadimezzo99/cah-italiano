@@ -98,9 +98,9 @@ test("a + nome singolare s+consonante: allo, senza uno", () => {
     "Durante il sesso mi piace pensare allo stupro su appuntamento.");
 });
 
-test("a + un genocidio: l'articolo cade e si contrae (al)", () => {
+test("a + un genocidio: la carta ha il suo «un» e se lo tiene (a un), non diventa «al»", () => {
   assert.equal(sentencePlain("Durante il sesso mi piace pensare a ____.", ["un genocidio dei palestinesi"]),
-    "Durante il sesso mi piace pensare al genocidio dei palestinesi.");
+    "Durante il sesso mi piace pensare a un genocidio dei palestinesi.");
 });
 
 test("a + infinito che inizia per vocale: ad", () => {
@@ -108,8 +108,10 @@ test("a + infinito che inizia per vocale: ad", () => {
     "Durante il sesso mi piace pensare ad abbuffarsi e vomitare.");
 });
 
-test("di + un ragno: del ragno", () => {
-  assert.equal(sentencePlain("Ho paura di ____.", ["un ragno"]), "Ho paura del ragno.");
+test("di + un ragno: di un ragno (l'articolo della carta resta)", () => {
+  assert.equal(sentencePlain("Ho paura di ____.", ["un ragno"]), "Ho paura di un ragno.");
+  // Nelle insegne e nelle citazioni, dove la preposizione è maiuscola, la forma unita resta: «Dal cane».
+  assert.equal(sentencePlain("Ristorante: «Da ____».", ["Un cane."]), "Ristorante: «Dal cane».");
 });
 
 test("carta bianca che è un nome proprio dopo 'a' non crea errori di articolo", () => {

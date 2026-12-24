@@ -291,7 +291,16 @@ Dove l'articolazione delle frasi sbaglia (articolo davanti a un nome proprio, ge
 e restano com'erano. I nomi che vogliono l'articolo lo prendono maiuscolo e giusto (`ENTITY_ARTICLE`: «gli Stati Uniti», «il Regno Unito», «la Guardia di Finanza», «l'Agenzia delle Entrate»).
 
 **Il genere lo dice la carta.** Se la bianca comincia con il suo articolo («La supplente precaria», «Un concorrente del Grande Fratello»), il genere resta quello anche quando il lessico conosce la parola solo all'altro genere: i nomi di genere comune
-(-ista, -ante, -ente, -cida, -iatra) seguono l'articolo, e dopo una preposizione («a», «di», «da») la contrazione usa il genere della carta («al concorrente», non «alla concorrente»).
+(-ista, -ante, -ente, -cida, -iatra) seguono l'articolo.
+
+**L'articolo della carta resta.** Dopo una preposizione semplice («a», «di», «da», «in», «su») un «un/una/uno» scritto sulla carta non diventa determinativo: «per colpa di un robusto mongoloide», non «del». Solo se la preposizione è maiuscola, cioè apre
+un'insegna o una citazione («Da ____»), la carta prende la forma unita («Dal cane»). Parenti e titoli senza articolo valgono solo col nome proprio maiuscolo («nonna Pina», «zio Mario»), non per «un nonno ubriaco» (`TITLE_NAME`).
+
+**Articolo dei nomi senza articolo.** Per un nome di massa o plurale (Tetano., Iniezioni ormonali.) il motore sceglie tra partitivo («ho bevuto del vino») e determinativo. Il determinativo vince con una preposizione (anche quella che chiede il verbo: «penso alle caccole»,
+mai «alle delle»), con i verbi di gestione e cura (`DEFINITE_OBJECT_VERB`: «saper gestire il tetano», «curare l'alcolismo»), con la copula, la negazione e le domande «Qual è…?».
+
+**Il soggetto dopo il verbo.** In «Quando arriva ____», «Ecco che parte ____», «Se non arriva ____» (verbi di `POSTVERBAL_VERBS`, preceduti da una congiunzione o da inizio frase, `postverbalSubject`) lo spazio è il soggetto: niente «arrivare a», articolo determinativo e il verbo
+prende il numero della risposta («Quando arrivano le iniezioni ormonali»). Con un altro soggetto davanti al verbo («Mio fratello arriva ____») resta la preposizione del verbo. Il controllo automatico segnala «alle delle», «al del» (`preposizione-articolo-doppio`).
 
 ## Round speciali
 

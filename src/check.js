@@ -20,6 +20,7 @@ export const CHECK_RULES = {
   "elisione": { level: "errore", title: "Manca o è di troppo l'apostrofo (l', un')" },
   "preposizione-separata": { level: "errore", title: "Preposizione e articolo non uniti (di il → del)" },
   "articolo-doppio": { level: "errore", title: "Due articoli di fila" },
+  "preposizione-articolo-doppio": { level: "errore", title: "Preposizione articolata e poi un altro articolo" },
   "parola-ripetuta": { level: "controlla", title: "Stessa parola due volte di fila" },
   "con-senza-articolo": { level: "controlla", title: "«con» + nome senza articolo" },
   "punteggiatura": { level: "controlla", title: "Spazi o punteggiatura strani" },
@@ -94,6 +95,11 @@ export function lintText(plain, inputs = "") {
     // Due articoli di fila.
     if (/^(il|lo|la|i|gli|le|un|uno|una)$/.test(a.low) && /^(il|lo|la|i|gli|le|un|uno|una)$/.test(b.low) && !had(pair)) {
       add("articolo-doppio", null, `«${a.t} ${b.t}»: due articoli di fila.`);
+    }
+    // Preposizione articolata e poi un altro articolo o partitivo: «alle delle iniezioni», «al del tetano», «nel il».
+    if (/^(al|allo|alla|all'|ai|agli|alle|del|dello|della|dell'|dei|degli|delle|dal|dallo|dalla|dall'|dai|dagli|dalle|nel|nello|nella|nell'|nei|negli|nelle|sul|sullo|sulla|sull'|sui|sugli|sulle|col|coi)$/.test(a.low)
+      && /^(il|lo|la|i|gli|le|un|uno|una|del|dello|della|dell'|dei|degli|delle)$/.test(b.low) && !had(pair)) {
+      add("preposizione-articolo-doppio", null, `«${a.t} ${b.t}»: la preposizione ha già l'articolo, ne segue un altro.`);
     }
     // Stessa parola due volte («con con», «di di»).
     if (a.low === b.low && a.low.length > 1 && !/^\d/.test(a.low) && !had(pair) && !/^(ha|ah|no|si|sì|ma|mai|bla|la|na|ta|ci|pa)$/.test(a.low)) {
