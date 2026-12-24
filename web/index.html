@@ -1770,7 +1770,7 @@ function pickForm(lemma, cat, g, n) {
   if (!list || !list.length) return null;
   return list.find((f) => !/issim/.test(f)) ?? list[0];
 }
-const PROPER_OVERRIDE = new Set(["bop", "babbo", "dio", "hitler", "maometto", "gandhi", "skeletor", "robocop", "scientology", "nickelback", "gengis", "obama", "reagan", "sean", "keanu", "tom", "lady", "natalie", "kim", "sarah", "michael", "barack", "shaquille", "britney", "stephen", "christopher", "nicolas", "martin", "arnold", "hulk", "darth", "mr", "totò", "dario", "gigi", "benny", "justin", "giorgio", "christian", "giuliano", "bruno", "diego", "winx", "batman", "platinette", "kitekat", "mosè", "messico", "francia", "spagna", "italia", "russia", "america", "cina", "giappone", "germania", "inghilterra", "egitto", "brasile", "india", "canada", "londra", "parigi", "roma",
+const PROPER_OVERRIDE = new Set(["fortnite", "minecraft", "tetris", "dante", "petrarca", "boccaccio", "caravaggio", "raffaello", "michelangelo", "giotto", "botticelli", "battiato", "battisti", "naruto", "rambo", "bop", "babbo", "dio", "hitler", "maometto", "gandhi", "skeletor", "robocop", "scientology", "nickelback", "gengis", "obama", "reagan", "sean", "keanu", "tom", "lady", "natalie", "kim", "sarah", "michael", "barack", "shaquille", "britney", "stephen", "christopher", "nicolas", "martin", "arnold", "hulk", "darth", "mr", "totò", "dario", "gigi", "benny", "justin", "giorgio", "christian", "giuliano", "bruno", "diego", "winx", "batman", "platinette", "kitekat", "mosè", "messico", "francia", "spagna", "italia", "russia", "america", "cina", "giappone", "germania", "inghilterra", "egitto", "brasile", "india", "canada", "londra", "parigi", "roma",
   // Nomi propri che iniziano una carta e il lessico non conosce (le carte del gioco), più qualche nome noto per le carte personali.
   "auschwitz", "mac", "psyco", "schiaccianoci", "pacman", "oompaloompa", "makeawish", "euphoria", "hustle", "rufis", "trump", "biden", "putin", "zelensky", "meloni", "salvini", "renzi", "draghi", "mussolini", "napoleone",
   "garibaldi", "beyoncé", "rihanna", "eminem", "shakira", "ligabue", "jovanotti", "pausini", "fedez", "ferragni", "belen", "cristo", "allah", "buddha", "zeus", "satana", "lucifero",
@@ -1987,6 +1987,71 @@ const SACRED_TITLE = /^(papa|madre|padre|don|san|sant|santa|suor|frate|fra|monsi
 /** Parole che il lessico non conosce ma che nel mazzo sono nomi comuni (plurali), non persone. */
 const COMMON_UNKNOWN = new Set(["skibidiboppi"]);
 
+// ---------------------------------------------------------------------------------------------------------------
+// Nomi di persona. Sulle carte la prima lettera è sempre maiuscola, quindi la maiuscola da sola non dice nulla: lo dicono un nome di battesimo
+// o un titolo seguiti da un cognome in maiuscolo ("Barbara Palombelli", "Eros Ramazzotti", "Mister Bean", "Leonardo da Vinci", "Maria De Filippi").
+// Una persona non prende articolo e tiene le sue maiuscole, anche quando il suo nome di battesimo
+// è nel lessico come nome comune ("Barbara" = barbara, "Romano" = romano, "Marco" = marco, "Eros" = eros).
+const FIRST_NAMES_F = new Set("adriana agnese alba alessandra alice amalia anna annalisa antonella aurora barbara beatrice bianca camilla carla carlotta carolina caterina cecilia chiara claudia clara cristina daniela debora delia diana donatella elena eleonora elisa elisabetta emanuela emma enrica erika eva fabiana federica filomena fiorella flavia francesca gabriella gemma giada gina gioia giorgia giovanna giulia giuliana gloria grazia graziella ilaria ilary irene isabella jessica katia laura lella letizia lia lidia liliana lina lisa loredana lorena luana lucia luciana ludovica luisa manuela mara margherita maria mariangela marina marisa marta martina maura melissa michela milena mirella monica nadia natalia nicoletta noemi olga orietta ornella paola patrizia pia raffaella rita roberta romina rosa rosalia rosanna rosaria rosella rosetta rosy sabrina samantha sandra sara serena silvia simona sofia sonia stefania stella susanna tania tiziana teresa valentina valeria vanessa vanna vera veronica viola virginia vittoria wanda wanna zaira angela angelina ariana britney beyoncé demi diane emily hannah hillary jennifer julia katy kendall khloé kylie lady lucy margaret marilyn mary meghan michelle miley natalie nicole oprah pamela rihanna sarah scarlett selena sharon shakira taylor uma kate belen cleopatra giada".split(/\s+/));
+const FIRST_NAMES = new Set([...FIRST_NAMES_F, ..."alessandro andrea antonio angelo alberto aldo alfredo amedeo armando arturo attilio augusto beppe bruno carlo carmelo cesare christian ciro claudio corrado cosimo cristian cristiano damiano daniele dario davide diego dino domenico edoardo elio emanuele emilio enrico enzo eros ettore ezio fabio fabrizio federico felice ferdinando fernando filippo flavio francesco franco fulvio gabriele gaetano gennaro gerardo gianluca gianni gianfranco giacomo gigi gino giorgio giovanni giulio giuseppe giusto guido gustavo ignazio italo ivan jacopo lamberto leonardo leone lino lorenzo luca luciano lucio luigi manuel marcello marco mario marino mariano massimo matteo mattia mauro maurizio michele mirko nicola nicolò nino orazio oreste oscar osvaldo pasquale patrizio paolo piero pietro pino pio pippo raffaele renato renzo riccardo roberto rocco rodolfo romano romeo romolo rosario ruggero salvatore sandro santo saverio sebastiano sergio silvano silvio simone stefano tommaso tonino tullio ugo umberto valerio valentino vincenzo virgilio vito vittorio walter zeno al adolf adolfo albert alex alexander alan andy arnold ashton barack ben benjamin benny bill billie bob brad bruce bud cameron charles charlie chuck clint daniel david denzel donald dwayne eddie elon elvis eric freddie george harrison harry han hugh jack jackie james jason jeff jim joe john johnny jordan justin keanu kevin kanye larry lionel mark matt michael mick mike morgan neil nicolas noah orlando pablo patrick paul peter rafael ricky robert robin ronald rowan russell ryan sean silvester stanley stephen steve sylvester ted thomas tim tom tony vin vladimir walt will william winston woody zlatan wolfgang ludwig johann gesù totò mosè giosuè elia enea papà mamma".split(/\s+/)]);
+const PERSON_TITLE = new Set("mister mr mrs miss sir lord mastro capitan capitano babbo don suor fra frate san sant santa padre madre papa monsignor mons".split(/\s+/));
+/** Cognomi che cominciano con una particella ("Di Maio", "De Niro", "Del Piero", "Della Valle", "Al Bano"). */
+const SURNAME_PARTICLE = /^(di|de|del|della|dello|dei|degli|dal|dalla|van|von|der|mc|mac)$/i;
+/** Particella in minuscolo in mezzo al nome ("Leonardo da Vinci", "Fabrizio de André", "Ludwig van Beethoven"). */
+const MID_PARTICLE = /^(da|de|di|del|della|dello|dei|degli|dal|dalla|van|von|der|den|el|bin|ibn)$/;
+/** Posizione del cognome dopo il nome di battesimo o il titolo, saltando le particelle in minuscolo; -1 se non c'è. @param {string[]} words */
+function surnameIndex(words) {
+  let k = 1;
+  while (k < words.length && k < 3 && MID_PARTICLE.test(words[k])) k++;
+  const w = words[k] || "";
+  return /^\p{Lu}/u.test(w) || /^d'\p{Lu}/u.test(w) ? k : -1;
+}
+/** Nomi propri a più parole che non prendono articolo e che le maiuscole da sole non fanno riconoscere (programmi, partiti, luoghi, marchi). */
+const BARE_ENTITIES = new Set(["forza italia", "fratelli d'italia", "game of thrones", "striscia la notizia", "porta a porta", "quarto grado", "mattino cinque",
+  "domenica in", "affari tuoi", "uomini e donne", "chi l'ha visto", "che tempo che fa", "palazzo chigi", "palazzo madama", "sfera ebbasta", "ape piaggio",
+  "fiesta ferrero", "ferrero rocher", "kinder bueno", "coca cola", "red bull", "tik tok", "only fans", "super mario", "hello kitty", "peppa pig", "winnie pooh",
+  "mickey mouse", "donald duck", "paperon de' paperoni", "zio paperone", "capitan uncino", "capitan america", "iron man", "spider man", "wonder woman", "harry potter",
+  "sailor moon", "kung fu panda", "babbo natale", "santa claus", "gesù bambino", "madre natura", "cenerentola", "biancaneve", "pollicino"]);
+/** La risposta comincia con il nome di una persona (nome di battesimo o titolo + cognome, oppure cognome con particella), o è un nome proprio in elenco?
+ *  @param {string} text */
+export function isBareName(text) {
+  const words = text.trim().replace(/[.!?,;:]+$/, "").split(/\s+/);
+  if (BARE_ENTITIES.has(words.join(" ").toLowerCase())) return true;
+  const w0 = words[0] || "";
+  if (words.length < 2 || !/^\p{Lu}/u.test(w0) || ART[w0.toLowerCase()] || /^(l'|un')/i.test(w0)) return false;
+  const low0 = w0.replace(/[^\p{L}]/gu, "").toLowerCase();
+  const k = surnameIndex(words);
+  if (k < 0) return false;
+  if (FIRST_NAMES.has(low0) || PERSON_TITLE.has(low0) || PROPER_OVERRIDE.has(low0)) return true;
+  return k === 1 && SURNAME_PARTICLE.test(low0);
+}
+
+/** Marchio con maiuscola interna ("WhatsApp", "SpongeBob", "PlayStation", "iPhone"): resta com'è scritto e non prende articolo. @param {string} w */
+const isCamelBrand = (w) => /^[\p{L}\d]*\p{Ll}\p{Lu}[\p{L}\d]*$/u.test(w.replace(/[.!?,;:]+$/, ""));
+
+/** Nomi propri a più parole che vogliono l'articolo e che il lessico, da soli, abbasserebbero ("Stati Uniti" → «gli stati uniti»).
+ *  Se la carta non lo ha già, lo aggiungo prima di ogni altra fase: il resto del motore lo tratta come un articolo scritto dalla carta. */
+const ENTITY_ARTICLE = new Map(Object.entries({
+  "stati uniti": "gli", "paesi bassi": "i", "regno unito": "il", "emirati arabi uniti": "gli", "emirati arabi": "gli", "nazioni unite": "le",
+  "unione europea": "l'", "unione sovietica": "l'", "partito democratico": "il", "movimento 5 stelle": "il", "movimento cinque stelle": "il",
+  "popolo delle libertà": "il", "mulino bianco": "il", "grande fratello": "il", "festival di sanremo": "il", "trono di spade": "il",
+  "guardia di finanza": "la", "camera dei deputati": "la", "corte dei conti": "la", "corte costituzionale": "la", "agenzia delle entrate": "l'",
+  "poste italiane": "le", "torre di pisa": "la", "torre eiffel": "la", "casa bianca": "la", "città del vaticano": "la", "santa sede": "la",
+  "corea del nord": "la", "corea del sud": "la", "arabia saudita": "l'", "repubblica ceca": "la", "repubblica dominicana": "la", "nuova zelanda": "la",
+  "sacra famiglia": "la", "ultima cena": "l'", "via lattea": "la", "mar mediterraneo": "il", "oceano atlantico": "l'", "mar rosso": "il",
+  "serie a": "la", "champions league": "la", "coppa del mondo": "la", "formula 1": "la", "isola dei famosi": "l'",
+  "vaticano": "il", "quirinale": "il", "senato": "il", "parlamento": "il", "governo": "il", "colosseo": "il", "campidoglio": "il", "viminale": "il", "parlamento europeo": "il",
+  "consiglio dei ministri": "il", "consiglio di stato": "il", "fisco": "il", "sistema sanitario nazionale": "il",
+}));
+/** Aggiunge l'articolo ai nomi propri in elenco, se la carta non ce l'ha. @param {string} w */
+function withEntityArticle(w) {
+  const t = w.trim();
+  const core = t.replace(/[.!?]+$/, "");
+  const art = ENTITY_ARTICLE.get(core.toLowerCase());
+  if (!art) return w;
+  return art.charAt(0).toUpperCase() + art.slice(1) + (art.endsWith("'") ? "" : " ") + core + t.slice(core.length);
+}
+
 /** Parola sola con la maiuscola che il lessico non conosce affatto ("Totti", "Maradona", "Giuseppe"): è un nome proprio.
  *  Nelle bianche la prima lettera è sempre maiuscola, quindi da sola non dice nulla; lo dice la parola ignota (come per «il Grinch»).
  *  @param {string} word */
@@ -2001,11 +2066,13 @@ function isUnknownCapital(word) {
 }
 
 // Nome proprio: "Lady Gaga", "Pac-Man", "Bruno Vespa". Non prende articolo.
-function isProperName(text) {
+export function isProperName(text) {
   const words = text.trim().replace(/[.!?]+$/, "").split(/\s+/);
   const w0 = words[0] || "";
   if (ART[w0.toLowerCase()] || /^(l'|un')/i.test(w0)) return false;
   if (isInfinitiveWord(w0)) return false;
+  if (isBareName(text)) return true;
+  if (words.length === 1 && isCamelBrand(w0)) return true;
   if (words.length > 1 && /^\p{Lu}/u.test(w0) && /^\p{Lu}/u.test(words[1])) {
     const low0 = w0.replace(/[^\p{L}]/gu, "").toLowerCase();
     return PROPER_OVERRIDE.has(low0) || SACRED_TITLE.test(low0) || !readings(low0, "N").size;
@@ -2013,6 +2080,9 @@ function isProperName(text) {
   if (/-/.test(w0) && /^\p{Lu}/u.test(w0)) return !isCommonHyphenated(w0);
   return PROPER_OVERRIDE.has(w0.replace(/[^\p{L}]/gu, "").toLowerCase()) || (words.length === 1 && isUnknownCapital(w0));
 }
+
+/** Marchi che il lessico conosce come parole comuni: dopo l'articolo tengono la maiuscola. */
+const BRAND_AFTER_ARTICLE = new Set(["liquidator"]);
 
 /** Dopo l'articolo la maiuscola non è di inizio frase: una parola che il lessico non conosce ("il Grinch", "i Rhapsody of Fire", "un Liquidator")
  *  è un nome proprio, e la tengo in mezzo alla frase. Un nome comune ("il Papa") torna minuscolo come sempre. @param {string} white */
@@ -2023,12 +2093,15 @@ function properAfterArticle(white) {
   const w = t.slice(m[0].length).split(/\s+/)[0].replace(/[^\p{L}'-]/gu, "");
   if (!/^\p{Lu}/u.test(w) || /^\p{Lu}+$/u.test(w)) return false;
   const low = w.toLowerCase();
+  if (BRAND_AFTER_ARTICLE.has(low)) return true;   // il lessico lo conosce come nome comune, ma sulla carta è un marchio
   return !readings(low, "N").size && !readings(low, "A").size && !VERBS3_DB[low] && !isInfinitiveWord(w);
 }
 
 // Riscrive l'articolo che precede lo spazio, in base alla risposta scelta.
-export function fixArticle(before, white) {
-  const agr = whiteAgreement(white);
+export function fixArticle(before, white, cardGender = null) {
+  const agr0 = whiteAgreement(white);
+  // Se la carta ha il suo articolo, il genere lo dice lui ("Un concorrente" resta maschile anche se il lessico conosce solo «la concorrente»).
+  const agr = agr0 && cardGender && agr0.g !== cardGender ? { ...agr0, g: cardGender } : agr0;
   const proper = isProperName(white) || TITLE_NAME.test(white.trim()) || isCounted(white);
   if (!agr && !proper) {
     // Risposta di cui non so il numero: un articolo indeterminativo sarebbe quasi sempre sbagliato, lo tolgo.
@@ -2072,6 +2145,7 @@ const isInstitution = (/** @type {string[]} */ words) => words.length >= 3 && /^
 /** Maiuscole da titolo sulla carta ("Scuole Superiori", "Stupro e Saccheggio", "eroina Messicana"): fuori dall'inizio della carta
  *  un aggettivo che accompagna un nome comune, o un nome dopo "e", torna minuscolo. I nomi propri restano com'erano. @param {string} text */
 function lowerTitleCase(text) {
+  if (isBareName(text) || TITLE_NAME.test(text.trim())) return text;   // "Babbo Natale", "Dottor House": il nome dopo il titolo non è un aggettivo da abbassare
   const parts = text.split(/(\s+)/);
   let prev = -1;
   for (let k = 0; k < parts.length; k += 2) {
@@ -2106,13 +2180,15 @@ function isCommonHyphenated(w) {
 }
 function lowerIfMidSentence(text) {
   const words = text.trim().split(/\s+/);
+  if (isBareName(text)) return text;
+  if (isCamelBrand(words[0])) return text;
   // Sigle e acronimi in maiuscolo (BATMAN!!!) restano così come sono.
   if (/^\p{Lu}{2,}[\p{Lu}\p{P}\d]*$/u.test(words[0].replace(/[.,!?]+$/, ""))) return text;
   // Infinito seguito da un nome proprio ("Imboccare Platinette"): è un verbo, non due maiuscole di un nome.
   if (isInfinitiveWord(words[0])) return text.charAt(0).toLowerCase() + text.slice(1);
-  if (isInstitution(words)) return text;
   // Un articolo all'inizio non è un nome proprio: va in minuscolo anche se la parola dopo è maiuscola.
   const article = /^(Una|Un|Uno|Il|Lo|La|Gli|Le|I)$/.test(words[0]) || /^L'/.test(words[0]);
+  if (!article && isInstitution(words)) return text;
   const twoCaps = !article && words.length > 1 && /^\p{Lu}/u.test(words[0]) && /^\p{Lu}/u.test(words[1]);
   if (twoCaps) return text;
   // Nomi propri riconosciuti anche a una parola, o con trattino ("Pac-Man"): restano con la maiuscola.
@@ -2165,7 +2241,9 @@ function contractFromWhite(before, white) {
 function nounOf(text) {
   const clean = text.trim().replace(/^\d+\s+/, "");
   // Parte da un articolo o da un'elisione: ha già la sua forma, la gestisce fixArticle.
-  if (/^(il|lo|la|l'|i|gli|le|un|uno|una|un'|del|della|dell'|dei|degli|delle|al|alla|all'|ai|agli|alle)\b/i.test(clean)) return null;
+  if (/^(il|lo|la|l'|i|gli|le|un|uno|una|un'|del|della|dell'|dei|degli|delle|al|alla|all'|ai|agli|alle)\b/i.test(clean) && !isBareName(clean)) return null;
+  if (isCamelBrand(clean.split(/\s+/)[0]) && !/\s/.test(clean.replace(/[.!?]+$/, ""))) return null;   // "WhatsApp", "SpongeBob"
+  if (isBareName(clean)) return null;   // "Barbara D'Urso", "Eros Ramazzotti", "Al Bano": una persona, non un nome comune
   const words = clean.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/);
   if (PROPER_OVERRIDE.has(words[0].toLowerCase()) && /^\p{Lu}/u.test(words[0])) return null;   // "Dio", "Hulk": nomi propri
   if (words.length === 1 && isUnknownCapital(words[0])) return null;   // "Totti", "Maradona": parola ignota con la maiuscola
@@ -2212,6 +2290,20 @@ function headIndex(tokens) {
   }
   return -1;
 }
+/** Nessuna parola del sintagma contraddice il genere dell'articolo: un aggettivo che nel lessico è solo dell'altro genere ("precario" dopo "la") lo smentirebbe. @param {string[]} words @param {string} headWord @param {string} g */
+function agreeWithGender(words, headWord, g) {
+  const other = g === "f" ? "m" : "f";
+  for (const w of words) {
+    if (w.toLowerCase() === headWord) continue;
+    const rs = readings(w, "A");
+    if (rs.size && [...rs].every((c) => c[0] === other)) return false;
+  }
+  return true;
+}
+/** Nomi che hanno una sola forma per i due generi ("il/la supplente", "il/la cantante", "il/la giornalista"): il lessico ne conosce spesso uno solo,
+ *  ma se la carta ha l'articolo, o un aggettivo che dice il genere, è la carta a decidere. @param {string} head */
+const isCommonGenderNoun = (head) => /(ist[aei]|ant[ei]|ent[ei]|cid[ai]|iatr[ai]|ot[ai]|it[ai])$/.test(head) && head.length > 5;
+
 function inflectPhrase(text, nNeeded, gForced) {
   const endPunct = (text.match(/[.!?]+$/) || [""])[0];
   const tokens = text.trim().replace(/[.!?]+$/, "").split(/\s+/);
@@ -2221,14 +2313,15 @@ function inflectPhrase(text, nNeeded, gForced) {
   const cands = (formIndex().get(norm(tokens[hi])) || []).filter((c) => c.cat === "N");
   const gs = [...new Set(cands.map((c) => c.g))];
   const headLower = norm(tokens[hi]);
-  const g = gForced && gs.includes(gForced) ? gForced : gs.length === 1 ? gs[0] : headLower.endsWith("a") && gs.includes("f") ? "f" : gs.includes("m") ? "m" : gs[0];
+  const commonG = !!gForced && !gs.includes(gForced) && isCommonGenderNoun(headLower);
+  const g = gForced && (gs.includes(gForced) || commonG) ? gForced : gs.length === 1 ? gs[0] : headLower.endsWith("a") && gs.includes("f") ? "f" : gs.includes("m") ? "m" : gs[0];
   const base = cands.find((c) => c.g === g) ?? cands[0];
   if (!base) return null;
   const lemma = base.lemma;
   const n = nNeeded || base.n;
   // La parola già al numero giusto resta com'è ("cuore" non diventa la forma poetica "cuor").
-  const sameForm = cands.some((c) => c.g === g && c.n === n);
-  const head = (sameForm ? tokens[hi] : pickForm(lemma, "N", g, n)) ?? tokens[hi];
+  const sameForm = commonG ? cands.some((c) => c.n === n) : cands.some((c) => c.g === g && c.n === n);
+  const head = (sameForm ? tokens[hi] : pickForm(lemma, "N", commonG ? base.g : g, n)) ?? tokens[hi];
   const out = [];
   for (let k = 0; k < hi; k++) {
     const ac = (formIndex().get(norm(tokens[k])) || []).filter((c) => c.cat === "A");
@@ -2478,7 +2571,7 @@ const MALE_IN_A = /^(luca|nicola|andrea|mosè|giosuè|elia|enea|gesù|totò)$/i;
 function properGender(text) {
   const w = (text.trim().split(/\s+/)[0] || "").replace(/[^\p{L}]/gu, "");
   if (/-/.test(text.trim().split(/\s+/)[0])) return "m";
-  if (FEMALE_NAMES.test(w)) return "f";
+  if (FEMALE_NAMES.test(w) || FIRST_NAMES_F.has(w.toLowerCase())) return "f";
   if (MALE_IN_A.test(w)) return "m";
   return /a$/i.test(w) && !/^(dio|dalla)$/i.test(w) ? "f" : "m";
 }
@@ -2559,7 +2652,7 @@ function adaptAnaphora(text, feat) {
 export function fillSentence(blackText, whitesIn) {
   const parts = blackText.split("____");
   // Dentro le virgolette la risposta resta com'è scritta (maiuscole, punteggiatura): è una battuta, non un nome da accordare.
-  const whites = whitesIn.map((w, i) => (w == null ? w : isQuoteSlot(parts[i] ?? "") ? w : lowerTitleCase(w)));
+  const whites = whitesIn.map((w, i) => (w == null ? w : isQuoteSlot(parts[i] ?? "") ? w : lowerTitleCase(withEntityArticle(w))));
   /** Segmenti della frase: testo fisso, spazio vuoto o parola inserita. */
   /** @type {({t:"text", v:string} | {t:"slot", i:number} | {t:"word", v:string, i:number})[]} */
   const segs = [];
@@ -2643,7 +2736,7 @@ function phasePrepareWhite(st, sl) {
   const i = sl.i;
   if (sl.white == null) return;
   const cPrep = (sl.before.match(/(^|\s)(di|a|da|in|su)\s*$/i) ?? [])[2] ?? (i === 0 && QUESTION_PREP.test(blackText) ? blackText.match(QUESTION_PREP)[1] : null);
-  const cm = sl.white.trim().match(/^(dei|degli|delle|del|della|dello|dell'|dal|dalla|dallo|dai|dagli|dalle|al|allo|alla|ai|agli|alle|nel|nella|nei|negli|nelle|sul|sulla|sui|sugli|sulle|sullo)(?=\s)/i);
+  const cm = isBareName(sl.white) ? null : sl.white.trim().match(/^(dei|degli|delle|del|della|dello|dell'|dal|dalla|dallo|dai|dagli|dalle|al|allo|alla|ai|agli|alle|nel|nella|nei|negli|nelle|sul|sulla|sui|sugli|sulle|sullo)(?=\s)/i);
   const contrBase = cm ? ({ dei: "di", degli: "di", delle: "di", del: "di", della: "di", dello: "di", dal: "da", dalla: "da", dallo: "da", dai: "da", dagli: "da", dalle: "da", al: "a", allo: "a", alla: "a", ai: "a", agli: "a", alle: "a", nel: "in", nella: "in", nei: "in", negli: "in", nelle: "in", sul: "su", sulla: "su", sui: "su", sugli: "su", sulle: "su", sullo: "su" })[cm[1].toLowerCase()] : null;
   if (cPrep && contrBase && cPrep.toLowerCase() === contrBase) sl.white = sl.white.trim().slice(cm[0].length).trimStart();
   const cop = agreeCopula(sl.before, sl.white, sl.feat ?? undefined);
@@ -2663,6 +2756,9 @@ function phaseStructure(st, sl) {
   sl.artRe = /^((?:il|lo|la|i|gli|le|uno|una|un)\s+|l'|un')/i;
   sl.stripped = sl.artRe.test(white.trim()) && !/\s\p{Lu}/u.test(white.trim().replace(sl.artRe, "")) ? white.trim().replace(sl.artRe, "") : white.trim();
   sl.hasArt = sl.stripped !== white.trim();
+  // Genere dell'articolo scritto sulla carta (nessuno per «l'»): lo rispettano anche le fasi che rileggono la risposta senza articolo.
+  const cardArt = white.trim().match(/^(il|lo|la|i|gli|le|uno|una|un'|un)(?=\s|')/i);
+  sl.cardG = cardArt ? ({ il: "m", lo: "m", i: "m", gli: "m", un: "m", uno: "m", la: "f", le: "f", una: "f", "un'": "f" })[cardArt[1].toLowerCase()] ?? null : null;
   // Due nomi coordinati senza articolo ("Sole e arcobaleni"): restano nudi, senza articolo davanti al primo soltanto.
   sl.coord = !sl.hasArt && !!nominalCoordination(white);
   sl.noCapsInside = !/\s\p{Lu}/u.test(white.trim());
@@ -2674,7 +2770,7 @@ function phaseStructure(st, sl) {
 function phaseFusePreposition(st, sl) {
   const { parts } = st;
   const i = sl.i;
-  const pp = sl.white.trim().match(/^(di|a|da|in|su)\s+(\p{L}[\p{L}\s'-]*?)([.!?]*)$/iu);
+  const pp = isBareName(sl.white) ? null : sl.white.trim().match(/^(di|a|da|in|su)\s+(\p{L}[\p{L}\s'-]*?)([.!?]*)$/iu);   // «Di Maio» è un cognome, non «di» + nome
   if (pp && !sl.hasArt) {
     const info = whiteAgreement(pp[2]);
     const artF = info ? defForm(info.g, info.n, firstWord(pp[2]), null) : null;
@@ -2696,7 +2792,9 @@ function phaseFusePreposition(st, sl) {
     // "si è trasformato in un metodo": l'articolo indeterminativo resta com'è.
   } else if (tp && ind && CONTRACT[tp[2].toLowerCase()]) {
     const prep = tp[2].toLowerCase();
-    const info = whiteAgreement(ind[2]);
+    // Genere e numero li dice l'articolo della carta ("Un concorrente" resta maschile anche se il lessico ha solo «la concorrente»).
+    const restInfo = whiteAgreement(ind[2]);   // «uno che va a…» non è un nome: lì la preposizione resta semplice
+    const info = restInfo ? whiteAgreement(wt) ?? restInfo : null;
     const artF = info ? defForm(info.g, info.n, firstWord(ind[2]), null) : null;
     const joined = artF ? CONTRACT[prep][artF] : null;
     if (joined) {
@@ -2761,7 +2859,7 @@ function phaseNounAgreement(st, sl) {
     if (ag && ag !== own.g) {
       const ws = stripped.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/);
       const hw = ws[headIndex(ws)];
-      if (hw && readings(hw, "N").has(ag + own.n)) own.g = ag;
+      if (hw && (readings(hw, "N").has(ag + own.n) || (isCommonGenderNoun(hw) && agreeWithGender(ws, hw, ag)))) own.g = ag;
     }
   }
   // Parentela o titolo + nome proprio ("Zia Franca", "Dottor Rossi"): è un nome proprio, quindi nessun articolo davanti, solo la preposizione ("con zia Franca", "a zia Franca").
@@ -2797,7 +2895,9 @@ function phaseNounAgreement(st, sl) {
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
   const massDef = !!signed || preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
-  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  // Un'istituzione con il nome in maiuscolo ("Guardia di Finanza", "Agenzia delle Entrate") è una sola e vuole il determinativo.
+  const institution = !hasArt && isInstitution(stripped.replace(/[.!?]+$/, "").split(/\s+/));
+  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (institution ? "def" : signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
   // Elenco di passi ("Passo 2: ____"): il nome di massa o plurale sta senza articolo, come un titolo ("Passo 2: selezione naturale"), non col partitivo.
   const stepLabel = /\bPass[oi]\s+\d+\s*:\s*$/i.test(sl.before) && !hasArt && (kindNow === "part" || ((cue ?? own.n) === "p" && kindNow === "indef"));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
@@ -2838,7 +2938,7 @@ const BARE_DI_HEAD = /^(ripien[oaie]|pien[oaie]|pizzico|po'|poco|mare|sacco|mucc
 // Misure e porzioni: "un pizzico di", "una manciata di", "un sorso di" + contenuto senza articolo.
 const MEASURE_DI_HEAD = /^(pizzico|spruzzat[ae]|manciata|spolverata|goccia|gocci[ao]|goccio|sorso|filo|fiotto|rivolo|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|dose|strato|bicchiere|tazza|mucchio|sacco|cumulo|montagna|valanga|nuvola)$/iu;
 // Cartello: «Vietato ____», «Proibita ____»: il participio davanti alla risposta ne prende genere e numero, e la risposta vuole il determinativo.
-const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)|dottor(?:e|essa)?|signor(?:a)?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
+const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)?|dottor(?:e|essa)?|signor(?:a|ina)?|prof\.?|dott\.?|ing\.?|avv\.?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
 /** Titolo religioso con la maiuscola + nome ("Padre Pio", "Madre Teresa", "San Francesco"): nome proprio intero, non si accorda nulla ("Pio" non è l'aggettivo). */
 const SACRED_NAME = /^(?:Papa|Madre|Padre|Don|San|Sant|Santa|Suor|Frate|Fra|Monsignor)\s+\p{Lu}\p{L}+/u;
 const SIGN_PARTICIPLE = /(^|[\s«“"(])(vietat|proibit|consentit|permess|ammess)([oaie])(\s*)$/i;
@@ -2916,7 +3016,7 @@ function phaseEmit(st, sl) {
   const contracted = sl.pre ? { before: "", white: sl.pre.white } : contractFromWhite(before, white);
   const fixed = contracted && !sl.pre ? { before: contracted.before, consumed: true }
     : sl.prefixed ? { before, consumed: false }
-    : fixArticle(before, white);
+    : fixArticle(before, white, sl.cardG);
   let w = contracted ? contracted.white.trim() : white.trim();
   // Se l'articolo è stato riscritto, togli quello della risposta per non averne due.
   if (fixed.consumed && /^(il|lo|la|i|gli|le|un|uno|una)\s+/i.test(w)) {
@@ -3078,6 +3178,18 @@ export function isCounted(text) {
   return true;
 }
 
+/** Letture di una parola come nome ("ms", "fp"...) o come aggettivo: serve ai controlli (src/check.js). @param {string} word @param {"N"|"A"} cat @returns {string[]} */
+export const wordReadings = (word, cat) => [...readings(word, cat)];
+/** Il lessico conosce la parola (nome, aggettivo, verbo, forma flessa)? @param {string} word */
+export const knownWord = (word) => {
+  const k = normTok(word);
+  return !!k && (!!LEX_DB[k] || !!UD_NOMI_DB[k] || !!VERBS3_DB[k] || formIndex().has(k) || readings(k, "N").size > 0 || readings(k, "A").size > 0);
+};
+/** La parola è una forma verbale all'indicativo (terza persona)? Serve a non scambiare «lo fa» per un articolo. @param {string} word */
+export const isVerbForm = (word) => !!VERBS3_DB[word.toLowerCase()];
+/** Nome di massa o astratto ("pazienza", "vino"): sta senza articolo dopo "con" senza che sia un errore. @param {string} word */
+export const isMassNoun = (word) => isMassWord(word.toLowerCase());
+
 /** Il lessico è caricato? Senza, la famiglia non si può calcolare. */
 export const hasLexicon = () => !!LEX_DB["casa"];
 
@@ -3108,6 +3220,282 @@ export function familyOf(text) {
   if (ws.length >= 2 && /^\p{Lu}/u.test(f)) return "NOME_NUDO";
   if (/^[\p{L}\d-]+$/u.test(w)) return "NOME_NUDO";
   return "SCONOSCIUTA";
+}
+
+// Controllo delle frasi: guarda la frase che il motore (src/agreement.js) ha composto e segnala ciò che probabilmente non va.
+// Non corregge nulla e non cambia la frase: serve a trovare in fretta i difetti, sia a mano (la «Prova frasi» nei Mazzi) sia in massa
+// (tools/frasi_scan.mjs, e i test che passano in rassegna tutto il mazzo).
+//
+// Tre gradi: «errore» (quasi certamente sbagliato), «controlla» (può essere voluto: guardalo tu), «nota» (informazione).
+// Dove il lessico non conosce la parola il controllo tace: meglio un difetto non visto che un falso allarme.
+
+/** @typedef {{rule: string, level: "errore"|"controlla"|"nota", slot: number|null, msg: string}} Finding */
+
+/** Le regole, con il nome che si vede nell'elenco. */
+export const CHECK_RULES = {
+  "genere-cambiato": { level: "errore", title: "Il genere della carta è cambiato" },
+  "articolo-nome-proprio": { level: "errore", title: "Articolo davanti a un nome proprio" },
+  "maiuscola-persa": { level: "errore", title: "Maiuscola persa in un nome proprio" },
+  "maiuscola-abbassata": { level: "controlla", title: "Maiuscola abbassata" },
+  "parola-persa": { level: "errore", title: "Una parola della carta è scomparsa" },
+  "articolo-forma": { level: "errore", title: "Forma dell'articolo sbagliata (il/lo, un/uno, i/gli)" },
+  "articolo-nome": { level: "errore", title: "Articolo e nome non concordano" },
+  "elisione": { level: "errore", title: "Manca o è di troppo l'apostrofo (l', un')" },
+  "preposizione-separata": { level: "errore", title: "Preposizione e articolo non uniti (di il → del)" },
+  "articolo-doppio": { level: "errore", title: "Due articoli di fila" },
+  "parola-ripetuta": { level: "controlla", title: "Stessa parola due volte di fila" },
+  "con-senza-articolo": { level: "controlla", title: "«con» + nome senza articolo" },
+  "punteggiatura": { level: "controlla", title: "Spazi o punteggiatura strani" },
+  "maiuscola-dopo-punto": { level: "controlla", title: "Minuscola dopo il punto" },
+  "famiglia-non-prevista": { level: "nota", title: "Carta non prevista per questo spazio" },
+};
+/** Ordine dei gradi: prima i più gravi. */
+export const CHECK_LEVELS = ["errore", "controlla", "nota"];
+
+// Genere e numero degli articoli (anche contratti). "l'" non dice il genere.
+const CK_ART_GN = {
+  il: "ms", lo: "ms", "l'": "?s", la: "fs", i: "mp", gli: "mp", le: "fp",
+  un: "ms", uno: "ms", "un'": "fs", una: "fs",
+  del: "ms", dello: "ms", "dell'": "?s", della: "fs", dei: "mp", degli: "mp", delle: "fp",
+  al: "ms", allo: "ms", "all'": "?s", alla: "fs", ai: "mp", agli: "mp", alle: "fp",
+  dal: "ms", dallo: "ms", "dall'": "?s", dalla: "fs", dai: "mp", dagli: "mp", dalle: "fp",
+  nel: "ms", nello: "ms", "nell'": "?s", nella: "fs", nei: "mp", negli: "mp", nelle: "fp",
+  sul: "ms", sullo: "ms", "sull'": "?s", sulla: "fs", sui: "mp", sugli: "mp", sulle: "fp",
+  col: "ms", coi: "mp",
+};
+const CK_ART_RE = "(?:il|lo|la|l'|i|gli|le|un|uno|una|un'|del|dello|della|dell'|dei|degli|delle|al|allo|alla|all'|ai|agli|alle|dal|dallo|dalla|dall'|dai|dagli|dalle|nel|nello|nella|nell'|nei|negli|nelle|sul|sullo|sulla|sull'|sui|sugli|sulle|col|coi)";
+/** Nomi con una sola forma per i due generi: il lessico spesso ne conosce uno solo ("la supplente"). */
+const CK_COMMON_GENDER = /(ista|ante|ente|cida|iatra|ota|ita|ex)$/;
+const CK_FUNCTION_WORDS = new Set("il lo la l i gli le un uno una di a da in con su per tra fra e ed o ma che non del dello della dell dei degli delle al allo alla all ai agli alle dal dallo dalla dall dai dagli dalle nel nello nella nell nei negli nelle sul sullo sulla sull sui sugli sulle col coi si se ne mi ti ci vi è sono ha ho hai ogni più poi già ancora".split(" "));
+const CK_VOWEL = /^[aeiouàèéìòù]/i;
+const CK_IMPURE = /^(s[^aeiouàèéìòù\s]|z|gn|ps|pn|x|y|i[aeouàèéìòù])/i;
+
+const ckStripEnd = (/** @type {string} */ s) => s.trim().replace(/[.!?]+$/, "");
+/** Parole di un testo, senza punteggiatura (l'apostrofo resta attaccato alla parola che lo precede: «l'», «un'»). @param {string} s */
+const ckWords = (s) => s.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? [];
+/** Articolo (anche contratto) all'inizio di un testo: { art, gn } oppure null. @param {string} s */
+function ckLeadingArticle(s) {
+  const m = s.trim().toLowerCase().match(new RegExp(`^(${CK_ART_RE})(?=\\s|'|’|$)`));
+  if (!m) return null;
+  return { art: m[1], gn: CK_ART_GN[/** @type {keyof typeof CK_ART_GN} */ (m[1])] };
+}
+/** Ultimo articolo prima della fine di `s` (dopo una preposizione o da solo), per quando il nero lo lascia prima dello spazio. @param {string} s */
+function ckTrailingArticle(s) {
+  const m = s.toLowerCase().match(new RegExp(`(?:^|[\\s(«“"])(${CK_ART_RE})\\s*$`));
+  return m ? { art: m[1], gn: CK_ART_GN[/** @type {keyof typeof CK_ART_GN} */ (m[1])] } : null;
+}
+/** Il nome è a genere comune («supplente», «cantante»)? @param {string} w */
+const ckCommonGender = (w) => CK_COMMON_GENDER.test(w.toLowerCase()) && w.length > 4;
+
+/**
+ * I controlli sul testo della frase finita, senza sapere come è stata composta: forme degli articoli, apostrofi, preposizioni, punteggiatura.
+ * Quello che sta già nei testi di partenza (`inputs`: carta nera e carte bianche) non si segnala: l'ha scritto chi ha fatto la carta.
+ * @param {string} plain la frase finita @param {string} [inputs] i testi di partenza, uniti
+ * @returns {Finding[]}
+ */
+export function lintText(plain, inputs = "") {
+  /** @type {Finding[]} */
+  const out = [];
+  const add = (/** @type {string} */ rule, /** @type {number|null} */ slot, /** @type {string} */ msg) =>
+    out.push({ rule, level: /** @type {any} */ (CHECK_RULES)[rule].level, slot, msg });
+  inputs = inputs.toLowerCase();
+  // Le virgolette contengono battute scritte dal giocatore: dentro non si controlla nulla.
+  const text = plain.replace(/«[^»]*»|“[^”]*”/g, "Q");
+  const had = (/** @type {string} */ s) => inputs.includes(s.toLowerCase());
+  const toks = [...text.matchAll(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*['’]?/gu)].map((m) => ({ t: m[0], low: m[0].toLowerCase().replace(/’/g, "'"), at: m.index ?? 0 }));
+
+  for (let k = 0; k < toks.length - 1; k++) {
+    const a = toks[k], b = toks[k + 1];
+    // Un articolo vero è seguito dalla sua parola: «numero uno:» o «l'uno.» non lo sono.
+    const gap = text.slice(a.at + a.t.length, b.at);
+    if (!/^\s*$/.test(gap) && !(a.low.endsWith("'") && gap === "")) continue;
+    const pair = `${a.low} ${b.low}`.replace("' ", "'");
+    // Preposizione semplice + articolo: «di il» dev'essere «del».
+    if (/^(di|a|da|in|su)$/.test(a.low) && a.t === a.low && /^(il|lo|la|i|gli|le)$/.test(b.low) && !had(pair)) {
+      add("preposizione-separata", null, `«${a.t} ${b.t}» dev'essere una parola sola (preposizione articolata).`);
+    }
+    // Due articoli di fila.
+    if (/^(il|lo|la|i|gli|le|un|uno|una)$/.test(a.low) && /^(il|lo|la|i|gli|le|un|uno|una)$/.test(b.low) && !had(pair)) {
+      add("articolo-doppio", null, `«${a.t} ${b.t}»: due articoli di fila.`);
+    }
+    // Stessa parola due volte («con con», «di di»).
+    if (a.low === b.low && a.low.length > 1 && !/^\d/.test(a.low) && !had(pair) && !/^(ha|ah|no|si|sì|ma|mai|bla|la|na|ta|ci|pa)$/.test(a.low)) {
+      add("parola-ripetuta", null, `«${a.t} ${b.t}»: la stessa parola due volte.`);
+    }
+    // Forma dell'articolo davanti alla parola dopo.
+    const nextWord = b.low;
+    if (/^[a-zàèéìòù]/.test(nextWord) && !had(pair)) {
+      const nr = wordReadings(nextWord, "N");
+      const knownNoun = nr.length > 0;
+      const plural = knownNoun && nr.every((x) => x[1] === "p");
+      const bad = (/** @type {string} */ want) => add("articolo-forma", null, `«${a.t} ${b.t}»: davanti a «${b.t}» ci vuole «${want}».`);
+      const startsSpecial = CK_IMPURE.test(nextWord);
+      const startsVowel = CK_VOWEL.test(nextWord) && !startsSpecial;
+      if (a.low === "il" && (startsSpecial || startsVowel)) bad(startsVowel ? "l'" : "lo");
+      else if (a.low === "lo" && !startsSpecial && !startsVowel && /^[a-zàèéìòù]/.test(nextWord) && knownNoun && !isVerbForm(nextWord)) bad("il");
+      else if (a.low === "un" && startsSpecial) bad("uno");
+      else if (a.low === "uno" && !startsSpecial && knownNoun && !isVerbForm(nextWord)) bad("un");
+      else if (a.low === "i" && plural && (startsSpecial || startsVowel)) bad("gli");
+      else if (a.low === "gli" && plural && !startsSpecial && !startsVowel) bad("i");
+      else if ((a.low === "la" || a.low === "una") && startsVowel && !/^(ex|i[aeou])/.test(nextWord) && knownNoun) bad(a.low === "la" ? "l'" : "un'");
+    }
+    // Articolo e nome: genere e numero devono coincidere.
+    const gn = CK_ART_GN[/** @type {keyof typeof CK_ART_GN} */ (a.low)];
+    if (gn && gn[0] !== "?" && !had(pair) && /^[a-zàèéìòù]/.test(b.low) && !CK_FUNCTION_WORDS.has(b.low)) {
+      const nr = wordReadings(b.low, "N"), ar = wordReadings(b.low, "A");
+      const elided = a.low === "un" && CK_VOWEL.test(b.low) && nr.every((x) => x[0] === "f");   // lo dice già «elisione»
+      if (nr.length && !ar.length && !ckCommonGender(b.low) && !nr.includes(gn) && !elided && !isVerbForm(b.low)) {
+        // «un'» + maschile, «un» + femminile davanti a vocale, e simili: se il nome ha solo l'altro genere, è un errore.
+        const gender = [...new Set(nr.map((x) => x[0]))];
+        if (!gender.includes(gn[0]) || !nr.some((x) => x[1] === gn[1])) add("articolo-nome", null, `«${a.t} ${b.t}»: l'articolo è ${gn[0] === "f" ? "femminile" : "maschile"}${gn[1] === "p" ? " plurale" : ""}, il nome no.`);
+      }
+    }
+    // «con» + nome singolare senza articolo.
+    if (a.low === "con" && /^[a-zàèéìòù]+$/.test(b.low) && !CK_FUNCTION_WORDS.has(b.low) && !had(`con ${b.low}`)) {
+      const nr = wordReadings(b.low, "N"), ar = wordReadings(b.low, "A");
+      if (nr.length && !ar.length && nr.every((x) => x[1] === "s") && !isMassNoun(b.low) && !/^\p{Lu}/u.test(b.t)) {
+        add("con-senza-articolo", null, `«con ${b.t}»: nome singolare senza articolo. Va bene solo se è voluto.`);
+      }
+    }
+  }
+  // Apostrofo: «la amica», «un amica», «un'amico».
+  for (const m of text.matchAll(/(^|[\s(])(la|una|un|un'|lo)\s?'?\s*([a-zàèéìòù][\p{L}]*)/giu)) {
+    const glued = m[0].includes("'");
+    const art = glued && m[2].toLowerCase() === "un" ? "un'" : m[2].toLowerCase(), nxt = m[3].toLowerCase();
+    if (had(`${art} ${nxt}`) || had(`${art}${nxt}`)) continue;
+    const nr = wordReadings(nxt, "N");
+    if (!glued && CK_VOWEL.test(nxt) && !/^(ex|i[aeou])/.test(nxt) && (art === "la" || art === "una" || art === "lo") && nr.length) {
+      add("elisione", null, `«${art} ${nxt}»: davanti a vocale ci vuole «${art === "una" ? "un'" : "l'"}».`);
+    } else if (!glued && art === "un" && CK_VOWEL.test(nxt) && nr.length && nr.every((x) => x[0] === "f")) {
+      add("elisione", null, `«un ${nxt}»: è femminile, ci vuole «un'${nxt}».`);
+    } else if (glued && art === "un'" && nr.length && nr.every((x) => x[0] === "m") && !ckCommonGender(nxt)) {
+      add("elisione", null, `«un'${nxt}»: «${nxt}» è maschile, ci vuole «un ${nxt}».`);
+    }
+  }
+  // Punteggiatura e spazi.
+  if (/ {2,}/.test(plain) && !had("  ")) add("punteggiatura", null, "Due spazi di fila.");
+  if (/\s[,;:!?]/.test(text) && !had(" ,") && !had(" !") && !had(" ?")) add("punteggiatura", null, "Spazio prima di una virgola o di un segno di punteggiatura.");
+  if (/[,;:](?=\p{L})/u.test(text)) add("punteggiatura", null, "Manca lo spazio dopo la virgola.");
+  if (/([,;:])\1|\.{4,}/.test(text) && !had(",,")) add("punteggiatura", null, "Punteggiatura doppia.");
+  for (const m of text.matchAll(/([.!?])\s+(\p{Ll}\p{L}*)/gu)) {
+    const before = text.slice(0, m.index);
+    const lastWord = (before.match(/[\p{L}.]+$/u) || [""])[0];
+    if (/^(prof|dott|dr|sig|sigg|ing|avv|es|ecc|etc|n|cap|pag|art|ca|s\.r\.l|s\.p\.a)$/i.test(lastWord.replace(/\.$/, "")) || /^\p{Lu}(\.\p{Lu})+$/u.test(lastWord)) continue;
+    if (/\.\p{L}\.$/u.test(lastWord)) continue;
+    add("maiuscola-dopo-punto", null, `Dopo «${m[1]}» la frase continua con «${m[2]}» minuscolo.`);
+  }
+  return out;
+}
+
+/**
+ * Controlla la frase composta da una carta nera e dalle carte bianche.
+ * @param {string} blackText il testo della carta nera, con gli spazi `____`
+ * @param {(string|null|undefined)[]} whites i testi delle carte bianche, uno per spazio
+ * @param {(string|null|undefined)[]} [families] la famiglia di ogni carta bianca, se la si conosce (altrimenti si calcola dal testo)
+ * @returns {Finding[]}
+ */
+export function checkSentence(blackText, whites, families = []) {
+  /** @type {Finding[]} */
+  const out = [];
+  const add = (/** @type {string} */ rule, /** @type {number|null} */ slot, /** @type {string} */ msg) =>
+    out.push({ rule, level: /** @type {any} */ (CHECK_RULES)[rule].level, slot, msg });
+  const segs = fillSentence(blackText, whites);
+  const plain = sentencePlain(blackText, whites);
+  const inputs = [blackText, ...whites.map((w) => w ?? "")].join(" \n ").toLowerCase();
+  const accepts = blankAccepts(blackText);
+
+  whites.forEach((w, i) => {
+    if (w == null || !String(w).trim()) return;
+    const raw = ckStripEnd(String(w));
+    const wordSeg = segs.find((x) => x.t === "word" && x.i === i);
+    if (!wordSeg || wordSeg.t !== "word") return;
+    const idx = segs.indexOf(wordSeg);
+    const prev = segs[idx - 1];
+    const before = prev && prev.t === "text" ? prev.v : "";
+    const phrase = wordSeg.v;
+    const rawWords = ckWords(raw);
+    // Un nome proprio vero: una persona o un'entità in elenco, oppure poche parole tutte maiuscole («Lady Gaga»). Una frase che comincia con una
+    // parola maiuscola ma continua in minuscolo («Post-it passivi aggressivi») è un nome comune.
+    const capsOnly = rawWords.length <= 4 && rawWords.every((t) => /^\p{Lu}|^\d/u.test(t) || CK_FUNCTION_WORDS.has(t.toLowerCase()));
+    const proper = isBareName(raw) || (isProperName(raw) && capsOnly);
+    const cardArt = ckLeadingArticle(raw);
+
+    // Famiglia: la carta bianca entra in questo spazio nel gioco?
+    const fam = families[i] ?? familyOf(String(w));
+    if (accepts[i] && fam && !accepts[i].includes(fam)) add("famiglia-non-prevista", i, `«${raw}» è una carta «${fam}»: nel gioco non uscirebbe in questo spazio.`);
+
+    // Articolo che la frase mette davanti alla risposta: il suo o quello rimasto nel testo della carta nera.
+    const outArt = ckLeadingArticle(phrase) ?? ckTrailingArticle(before);
+
+    // Il genere della carta è cambiato?
+    if (cardArt && outArt && cardArt.gn[0] !== "?" && outArt.gn[0] !== "?" && cardArt.gn[0] !== outArt.gn[0]) {
+      add("genere-cambiato", i, `La carta dice «${cardArt.art}», la frase «${outArt.art}»: il motore ha cambiato il genere.`);
+    }
+
+    // Un nome proprio non vuole l'articolo.
+    if (proper && !cardArt && outArt && outArt.gn) {
+      add("articolo-nome-proprio", i, `«${raw}» sembra un nome proprio, ma davanti c'è «${outArt.art}».`);
+    }
+
+    // Le maiuscole dei nomi restano com'erano; nessuna parola sparisce.
+    const nextSeg = segs[idx + 1];
+    const outTokens = ckWords(phrase + " " + (nextSeg && nextSeg.t === "text" ? nextSeg.v : ""));
+    // «l'amico» vale anche come «amico»: l'elisione non toglie la parola.
+    const outAll = outTokens.flatMap((t) => (/['’]/.test(t) ? [t, ...t.split(/['’]/).filter(Boolean)] : [t]));
+    const outSet = new Set(outAll);
+    const outLow = new Set(outAll.map((t) => t.toLowerCase()));
+    // «L'ex» vale «ex»: l'articolo elisso non è una parola della carta.
+    const rawTokens = rawWords.flatMap((t) => (/['’]/.test(t) ? t.split(/['’]/).filter(Boolean).filter((x) => x.length > 1) : [t]));
+    rawTokens.forEach((t, k) => {
+      const low = t.toLowerCase();
+      if (/^\d/.test(t) || CK_FUNCTION_WORDS.has(low.replace(/['’]$/, ""))) return;
+      const capital = /^\p{Lu}/u.test(t) && !/^\p{Lu}+$/u.test(t);
+      if (capital && (k > 0 || proper)) {
+        if (outSet.has(t)) return;
+        if (outLow.has(low)) add(proper ? "maiuscola-persa" : "maiuscola-abbassata", i, `«${t}» ha perso la maiuscola (nella frase: «${outAll.find((x) => x.toLowerCase() === low)}»).`);
+        else if (![...outLow].some((o) => o.startsWith(low.slice(0, Math.max(3, low.length - 2))))) add("parola-persa", i, `«${t}» non c'è più nella frase.`);
+        else add(proper ? "maiuscola-persa" : "maiuscola-abbassata", i, `«${t}» è stata cambiata (nella frase: «${[...outLow].find((o) => o.startsWith(low.slice(0, Math.max(3, low.length - 2))))}»).`);
+        return;
+      }
+      if (low.length < 4 || outLow.has(low)) return;
+      const stem = low.slice(0, Math.max(3, low.length - 2));
+      if (![...outLow].some((o) => o.startsWith(stem))) add("parola-persa", i, `«${t}» non c'è più nella frase.`);
+    });
+  });
+
+  out.push(...lintText(plain, inputs));
+  // Una voce per regola e testo: niente doppioni.
+  const seen = new Set();
+  return out.filter((f) => { const key = `${f.rule}|${f.slot}|${f.msg}`; if (seen.has(key)) return false; seen.add(key); return true; })
+    .sort((x, y) => CHECK_LEVELS.indexOf(x.level) - CHECK_LEVELS.indexOf(y.level));
+}
+
+/** Compone la frase e la controlla in un colpo solo: quello che serve a chi la mostra. @param {string} blackText @param {(string|null|undefined)[]} whites */
+export function analyzeSentence(blackText, whites, families = []) {
+  const segs = fillSentence(blackText, whites);
+  return { segs, plain: sentencePlain(blackText, whites), findings: checkSentence(blackText, whites, families) };
+}
+
+/**
+ * Passa in rassegna una carta nera con molte carte bianche (tutte le combinazioni con uno spazio, o a campione per quelle con più spazi).
+ * @param {string} blackText @param {{id?: string, text: string, family?: string}[]} whitePool
+ * @param {{onlyCompatible?: boolean, limit?: number}} [opts] onlyCompatible: solo le bianche che il gioco potrebbe davvero mettere in quello spazio
+ * @returns {{checked: number, hits: {white: {id?: string, text: string}, findings: Finding[]}[]}}
+ */
+export function sweepBlack(blackText, whitePool, { onlyCompatible = true, limit = 0 } = {}) {
+  const k = blackText.split("____").length - 1;
+  const acc = blankAccepts(blackText);
+  const hits = [];
+  let checked = 0;
+  for (const w of whitePool) {
+    if (k !== 1) break;
+    const fam = w.family ?? familyOf(w.text);
+    if (onlyCompatible && acc[0] && !acc[0].includes(fam)) continue;
+    checked++;
+    const f = checkSentence(blackText, [w.text], [fam]).filter((x) => x.level !== "nota");
+    if (f.length) { hits.push({ white: w, findings: f }); if (limit && hits.length >= limit) break; }
+  }
+  return { checked, hits };
 }
 
 // Umorismo dei bot: ogni personaggio ha il suo tipo di umorismo. Ne guida tre cose (vedi game.js): quali carte pesca,
@@ -6109,6 +6497,195 @@ const reportsText = () => reportsLoad().map(reportLine).join("\n");
 const reportsCount = () => reportsLoad().length;
 function reportsClear() { try { localStorage.removeItem(REPORTS_KEY); } catch { /* niente da togliere */ } }
 
+// «Prova frasi» (nei Mazzi): si sceglie o si scrive una carta nera e le bianche, e si vede la frase come la compone il gioco,
+// con i controlli automatici di src/check.js (genere cambiato, articolo davanti a un nome proprio, maiuscole perse, «con» senza articolo, …).
+// Serve a trovare da soli i casi strani senza giocare una partita. La logica dei controlli è in src/check.js (provata da test/frasi_particolari.test.js).
+
+const FRASI_FAMIGLIE = { NOME_NUDO: "nome senza articolo", NOME_DETERMINATO: "nome con articolo", NUMERO_NOME: "numero e nome", INFINITO: "azione (infinito)", FRASE: "frase", CITAZIONE: "citazione", PREPOSIZIONALE: "con preposizione" };
+const FRASI_GRADI = { errore: "Errore", controlla: "Da guardare", nota: "Nota" };
+const FRASI_MOSTRATE = 60;   // righe dell'elenco di scelta (le altre si trovano scrivendo per cercare)
+
+/** @typedef {{id: string, text: string, color: string, cat: string, mine: boolean}} FrasiCarta */
+/** @type {{black: string, blackCard: FrasiCarta|null, whites: string[], cards: (FrasiCarta|null)[], sweep: any}} */
+const frasiState = { black: "", blackCard: null, whites: [""], cards: [null], sweep: null };
+
+/** Quanti spazi ha il testo della carta nera. @param {string} t */
+const frasiBlanks = (t) => (t.match(/____/g) || []).length;
+
+/** Tutte le carte, di tutti i mazzi (anche spenti): la prova non dipende da quali mazzi usi in partita. */
+function frasiPool() {
+  const { orig, mine } = allCards();
+  const all = [...orig, ...mine];
+  return { white: all.filter((c) => c.color === "w"), black: all.filter((c) => c.color === "b") };
+}
+
+/** La famiglia che il gioco darebbe a questa bianca: quella dei dati per le ufficiali non toccate, altrimenti la calcola dal testo. @param {string} text @param {FrasiCarta|null} card */
+function frasiFamiglia(text, card) {
+  if (card && !card.mine) {
+    const o = CARDS.white.find((x) => x.id === card.id);
+    if (o && o.text === text) return o.family;
+  }
+  if (card && card.cat === "Frasi") return "CITAZIONE";
+  return familyOf(text);
+}
+
+const frasiNome = (/** @type {string} */ f) => /** @type {Record<string,string>} */ (FRASI_FAMIGLIE)[f] ?? f;
+
+/** Una carta nera a caso, con le bianche che il gioco ci metterebbe. */
+function frasiCasuale() {
+  const pool = frasiPool();
+  const neri = pool.black.filter((c) => { const k = frasiBlanks(c.text); return k >= 1 && k <= 3; });
+  if (!neri.length) return;
+  const b = neri[Math.floor(Math.random() * neri.length)];
+  const k = frasiBlanks(b.text);
+  const acc = blankAccepts(b.text);
+  const cards = [];
+  for (let i = 0; i < k; i++) {
+    const fit = pool.white.filter((c) => (!acc[i] || acc[i].includes(frasiFamiglia(c.text, c))) && !cards.includes(c));
+    cards.push(fit.length ? fit[Math.floor(Math.random() * fit.length)] : null);
+  }
+  Object.assign(frasiState, { black: b.text, blackCard: b, whites: cards.map((c) => c?.text ?? ""), cards, sweep: null });
+}
+
+/** Foglio di scelta di una carta (nera, o bianca per lo spazio `slot`), con ricerca. @param {"b"|"w"} color @param {number} slot @param {(c: FrasiCarta) => void} done */
+function frasiScegli(color, slot, done) {
+  const pool = frasiPool()[color === "b" ? "black" : "white"];
+  const acc = color === "w" ? blankAccepts(frasiState.black)[slot] : null;
+  let soloFit = !!acc;
+  let q = "";
+  /** @type {HTMLElement} */
+  let bg;
+  const lista = el("div", { class: "tf-pick" });
+  const ricerca = el("input", { type: "search", class: "card-search", placeholder: "Cerca una carta", "aria-label": "Cerca una carta", autocomplete: "off",
+    oninput: (/** @type {any} */ e) => { q = e.target.value.trim().toLowerCase(); paint(); } });
+  const solo = acc ? el("button", { type: "button", class: "chip", "aria-pressed": "true", onclick: (/** @type {any} */ e) => {
+    soloFit = !soloFit; e.currentTarget.setAttribute("aria-pressed", String(soloFit)); paint();
+  } }, "Solo quelle che il gioco metterebbe qui") : null;
+  const paint = () => {
+    const items = pool.filter((c) => (!q || c.text.toLowerCase().includes(q)) && (!soloFit || !acc || acc.includes(frasiFamiglia(c.text, c))));
+    lista.replaceChildren(...[
+      ...items.slice(0, FRASI_MOSTRATE).map((c) => el("button", { type: "button", class: "tf-pick-row " + color, onclick: () => { closeSheet(bg); done(c); } },
+        el("span", { class: "tf-pick-t" }, c.text),
+        el("span", { class: "tf-pick-c" }, catIcon(c.cat, "cat-ico"), color === "b" ? `${frasiBlanks(c.text)} ${frasiBlanks(c.text) === 1 ? "risposta" : "risposte"}` : c.cat))),
+      items.length > FRASI_MOSTRATE ? el("p", { class: "hidden-msg" }, `Altre ${items.length - FRASI_MOSTRATE}: scrivi per cercare.`) : null,
+      items.length ? null : el("p", { class: "hidden-msg" }, "Nessuna carta.")].filter(Boolean));
+  };
+  bg = openSheet({ title: color === "b" ? "Scegli la carta nera" : `Scegli la risposta ${slot + 1}`, body: [ricerca, solo, lista], actions: [cancelBtn(() => closeSheet(bg))] });
+  paint();
+}
+
+/** Il testo da copiare per segnalare una frase: nera, bianche, frase e controlli. */
+function frasiRiga() {
+  const st = frasiState;
+  const k = frasiBlanks(st.black);
+  const bianche = st.whites.slice(0, k);
+  const tutte = bianche.length === k && bianche.every((w) => w.trim());
+  const frase = tutte ? sentencePlain(st.black, bianche) : "";
+  const fam = bianche.map((w, i) => frasiFamiglia(w, st.cards[i]));
+  const trovati = tutte ? checkSentence(st.black, bianche, fam).map((f) => `[${FRASI_GRADI[f.level]}] ${f.msg}`) : [];
+  return [`Nera: ${st.black}`, ...bianche.map((w, i) => `Bianca ${i + 1}: ${w}`), `Frase: ${frase}`, ...trovati].join("\n");
+}
+
+/** La schermata. */
+function frasiScreen() {
+  game = null;
+  still("frasi");
+  document.body.classList.remove("in-game");
+  dropGameOverlays();
+  clearTimeout(botTimer); clearTimeout(judgeTimer); clearTimeout(roundTimer); roundTimer = null;
+  window.scrollTo(0, 0);
+  const st = frasiState;
+  if (!st.black) frasiCasuale();
+  const blackIn = el("textarea", { rows: "3", class: "tf-black", placeholder: "Scrivi la carta nera. Metti ____ dove va la risposta.", "aria-label": "Testo della carta nera", spellcheck: "false" });
+  const scelgoNera = el("button", { type: "button", class: "sm", onclick: () => frasiScegli("b", 0, (c) => { st.black = c.text; st.blackCard = c; st.sweep = null; blackIn.value = c.text; righe(); risultato(); }) }, "Scegli");
+  const bianche = el("div", { class: "tf-sec" });
+  const esito = el("div", { class: "tf-sec" });
+  const sweepBtn = el("button", { type: "button", onclick: () => { st.sweep = frasiRassegna(); risultato(); } }, "Prova con tutte le bianche");
+  const copia = el("button", { type: "button", class: "ghost", onclick: () => copyText(frasiRiga(), "Copiato: incollalo dove vuoi") }, "Copia");
+
+  // Una riga per ogni spazio della carta nera: si scrive la risposta o si sceglie dall'elenco.
+  const righe = () => {
+    const k = Math.max(1, frasiBlanks(st.black));
+    while (st.whites.length < k) { st.whites.push(""); st.cards.push(null); }
+    st.whites.length = k; st.cards.length = k;
+    bianche.replaceChildren(el("span", { class: "label" }, k === 1 ? "Risposta" : "Risposte"),
+      ...st.whites.map((w, i) => {
+        const campo = el("input", { type: "text", placeholder: k === 1 ? "Scrivi una risposta o scegline una" : `Risposta ${i + 1}`, "aria-label": `Risposta ${i + 1}`, autocomplete: "off", spellcheck: "false",
+          oninput: (/** @type {any} */ e) => { st.whites[i] = e.target.value; st.cards[i] = null; st.sweep = null; risultato(); } });
+        campo.value = w;
+        return el("div", { class: "tf-row" }, campo,
+          el("button", { type: "button", class: "sm", onclick: () => frasiScegli("w", i, (c) => { st.whites[i] = c.text; st.cards[i] = c; st.sweep = null; campo.value = c.text; risultato(); }) }, "Scegli"));
+      }));
+    sweepBtn.hidden = frasiBlanks(st.black) !== 1;
+  };
+
+  // La frase composta, i controlli e (a richiesta) la rassegna su tutte le bianche.
+  const risultato = () => {
+    const k = frasiBlanks(st.black);
+    if (!st.black.trim()) return esito.replaceChildren(el("p", { class: "hidden-msg" }, "Scrivi o scegli una carta nera."));
+    if (!k) return esito.replaceChildren(el("p", { class: "hidden-msg" }, "Nella carta nera manca ____: è lì che va la risposta."));
+    const w = st.whites.slice(0, k);
+    const pronte = w.every((x) => x.trim());
+    const parti = [];
+    if (!pronte) {
+      parti.push(el("p", { class: "hidden-msg" }, k === 1 ? "Scrivi o scegli la risposta." : "Scrivi o scegli tutte le risposte."));
+    } else {
+      const fam = w.map((x, i) => frasiFamiglia(x, st.cards[i]));
+      const acc = blankAccepts(st.black);
+      const trovati = checkSentence(st.black, w, fam);
+      const frase = sentencePlain(st.black, w);
+      parti.push(
+        el("div", { class: "tf-card" }, blackCard({ black: { text: st.black, blanks: k } }, w, { label: "Prova frasi" })),
+        el("div", { class: "tf-plain", "aria-label": "La frase" }, frase),
+        trovati.length
+          ? el("div", { class: "tf-finds" }, trovati.map((f) => el("div", { class: "tf-find " + f.level },
+            el("b", {}, FRASI_GRADI[f.level]), el("span", {}, `${/** @type {any} */ (CHECK_RULES)[f.rule]?.title ?? f.rule}: ${f.msg}`))))
+          : el("div", { class: "tf-find ok" }, el("b", {}, "Tutto a posto"), el("span", {}, "I controlli automatici non trovano niente da dire.")),
+        el("details", { class: "tf-det" }, el("summary", {}, "Come ragiona il gioco"),
+          ...w.map((x, i) => el("p", { class: "hidden-msg" }, `«${x.replace(/[.!?]+$/, "")}»: ${frasiNome(fam[i])}. Lo spazio ${k > 1 ? i + 1 + " " : ""}accetta: ${(acc[i] ?? []).map(frasiNome).join(", ") || "tutto"}.${acc[i] && !acc[i].includes(fam[i]) ? " Qui nel gioco questa carta non uscirebbe." : ""}`))));
+    }
+    if (st.sweep) parti.push(frasiRassegnaNodo(st.sweep, (carta) => { st.whites[0] = carta.text; st.cards[0] = carta; st.sweep = null; righe(); risultato(); }));
+    esito.replaceChildren(...parti);
+    fitText(esito);
+  };
+
+  blackIn.value = st.black;
+  blackIn.addEventListener("input", () => { st.black = blackIn.value; st.blackCard = null; st.sweep = null; righe(); risultato(); });
+  righe();
+  risultato();
+  app.replaceChildren(el("section", { class: "cards-screen frasi-screen" },
+    el("div", { class: "subhead" },
+      el("button", { type: "button", class: "ghost back", onclick: () => { cardsView.deck = null; cardsScreen(); } }, "← Mazzi"),
+      el("div", { class: "head-row" }, el("h2", { class: "display" }, "Prova frasi"))),
+    el("p", { class: "hidden-msg" }, "Scegli (o scrivi) una carta nera e le bianche: vedi la frase come la compone il gioco, e i controlli automatici ti dicono se qualcosa non torna."),
+    el("div", { class: "tf-top" },
+      el("button", { type: "button", class: "primary", onclick: () => { frasiCasuale(); blackIn.value = st.black; righe(); risultato(); } }, "Combinazione a caso"),
+      sweepBtn),
+    el("div", { class: "tf-sec" }, el("span", { class: "label" }, "Carta nera"), el("div", { class: "tf-row top" }, blackIn, scelgoNera)),
+    bianche,
+    esito,
+    el("div", { class: "tf-sec" }, copia)));
+}
+
+/** Passa la carta nera con tutte le bianche compatibili (solo con uno spazio) e raccoglie quelle da guardare, le peggiori prima. */
+function frasiRassegna() {
+  const pool = frasiPool().white.map((c) => ({ id: c.id, text: c.text, family: frasiFamiglia(c.text, c), card: c }));
+  const r = sweepBlack(frasiState.black, pool, { onlyCompatible: true });
+  const peso = (/** @type {any[]} */ f) => Math.min(...f.map((x) => ["errore", "controlla", "nota"].indexOf(x.level)));
+  const hits = r.hits.map((h) => ({ card: /** @type {any} */ (h.white).card, findings: h.findings })).sort((a, b) => peso(a.findings) - peso(b.findings));
+  return { checked: r.checked, hits };
+}
+
+/** L'elenco della rassegna: toccando una riga quella bianca va nello spazio. @param {{checked: number, hits: {card: FrasiCarta, findings: any[]}[]}} r @param {(c: FrasiCarta) => void} load */
+function frasiRassegnaNodo(r, load) {
+  return el("div", { class: "tf-sec tf-sweep" },
+    el("span", { class: "label" }, `Provate ${nCarte(r.checked)} bianche: ${r.hits.length ? `${r.hits.length} da guardare` : "nessuna da guardare"}`),
+    ...r.hits.slice(0, 40).map((h) => el("button", { type: "button", class: "tf-hit " + h.findings[0].level, onclick: () => load(h.card) },
+      el("b", {}, h.card.text),
+      el("span", {}, `${FRASI_GRADI[/** @type {keyof typeof FRASI_GRADI} */ (h.findings[0].level)]}: ${h.findings[0].msg}`))),
+    r.hits.length > 40 ? el("p", { class: "hidden-msg" }, `Altre ${r.hits.length - 40} non mostrate.`) : null);
+}
+
 // Interfaccia da tavolo: logo, setup, partita locale (più persone e bot), impostazioni, animazioni.
 const app = document.getElementById("app");
 // Ogni schermata nuova entra con una leggera scorrevole; il tavolo di gioco no (si aggiorna da solo).
@@ -8660,6 +9237,7 @@ function renderDecks() {
       ...decksList().map(tile),
       extra("+", "Nuovo mazzo", "Crealo da zero", () => openDeckForm(null, (id) => { cardsView.deck = id; cardsScreen(); })),
       extra("↓", "Ricevi mazzo", "Con un codice", openReceiveSheet),
+      extra("⇄", "Prova frasi", "Nere e bianche a scelta", frasiScreen),
     ])));
 }
 
@@ -13139,6 +13717,45 @@ body.no-motion .black .text .rb.fresh { animation: none; }
 .lb-sub { display: block; font-size: .8em; font-weight: 500; line-height: 1.2; color: #6a6258; }
 .lb-actions { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 0; }
 .lb-actions > button { width: 100%; }
+
+/* --- Prova frasi (Mazzi): carta nera, risposte, frase composta e controlli -------------------------------------------------------------- */
+.frasi-screen { gap: 16px; }
+.tf-sec { display: flex; flex-direction: column; gap: 8px; }
+.tf-top { display: flex; flex-wrap: wrap; gap: 10px; }
+.tf-top > button { flex: 1 1 150px; min-height: 46px; }
+.tf-row { display: flex; align-items: center; gap: 8px; }
+.tf-row.top { align-items: flex-start; }
+.tf-row > input { flex: 1 1 auto; min-width: 0; }
+.tf-row > textarea { flex: 1 1 auto; min-width: 0; min-height: 5.2em; }
+.tf-row > button.sm { flex: 0 0 auto; }
+.tf-card { width: 100%; }
+.tf-card .black-wrap { width: 100%; }
+.tf-card .black { width: min(100%, 230px); padding: 14px 13px 11px; }
+.tf-plain { padding: 10px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); font-size: 15px; line-height: 1.4; user-select: text; -webkit-user-select: text; }
+.tf-finds { display: flex; flex-direction: column; gap: 8px; }
+.tf-find { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); border-left: 5px solid var(--muted); font-size: 14px; line-height: 1.35; user-select: text; -webkit-user-select: text; }
+.tf-find b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.tf-find.errore { border-left-color: #c0392b; }
+.tf-find.errore b { color: #c0392b; }
+.tf-find.controlla { border-left-color: #d9822b; }
+.tf-find.controlla b { color: #b8681a; }
+.tf-find.ok { border-left-color: #2f8f5b; }
+.tf-find.ok b { color: #2f8f5b; }
+.tf-det { font-size: 14px; }
+.tf-det summary { cursor: pointer; padding: 6px 0; color: var(--muted); font-weight: 600; }
+.tf-det p { margin: 4px 0; }
+.tf-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 9px 12px; text-align: left; border-radius: 12px; background: var(--paper); color: var(--fg);
+  border: 1px solid var(--line); border-left: 5px solid var(--muted); box-shadow: none; font-size: 14px; line-height: 1.3; }
+.tf-hit.errore { border-left-color: #c0392b; }
+.tf-hit.controlla { border-left-color: #d9822b; }
+.tf-hit b { font-weight: 700; }
+.tf-hit span { color: var(--muted); font-size: 13px; }
+.tf-pick { display: flex; flex-direction: column; gap: 8px; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+button.tf-pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 10px 12px; text-align: left; border-radius: 12px; box-shadow: none;
+  background: var(--paper); color: var(--fg); border: 1px solid var(--line); font-size: 15px; line-height: 1.3; }
+button.tf-pick-row.b { background: #111; color: #fff; border-color: #111; }
+.tf-pick-c { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .7; }
+.tf-pick-c .cat-ico { width: 16px; height: 16px; }
 `));
 
 </script>

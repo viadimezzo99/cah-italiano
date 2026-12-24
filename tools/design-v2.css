@@ -1033,3 +1033,42 @@ body.no-motion .black .text .rb.fresh { animation: none; }
 .lb-sub { display: block; font-size: .8em; font-weight: 500; line-height: 1.2; color: #6a6258; }
 .lb-actions { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 0; }
 .lb-actions > button { width: 100%; }
+
+/* --- Prova frasi (Mazzi): carta nera, risposte, frase composta e controlli -------------------------------------------------------------- */
+.frasi-screen { gap: 16px; }
+.tf-sec { display: flex; flex-direction: column; gap: 8px; }
+.tf-top { display: flex; flex-wrap: wrap; gap: 10px; }
+.tf-top > button { flex: 1 1 150px; min-height: 46px; }
+.tf-row { display: flex; align-items: center; gap: 8px; }
+.tf-row.top { align-items: flex-start; }
+.tf-row > input { flex: 1 1 auto; min-width: 0; }
+.tf-row > textarea { flex: 1 1 auto; min-width: 0; min-height: 5.2em; }
+.tf-row > button.sm { flex: 0 0 auto; }
+.tf-card { width: 100%; }
+.tf-card .black-wrap { width: 100%; }
+.tf-card .black { width: min(100%, 230px); padding: 14px 13px 11px; }
+.tf-plain { padding: 10px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); font-size: 15px; line-height: 1.4; user-select: text; -webkit-user-select: text; }
+.tf-finds { display: flex; flex-direction: column; gap: 8px; }
+.tf-find { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); border-left: 5px solid var(--muted); font-size: 14px; line-height: 1.35; user-select: text; -webkit-user-select: text; }
+.tf-find b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.tf-find.errore { border-left-color: #c0392b; }
+.tf-find.errore b { color: #c0392b; }
+.tf-find.controlla { border-left-color: #d9822b; }
+.tf-find.controlla b { color: #b8681a; }
+.tf-find.ok { border-left-color: #2f8f5b; }
+.tf-find.ok b { color: #2f8f5b; }
+.tf-det { font-size: 14px; }
+.tf-det summary { cursor: pointer; padding: 6px 0; color: var(--muted); font-weight: 600; }
+.tf-det p { margin: 4px 0; }
+.tf-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 9px 12px; text-align: left; border-radius: 12px; background: var(--paper); color: var(--fg);
+  border: 1px solid var(--line); border-left: 5px solid var(--muted); box-shadow: none; font-size: 14px; line-height: 1.3; }
+.tf-hit.errore { border-left-color: #c0392b; }
+.tf-hit.controlla { border-left-color: #d9822b; }
+.tf-hit b { font-weight: 700; }
+.tf-hit span { color: var(--muted); font-size: 13px; }
+.tf-pick { display: flex; flex-direction: column; gap: 8px; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+button.tf-pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 10px 12px; text-align: left; border-radius: 12px; box-shadow: none;
+  background: var(--paper); color: var(--fg); border: 1px solid var(--line); font-size: 15px; line-height: 1.3; }
+button.tf-pick-row.b { background: #111; color: #fff; border-color: #111; }
+.tf-pick-c { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .7; }
+.tf-pick-c .cat-ico { width: 16px; height: 16px; }

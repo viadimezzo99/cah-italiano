@@ -2549,6 +2549,7 @@ function renderDecks() {
       ...decksList().map(tile),
       extra("+", "Nuovo mazzo", "Crealo da zero", () => openDeckForm(null, (id) => { cardsView.deck = id; cardsScreen(); })),
       extra("↓", "Ricevi mazzo", "Con un codice", openReceiveSheet),
+      extra("⇄", "Prova frasi", "Nere e bianche a scelta", frasiScreen),
     ])));
 }
 

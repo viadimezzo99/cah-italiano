@@ -33,7 +33,7 @@ inflect = json.dumps(infl_d, ensure_ascii=False, separators=(",", ":")).replace(
 verbs3 = read("data/lexicon_it/verbs3.json").replace("</", "<\\/")
 ud_nomi = read("data/lexicon_it/ud_nomi.json").replace("</", "<\\/")
 engine = (f"const LEX = {lex};\nconst REGGENZE = {reggenze};\nconst INFLECT = {inflect};\nconst VERBS3 = {verbs3};\nconst UD_NOMI = {ud_nomi};\n"
-          + re.sub(r"^import .*\n", "", read("src/game.js"), flags=re.M) + "\n" + read("src/agreement.js") + "\n" + re.sub(r"^import .*\n", "", read("src/humor.js"), flags=re.M))
+          + re.sub(r"^import .*\n", "", read("src/game.js"), flags=re.M) + "\n" + read("src/agreement.js") + "\n" + re.sub(r"^import .*\n", "", read("src/check.js"), flags=re.M) + "\n" + re.sub(r"^import .*\n", "", read("src/humor.js"), flags=re.M))
 import base64
 # Brani, incorporati nella pagina: tools/music/tracks.json dice file e sonorità (LUFS) di ciascuno (vedi tools/music/prepare_tracks.py).
 tracks_meta = json.loads(read("tools/music/tracks.json"))
@@ -41,7 +41,7 @@ tracks = {n: {"src": "data:audio/mpeg;base64," + base64.b64encode((root / "tools
           for n, m in tracks_meta.items()}
 audio = read("tools/audio.js").replace("/*TRACKS*/{}", json.dumps(tracks))
 spell = read("tools/spell.js")
-app = spell + "\n" + read("tools/room.js") + "\n" + read("tools/friends.js") + "\n" + read("tools/goals.js") + "\n" + read("tools/lobby.js") + "\n" + read("tools/tutorial.js") + "\n" + read("tools/share.js") + "\n" + read("tools/speech.js") + "\n" + read("tools/reports.js") + "\n" + read("tools/app.js")
+app = spell + "\n" + read("tools/room.js") + "\n" + read("tools/friends.js") + "\n" + read("tools/goals.js") + "\n" + read("tools/lobby.js") + "\n" + read("tools/tutorial.js") + "\n" + read("tools/share.js") + "\n" + read("tools/speech.js") + "\n" + read("tools/reports.js") + "\n" + read("tools/tester.js") + "\n" + read("tools/app.js")
 # Immagini del Memory, incorporate come data URI (nessun file esterno).
 mem_names = ["gatto", "cactus", "patata", "pinguino", "fantasma", "frigorifero", "ombrello", "vasca"]
 mem_uris = ["data:image/jpeg;base64," + base64.b64encode((root / f"tools/memory/{n}.jpg").read_bytes()).decode() for n in mem_names]

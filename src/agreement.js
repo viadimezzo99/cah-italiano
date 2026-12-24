@@ -65,7 +65,7 @@ function pickForm(lemma, cat, g, n) {
   if (!list || !list.length) return null;
   return list.find((f) => !/issim/.test(f)) ?? list[0];
 }
-const PROPER_OVERRIDE = new Set(["bop", "babbo", "dio", "hitler", "maometto", "gandhi", "skeletor", "robocop", "scientology", "nickelback", "gengis", "obama", "reagan", "sean", "keanu", "tom", "lady", "natalie", "kim", "sarah", "michael", "barack", "shaquille", "britney", "stephen", "christopher", "nicolas", "martin", "arnold", "hulk", "darth", "mr", "totò", "dario", "gigi", "benny", "justin", "giorgio", "christian", "giuliano", "bruno", "diego", "winx", "batman", "platinette", "kitekat", "mosè", "messico", "francia", "spagna", "italia", "russia", "america", "cina", "giappone", "germania", "inghilterra", "egitto", "brasile", "india", "canada", "londra", "parigi", "roma",
+const PROPER_OVERRIDE = new Set(["fortnite", "minecraft", "tetris", "dante", "petrarca", "boccaccio", "caravaggio", "raffaello", "michelangelo", "giotto", "botticelli", "battiato", "battisti", "naruto", "rambo", "bop", "babbo", "dio", "hitler", "maometto", "gandhi", "skeletor", "robocop", "scientology", "nickelback", "gengis", "obama", "reagan", "sean", "keanu", "tom", "lady", "natalie", "kim", "sarah", "michael", "barack", "shaquille", "britney", "stephen", "christopher", "nicolas", "martin", "arnold", "hulk", "darth", "mr", "totò", "dario", "gigi", "benny", "justin", "giorgio", "christian", "giuliano", "bruno", "diego", "winx", "batman", "platinette", "kitekat", "mosè", "messico", "francia", "spagna", "italia", "russia", "america", "cina", "giappone", "germania", "inghilterra", "egitto", "brasile", "india", "canada", "londra", "parigi", "roma",
   // Nomi propri che iniziano una carta e il lessico non conosce (le carte del gioco), più qualche nome noto per le carte personali.
   "auschwitz", "mac", "psyco", "schiaccianoci", "pacman", "oompaloompa", "makeawish", "euphoria", "hustle", "rufis", "trump", "biden", "putin", "zelensky", "meloni", "salvini", "renzi", "draghi", "mussolini", "napoleone",
   "garibaldi", "beyoncé", "rihanna", "eminem", "shakira", "ligabue", "jovanotti", "pausini", "fedez", "ferragni", "belen", "cristo", "allah", "buddha", "zeus", "satana", "lucifero",
@@ -282,6 +282,71 @@ const SACRED_TITLE = /^(papa|madre|padre|don|san|sant|santa|suor|frate|fra|monsi
 /** Parole che il lessico non conosce ma che nel mazzo sono nomi comuni (plurali), non persone. */
 const COMMON_UNKNOWN = new Set(["skibidiboppi"]);
 
+// ---------------------------------------------------------------------------------------------------------------
+// Nomi di persona. Sulle carte la prima lettera è sempre maiuscola, quindi la maiuscola da sola non dice nulla: lo dicono un nome di battesimo
+// o un titolo seguiti da un cognome in maiuscolo ("Barbara Palombelli", "Eros Ramazzotti", "Mister Bean", "Leonardo da Vinci", "Maria De Filippi").
+// Una persona non prende articolo e tiene le sue maiuscole, anche quando il suo nome di battesimo
+// è nel lessico come nome comune ("Barbara" = barbara, "Romano" = romano, "Marco" = marco, "Eros" = eros).
+const FIRST_NAMES_F = new Set("adriana agnese alba alessandra alice amalia anna annalisa antonella aurora barbara beatrice bianca camilla carla carlotta carolina caterina cecilia chiara claudia clara cristina daniela debora delia diana donatella elena eleonora elisa elisabetta emanuela emma enrica erika eva fabiana federica filomena fiorella flavia francesca gabriella gemma giada gina gioia giorgia giovanna giulia giuliana gloria grazia graziella ilaria ilary irene isabella jessica katia laura lella letizia lia lidia liliana lina lisa loredana lorena luana lucia luciana ludovica luisa manuela mara margherita maria mariangela marina marisa marta martina maura melissa michela milena mirella monica nadia natalia nicoletta noemi olga orietta ornella paola patrizia pia raffaella rita roberta romina rosa rosalia rosanna rosaria rosella rosetta rosy sabrina samantha sandra sara serena silvia simona sofia sonia stefania stella susanna tania tiziana teresa valentina valeria vanessa vanna vera veronica viola virginia vittoria wanda wanna zaira angela angelina ariana britney beyoncé demi diane emily hannah hillary jennifer julia katy kendall khloé kylie lady lucy margaret marilyn mary meghan michelle miley natalie nicole oprah pamela rihanna sarah scarlett selena sharon shakira taylor uma kate belen cleopatra giada".split(/\s+/));
+const FIRST_NAMES = new Set([...FIRST_NAMES_F, ..."alessandro andrea antonio angelo alberto aldo alfredo amedeo armando arturo attilio augusto beppe bruno carlo carmelo cesare christian ciro claudio corrado cosimo cristian cristiano damiano daniele dario davide diego dino domenico edoardo elio emanuele emilio enrico enzo eros ettore ezio fabio fabrizio federico felice ferdinando fernando filippo flavio francesco franco fulvio gabriele gaetano gennaro gerardo gianluca gianni gianfranco giacomo gigi gino giorgio giovanni giulio giuseppe giusto guido gustavo ignazio italo ivan jacopo lamberto leonardo leone lino lorenzo luca luciano lucio luigi manuel marcello marco mario marino mariano massimo matteo mattia mauro maurizio michele mirko nicola nicolò nino orazio oreste oscar osvaldo pasquale patrizio paolo piero pietro pino pio pippo raffaele renato renzo riccardo roberto rocco rodolfo romano romeo romolo rosario ruggero salvatore sandro santo saverio sebastiano sergio silvano silvio simone stefano tommaso tonino tullio ugo umberto valerio valentino vincenzo virgilio vito vittorio walter zeno al adolf adolfo albert alex alexander alan andy arnold ashton barack ben benjamin benny bill billie bob brad bruce bud cameron charles charlie chuck clint daniel david denzel donald dwayne eddie elon elvis eric freddie george harrison harry han hugh jack jackie james jason jeff jim joe john johnny jordan justin keanu kevin kanye larry lionel mark matt michael mick mike morgan neil nicolas noah orlando pablo patrick paul peter rafael ricky robert robin ronald rowan russell ryan sean silvester stanley stephen steve sylvester ted thomas tim tom tony vin vladimir walt will william winston woody zlatan wolfgang ludwig johann gesù totò mosè giosuè elia enea papà mamma".split(/\s+/)]);
+const PERSON_TITLE = new Set("mister mr mrs miss sir lord mastro capitan capitano babbo don suor fra frate san sant santa padre madre papa monsignor mons".split(/\s+/));
+/** Cognomi che cominciano con una particella ("Di Maio", "De Niro", "Del Piero", "Della Valle", "Al Bano"). */
+const SURNAME_PARTICLE = /^(di|de|del|della|dello|dei|degli|dal|dalla|van|von|der|mc|mac)$/i;
+/** Particella in minuscolo in mezzo al nome ("Leonardo da Vinci", "Fabrizio de André", "Ludwig van Beethoven"). */
+const MID_PARTICLE = /^(da|de|di|del|della|dello|dei|degli|dal|dalla|van|von|der|den|el|bin|ibn)$/;
+/** Posizione del cognome dopo il nome di battesimo o il titolo, saltando le particelle in minuscolo; -1 se non c'è. @param {string[]} words */
+function surnameIndex(words) {
+  let k = 1;
+  while (k < words.length && k < 3 && MID_PARTICLE.test(words[k])) k++;
+  const w = words[k] || "";
+  return /^\p{Lu}/u.test(w) || /^d'\p{Lu}/u.test(w) ? k : -1;
+}
+/** Nomi propri a più parole che non prendono articolo e che le maiuscole da sole non fanno riconoscere (programmi, partiti, luoghi, marchi). */
+const BARE_ENTITIES = new Set(["forza italia", "fratelli d'italia", "game of thrones", "striscia la notizia", "porta a porta", "quarto grado", "mattino cinque",
+  "domenica in", "affari tuoi", "uomini e donne", "chi l'ha visto", "che tempo che fa", "palazzo chigi", "palazzo madama", "sfera ebbasta", "ape piaggio",
+  "fiesta ferrero", "ferrero rocher", "kinder bueno", "coca cola", "red bull", "tik tok", "only fans", "super mario", "hello kitty", "peppa pig", "winnie pooh",
+  "mickey mouse", "donald duck", "paperon de' paperoni", "zio paperone", "capitan uncino", "capitan america", "iron man", "spider man", "wonder woman", "harry potter",
+  "sailor moon", "kung fu panda", "babbo natale", "santa claus", "gesù bambino", "madre natura", "cenerentola", "biancaneve", "pollicino"]);
+/** La risposta comincia con il nome di una persona (nome di battesimo o titolo + cognome, oppure cognome con particella), o è un nome proprio in elenco?
+ *  @param {string} text */
+export function isBareName(text) {
+  const words = text.trim().replace(/[.!?,;:]+$/, "").split(/\s+/);
+  if (BARE_ENTITIES.has(words.join(" ").toLowerCase())) return true;
+  const w0 = words[0] || "";
+  if (words.length < 2 || !/^\p{Lu}/u.test(w0) || ART[w0.toLowerCase()] || /^(l'|un')/i.test(w0)) return false;
+  const low0 = w0.replace(/[^\p{L}]/gu, "").toLowerCase();
+  const k = surnameIndex(words);
+  if (k < 0) return false;
+  if (FIRST_NAMES.has(low0) || PERSON_TITLE.has(low0) || PROPER_OVERRIDE.has(low0)) return true;
+  return k === 1 && SURNAME_PARTICLE.test(low0);
+}
+
+/** Marchio con maiuscola interna ("WhatsApp", "SpongeBob", "PlayStation", "iPhone"): resta com'è scritto e non prende articolo. @param {string} w */
+const isCamelBrand = (w) => /^[\p{L}\d]*\p{Ll}\p{Lu}[\p{L}\d]*$/u.test(w.replace(/[.!?,;:]+$/, ""));
+
+/** Nomi propri a più parole che vogliono l'articolo e che il lessico, da soli, abbasserebbero ("Stati Uniti" → «gli stati uniti»).
+ *  Se la carta non lo ha già, lo aggiungo prima di ogni altra fase: il resto del motore lo tratta come un articolo scritto dalla carta. */
+const ENTITY_ARTICLE = new Map(Object.entries({
+  "stati uniti": "gli", "paesi bassi": "i", "regno unito": "il", "emirati arabi uniti": "gli", "emirati arabi": "gli", "nazioni unite": "le",
+  "unione europea": "l'", "unione sovietica": "l'", "partito democratico": "il", "movimento 5 stelle": "il", "movimento cinque stelle": "il",
+  "popolo delle libertà": "il", "mulino bianco": "il", "grande fratello": "il", "festival di sanremo": "il", "trono di spade": "il",
+  "guardia di finanza": "la", "camera dei deputati": "la", "corte dei conti": "la", "corte costituzionale": "la", "agenzia delle entrate": "l'",
+  "poste italiane": "le", "torre di pisa": "la", "torre eiffel": "la", "casa bianca": "la", "città del vaticano": "la", "santa sede": "la",
+  "corea del nord": "la", "corea del sud": "la", "arabia saudita": "l'", "repubblica ceca": "la", "repubblica dominicana": "la", "nuova zelanda": "la",
+  "sacra famiglia": "la", "ultima cena": "l'", "via lattea": "la", "mar mediterraneo": "il", "oceano atlantico": "l'", "mar rosso": "il",
+  "serie a": "la", "champions league": "la", "coppa del mondo": "la", "formula 1": "la", "isola dei famosi": "l'",
+  "vaticano": "il", "quirinale": "il", "senato": "il", "parlamento": "il", "governo": "il", "colosseo": "il", "campidoglio": "il", "viminale": "il", "parlamento europeo": "il",
+  "consiglio dei ministri": "il", "consiglio di stato": "il", "fisco": "il", "sistema sanitario nazionale": "il",
+}));
+/** Aggiunge l'articolo ai nomi propri in elenco, se la carta non ce l'ha. @param {string} w */
+function withEntityArticle(w) {
+  const t = w.trim();
+  const core = t.replace(/[.!?]+$/, "");
+  const art = ENTITY_ARTICLE.get(core.toLowerCase());
+  if (!art) return w;
+  return art.charAt(0).toUpperCase() + art.slice(1) + (art.endsWith("'") ? "" : " ") + core + t.slice(core.length);
+}
+
 /** Parola sola con la maiuscola che il lessico non conosce affatto ("Totti", "Maradona", "Giuseppe"): è un nome proprio.
  *  Nelle bianche la prima lettera è sempre maiuscola, quindi da sola non dice nulla; lo dice la parola ignota (come per «il Grinch»).
  *  @param {string} word */
@@ -296,11 +361,13 @@ function isUnknownCapital(word) {
 }
 
 // Nome proprio: "Lady Gaga", "Pac-Man", "Bruno Vespa". Non prende articolo.
-function isProperName(text) {
+export function isProperName(text) {
   const words = text.trim().replace(/[.!?]+$/, "").split(/\s+/);
   const w0 = words[0] || "";
   if (ART[w0.toLowerCase()] || /^(l'|un')/i.test(w0)) return false;
   if (isInfinitiveWord(w0)) return false;
+  if (isBareName(text)) return true;
+  if (words.length === 1 && isCamelBrand(w0)) return true;
   if (words.length > 1 && /^\p{Lu}/u.test(w0) && /^\p{Lu}/u.test(words[1])) {
     const low0 = w0.replace(/[^\p{L}]/gu, "").toLowerCase();
     return PROPER_OVERRIDE.has(low0) || SACRED_TITLE.test(low0) || !readings(low0, "N").size;
@@ -308,6 +375,9 @@ function isProperName(text) {
   if (/-/.test(w0) && /^\p{Lu}/u.test(w0)) return !isCommonHyphenated(w0);
   return PROPER_OVERRIDE.has(w0.replace(/[^\p{L}]/gu, "").toLowerCase()) || (words.length === 1 && isUnknownCapital(w0));
 }
+
+/** Marchi che il lessico conosce come parole comuni: dopo l'articolo tengono la maiuscola. */
+const BRAND_AFTER_ARTICLE = new Set(["liquidator"]);
 
 /** Dopo l'articolo la maiuscola non è di inizio frase: una parola che il lessico non conosce ("il Grinch", "i Rhapsody of Fire", "un Liquidator")
  *  è un nome proprio, e la tengo in mezzo alla frase. Un nome comune ("il Papa") torna minuscolo come sempre. @param {string} white */
@@ -318,12 +388,15 @@ function properAfterArticle(white) {
   const w = t.slice(m[0].length).split(/\s+/)[0].replace(/[^\p{L}'-]/gu, "");
   if (!/^\p{Lu}/u.test(w) || /^\p{Lu}+$/u.test(w)) return false;
   const low = w.toLowerCase();
+  if (BRAND_AFTER_ARTICLE.has(low)) return true;   // il lessico lo conosce come nome comune, ma sulla carta è un marchio
   return !readings(low, "N").size && !readings(low, "A").size && !VERBS3_DB[low] && !isInfinitiveWord(w);
 }
 
 // Riscrive l'articolo che precede lo spazio, in base alla risposta scelta.
-export function fixArticle(before, white) {
-  const agr = whiteAgreement(white);
+export function fixArticle(before, white, cardGender = null) {
+  const agr0 = whiteAgreement(white);
+  // Se la carta ha il suo articolo, il genere lo dice lui ("Un concorrente" resta maschile anche se il lessico conosce solo «la concorrente»).
+  const agr = agr0 && cardGender && agr0.g !== cardGender ? { ...agr0, g: cardGender } : agr0;
   const proper = isProperName(white) || TITLE_NAME.test(white.trim()) || isCounted(white);
   if (!agr && !proper) {
     // Risposta di cui non so il numero: un articolo indeterminativo sarebbe quasi sempre sbagliato, lo tolgo.
@@ -367,6 +440,7 @@ const isInstitution = (/** @type {string[]} */ words) => words.length >= 3 && /^
 /** Maiuscole da titolo sulla carta ("Scuole Superiori", "Stupro e Saccheggio", "eroina Messicana"): fuori dall'inizio della carta
  *  un aggettivo che accompagna un nome comune, o un nome dopo "e", torna minuscolo. I nomi propri restano com'erano. @param {string} text */
 function lowerTitleCase(text) {
+  if (isBareName(text) || TITLE_NAME.test(text.trim())) return text;   // "Babbo Natale", "Dottor House": il nome dopo il titolo non è un aggettivo da abbassare
   const parts = text.split(/(\s+)/);
   let prev = -1;
   for (let k = 0; k < parts.length; k += 2) {
@@ -401,13 +475,15 @@ function isCommonHyphenated(w) {
 }
 function lowerIfMidSentence(text) {
   const words = text.trim().split(/\s+/);
+  if (isBareName(text)) return text;
+  if (isCamelBrand(words[0])) return text;
   // Sigle e acronimi in maiuscolo (BATMAN!!!) restano così come sono.
   if (/^\p{Lu}{2,}[\p{Lu}\p{P}\d]*$/u.test(words[0].replace(/[.,!?]+$/, ""))) return text;
   // Infinito seguito da un nome proprio ("Imboccare Platinette"): è un verbo, non due maiuscole di un nome.
   if (isInfinitiveWord(words[0])) return text.charAt(0).toLowerCase() + text.slice(1);
-  if (isInstitution(words)) return text;
   // Un articolo all'inizio non è un nome proprio: va in minuscolo anche se la parola dopo è maiuscola.
   const article = /^(Una|Un|Uno|Il|Lo|La|Gli|Le|I)$/.test(words[0]) || /^L'/.test(words[0]);
+  if (!article && isInstitution(words)) return text;
   const twoCaps = !article && words.length > 1 && /^\p{Lu}/u.test(words[0]) && /^\p{Lu}/u.test(words[1]);
   if (twoCaps) return text;
   // Nomi propri riconosciuti anche a una parola, o con trattino ("Pac-Man"): restano con la maiuscola.
@@ -460,7 +536,9 @@ function contractFromWhite(before, white) {
 function nounOf(text) {
   const clean = text.trim().replace(/^\d+\s+/, "");
   // Parte da un articolo o da un'elisione: ha già la sua forma, la gestisce fixArticle.
-  if (/^(il|lo|la|l'|i|gli|le|un|uno|una|un'|del|della|dell'|dei|degli|delle|al|alla|all'|ai|agli|alle)\b/i.test(clean)) return null;
+  if (/^(il|lo|la|l'|i|gli|le|un|uno|una|un'|del|della|dell'|dei|degli|delle|al|alla|all'|ai|agli|alle)\b/i.test(clean) && !isBareName(clean)) return null;
+  if (isCamelBrand(clean.split(/\s+/)[0]) && !/\s/.test(clean.replace(/[.!?]+$/, ""))) return null;   // "WhatsApp", "SpongeBob"
+  if (isBareName(clean)) return null;   // "Barbara D'Urso", "Eros Ramazzotti", "Al Bano": una persona, non un nome comune
   const words = clean.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/);
   if (PROPER_OVERRIDE.has(words[0].toLowerCase()) && /^\p{Lu}/u.test(words[0])) return null;   // "Dio", "Hulk": nomi propri
   if (words.length === 1 && isUnknownCapital(words[0])) return null;   // "Totti", "Maradona": parola ignota con la maiuscola
@@ -507,6 +585,20 @@ function headIndex(tokens) {
   }
   return -1;
 }
+/** Nessuna parola del sintagma contraddice il genere dell'articolo: un aggettivo che nel lessico è solo dell'altro genere ("precario" dopo "la") lo smentirebbe. @param {string[]} words @param {string} headWord @param {string} g */
+function agreeWithGender(words, headWord, g) {
+  const other = g === "f" ? "m" : "f";
+  for (const w of words) {
+    if (w.toLowerCase() === headWord) continue;
+    const rs = readings(w, "A");
+    if (rs.size && [...rs].every((c) => c[0] === other)) return false;
+  }
+  return true;
+}
+/** Nomi che hanno una sola forma per i due generi ("il/la supplente", "il/la cantante", "il/la giornalista"): il lessico ne conosce spesso uno solo,
+ *  ma se la carta ha l'articolo, o un aggettivo che dice il genere, è la carta a decidere. @param {string} head */
+const isCommonGenderNoun = (head) => /(ist[aei]|ant[ei]|ent[ei]|cid[ai]|iatr[ai]|ot[ai]|it[ai])$/.test(head) && head.length > 5;
+
 function inflectPhrase(text, nNeeded, gForced) {
   const endPunct = (text.match(/[.!?]+$/) || [""])[0];
   const tokens = text.trim().replace(/[.!?]+$/, "").split(/\s+/);
@@ -516,14 +608,15 @@ function inflectPhrase(text, nNeeded, gForced) {
   const cands = (formIndex().get(norm(tokens[hi])) || []).filter((c) => c.cat === "N");
   const gs = [...new Set(cands.map((c) => c.g))];
   const headLower = norm(tokens[hi]);
-  const g = gForced && gs.includes(gForced) ? gForced : gs.length === 1 ? gs[0] : headLower.endsWith("a") && gs.includes("f") ? "f" : gs.includes("m") ? "m" : gs[0];
+  const commonG = !!gForced && !gs.includes(gForced) && isCommonGenderNoun(headLower);
+  const g = gForced && (gs.includes(gForced) || commonG) ? gForced : gs.length === 1 ? gs[0] : headLower.endsWith("a") && gs.includes("f") ? "f" : gs.includes("m") ? "m" : gs[0];
   const base = cands.find((c) => c.g === g) ?? cands[0];
   if (!base) return null;
   const lemma = base.lemma;
   const n = nNeeded || base.n;
   // La parola già al numero giusto resta com'è ("cuore" non diventa la forma poetica "cuor").
-  const sameForm = cands.some((c) => c.g === g && c.n === n);
-  const head = (sameForm ? tokens[hi] : pickForm(lemma, "N", g, n)) ?? tokens[hi];
+  const sameForm = commonG ? cands.some((c) => c.n === n) : cands.some((c) => c.g === g && c.n === n);
+  const head = (sameForm ? tokens[hi] : pickForm(lemma, "N", commonG ? base.g : g, n)) ?? tokens[hi];
   const out = [];
   for (let k = 0; k < hi; k++) {
     const ac = (formIndex().get(norm(tokens[k])) || []).filter((c) => c.cat === "A");
@@ -773,7 +866,7 @@ const MALE_IN_A = /^(luca|nicola|andrea|mosè|giosuè|elia|enea|gesù|totò)$/i;
 function properGender(text) {
   const w = (text.trim().split(/\s+/)[0] || "").replace(/[^\p{L}]/gu, "");
   if (/-/.test(text.trim().split(/\s+/)[0])) return "m";
-  if (FEMALE_NAMES.test(w)) return "f";
+  if (FEMALE_NAMES.test(w) || FIRST_NAMES_F.has(w.toLowerCase())) return "f";
   if (MALE_IN_A.test(w)) return "m";
   return /a$/i.test(w) && !/^(dio|dalla)$/i.test(w) ? "f" : "m";
 }
@@ -854,7 +947,7 @@ function adaptAnaphora(text, feat) {
 export function fillSentence(blackText, whitesIn) {
   const parts = blackText.split("____");
   // Dentro le virgolette la risposta resta com'è scritta (maiuscole, punteggiatura): è una battuta, non un nome da accordare.
-  const whites = whitesIn.map((w, i) => (w == null ? w : isQuoteSlot(parts[i] ?? "") ? w : lowerTitleCase(w)));
+  const whites = whitesIn.map((w, i) => (w == null ? w : isQuoteSlot(parts[i] ?? "") ? w : lowerTitleCase(withEntityArticle(w))));
   /** Segmenti della frase: testo fisso, spazio vuoto o parola inserita. */
   /** @type {({t:"text", v:string} | {t:"slot", i:number} | {t:"word", v:string, i:number})[]} */
   const segs = [];
@@ -938,7 +1031,7 @@ function phasePrepareWhite(st, sl) {
   const i = sl.i;
   if (sl.white == null) return;
   const cPrep = (sl.before.match(/(^|\s)(di|a|da|in|su)\s*$/i) ?? [])[2] ?? (i === 0 && QUESTION_PREP.test(blackText) ? blackText.match(QUESTION_PREP)[1] : null);
-  const cm = sl.white.trim().match(/^(dei|degli|delle|del|della|dello|dell'|dal|dalla|dallo|dai|dagli|dalle|al|allo|alla|ai|agli|alle|nel|nella|nei|negli|nelle|sul|sulla|sui|sugli|sulle|sullo)(?=\s)/i);
+  const cm = isBareName(sl.white) ? null : sl.white.trim().match(/^(dei|degli|delle|del|della|dello|dell'|dal|dalla|dallo|dai|dagli|dalle|al|allo|alla|ai|agli|alle|nel|nella|nei|negli|nelle|sul|sulla|sui|sugli|sulle|sullo)(?=\s)/i);
   const contrBase = cm ? ({ dei: "di", degli: "di", delle: "di", del: "di", della: "di", dello: "di", dal: "da", dalla: "da", dallo: "da", dai: "da", dagli: "da", dalle: "da", al: "a", allo: "a", alla: "a", ai: "a", agli: "a", alle: "a", nel: "in", nella: "in", nei: "in", negli: "in", nelle: "in", sul: "su", sulla: "su", sui: "su", sugli: "su", sulle: "su", sullo: "su" })[cm[1].toLowerCase()] : null;
   if (cPrep && contrBase && cPrep.toLowerCase() === contrBase) sl.white = sl.white.trim().slice(cm[0].length).trimStart();
   const cop = agreeCopula(sl.before, sl.white, sl.feat ?? undefined);
@@ -958,6 +1051,9 @@ function phaseStructure(st, sl) {
   sl.artRe = /^((?:il|lo|la|i|gli|le|uno|una|un)\s+|l'|un')/i;
   sl.stripped = sl.artRe.test(white.trim()) && !/\s\p{Lu}/u.test(white.trim().replace(sl.artRe, "")) ? white.trim().replace(sl.artRe, "") : white.trim();
   sl.hasArt = sl.stripped !== white.trim();
+  // Genere dell'articolo scritto sulla carta (nessuno per «l'»): lo rispettano anche le fasi che rileggono la risposta senza articolo.
+  const cardArt = white.trim().match(/^(il|lo|la|i|gli|le|uno|una|un'|un)(?=\s|')/i);
+  sl.cardG = cardArt ? ({ il: "m", lo: "m", i: "m", gli: "m", un: "m", uno: "m", la: "f", le: "f", una: "f", "un'": "f" })[cardArt[1].toLowerCase()] ?? null : null;
   // Due nomi coordinati senza articolo ("Sole e arcobaleni"): restano nudi, senza articolo davanti al primo soltanto.
   sl.coord = !sl.hasArt && !!nominalCoordination(white);
   sl.noCapsInside = !/\s\p{Lu}/u.test(white.trim());
@@ -969,7 +1065,7 @@ function phaseStructure(st, sl) {
 function phaseFusePreposition(st, sl) {
   const { parts } = st;
   const i = sl.i;
-  const pp = sl.white.trim().match(/^(di|a|da|in|su)\s+(\p{L}[\p{L}\s'-]*?)([.!?]*)$/iu);
+  const pp = isBareName(sl.white) ? null : sl.white.trim().match(/^(di|a|da|in|su)\s+(\p{L}[\p{L}\s'-]*?)([.!?]*)$/iu);   // «Di Maio» è un cognome, non «di» + nome
   if (pp && !sl.hasArt) {
     const info = whiteAgreement(pp[2]);
     const artF = info ? defForm(info.g, info.n, firstWord(pp[2]), null) : null;
@@ -991,7 +1087,9 @@ function phaseFusePreposition(st, sl) {
     // "si è trasformato in un metodo": l'articolo indeterminativo resta com'è.
   } else if (tp && ind && CONTRACT[tp[2].toLowerCase()]) {
     const prep = tp[2].toLowerCase();
-    const info = whiteAgreement(ind[2]);
+    // Genere e numero li dice l'articolo della carta ("Un concorrente" resta maschile anche se il lessico ha solo «la concorrente»).
+    const restInfo = whiteAgreement(ind[2]);   // «uno che va a…» non è un nome: lì la preposizione resta semplice
+    const info = restInfo ? whiteAgreement(wt) ?? restInfo : null;
     const artF = info ? defForm(info.g, info.n, firstWord(ind[2]), null) : null;
     const joined = artF ? CONTRACT[prep][artF] : null;
     if (joined) {
@@ -1056,7 +1154,7 @@ function phaseNounAgreement(st, sl) {
     if (ag && ag !== own.g) {
       const ws = stripped.replace(/[^\p{L}'\s-]/gu, " ").trim().split(/\s+/);
       const hw = ws[headIndex(ws)];
-      if (hw && readings(hw, "N").has(ag + own.n)) own.g = ag;
+      if (hw && (readings(hw, "N").has(ag + own.n) || (isCommonGenderNoun(hw) && agreeWithGender(ws, hw, ag)))) own.g = ag;
     }
   }
   // Parentela o titolo + nome proprio ("Zia Franca", "Dottor Rossi"): è un nome proprio, quindi nessun articolo davanti, solo la preposizione ("con zia Franca", "a zia Franca").
@@ -1092,7 +1190,9 @@ function phaseNounAgreement(st, sl) {
   // Dopo una negazione nella stessa frase il partitivo suona male ("non sopporta della pigrizia"): vuole il determinativo.
   const negated = /(^|[.!?;:]\s*|\s)non\s[^.,;:?!]*$/i.test(sl.before);
   const massDef = !!signed || preverbal || afterPrep || blackArt || afterCopula || versus || answerDef || negated || /\bcome\s+si\s+(fa|fanno)\s*$/i.test(sl.before) || /^\s*,?\s*(soltanto|solo|proprio)\s+quest[oa]\b/i.test(parts[i + 1] ?? "") || MASS_DEFINITE_ONLY.has(firstWord(stripped).toLowerCase());
-  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
+  // Un'istituzione con il nome in maiuscolo ("Guardia di Finanza", "Agenzia delle Entrate") è una sola e vuole il determinativo.
+  const institution = !hasArt && isInstitution(stripped.replace(/[.!?]+$/, "").split(/\s+/));
+  const kindNow = massNoun ? (massDef ? "def" : "part") : (kind ?? (institution ? "def" : signed ? "def" : (cue ?? own.n) === "p" && !afterPrep && !blackArt ? (preverbal || answerDef || negated ? "def" : "indef") : undefined));
   // Elenco di passi ("Passo 2: ____"): il nome di massa o plurale sta senza articolo, come un titolo ("Passo 2: selezione naturale"), non col partitivo.
   const stepLabel = /\bPass[oi]\s+\d+\s*:\s*$/i.test(sl.before) && !hasArt && (kindNow === "part" || ((cue ?? own.n) === "p" && kindNow === "indef"));
   // Dopo una preposizione semplice il nome nudo non prende "uno/un": ci pensa la contrazione ("allo stupro").
@@ -1133,7 +1233,7 @@ const BARE_DI_HEAD = /^(ripien[oaie]|pien[oaie]|pizzico|po'|poco|mare|sacco|mucc
 // Misure e porzioni: "un pizzico di", "una manciata di", "un sorso di" + contenuto senza articolo.
 const MEASURE_DI_HEAD = /^(pizzico|spruzzat[ae]|manciata|spolverata|goccia|gocci[ao]|goccio|sorso|filo|fiotto|rivolo|cucchiaio|cucchiaino|litro|chilo|etto|grammo|porzione|boccata|dose|strato|bicchiere|tazza|mucchio|sacco|cumulo|montagna|valanga|nuvola)$/iu;
 // Cartello: «Vietato ____», «Proibita ____»: il participio davanti alla risposta ne prende genere e numero, e la risposta vuole il determinativo.
-const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)|dottor(?:e|essa)?|signor(?:a)?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
+const TITLE_NAME = /^(zia|zio|nonna|nonno|cugin[oa]|suocer[oa]|cognat[oa]|maestr[oa]|professor(?:e|essa)?|dottor(?:e|essa)?|signor(?:a|ina)?|prof\.?|dott\.?|ing\.?|avv\.?|commissario|ingegnere|avvocato)\s+\p{Lu}\p{L}+/iu;
 /** Titolo religioso con la maiuscola + nome ("Padre Pio", "Madre Teresa", "San Francesco"): nome proprio intero, non si accorda nulla ("Pio" non è l'aggettivo). */
 const SACRED_NAME = /^(?:Papa|Madre|Padre|Don|San|Sant|Santa|Suor|Frate|Fra|Monsignor)\s+\p{Lu}\p{L}+/u;
 const SIGN_PARTICIPLE = /(^|[\s«“"(])(vietat|proibit|consentit|permess|ammess)([oaie])(\s*)$/i;
@@ -1211,7 +1311,7 @@ function phaseEmit(st, sl) {
   const contracted = sl.pre ? { before: "", white: sl.pre.white } : contractFromWhite(before, white);
   const fixed = contracted && !sl.pre ? { before: contracted.before, consumed: true }
     : sl.prefixed ? { before, consumed: false }
-    : fixArticle(before, white);
+    : fixArticle(before, white, sl.cardG);
   let w = contracted ? contracted.white.trim() : white.trim();
   // Se l'articolo è stato riscritto, togli quello della risposta per non averne due.
   if (fixed.consumed && /^(il|lo|la|i|gli|le|un|uno|una)\s+/i.test(w)) {
@@ -1372,6 +1472,18 @@ export function isCounted(text) {
   if (/^sei$/i.test(ws[0])) return !FAM_DET.test(ws[1]) && famIsN(ws[1]) && !famIsA(ws[1]);
   return true;
 }
+
+/** Letture di una parola come nome ("ms", "fp"...) o come aggettivo: serve ai controlli (src/check.js). @param {string} word @param {"N"|"A"} cat @returns {string[]} */
+export const wordReadings = (word, cat) => [...readings(word, cat)];
+/** Il lessico conosce la parola (nome, aggettivo, verbo, forma flessa)? @param {string} word */
+export const knownWord = (word) => {
+  const k = normTok(word);
+  return !!k && (!!LEX_DB[k] || !!UD_NOMI_DB[k] || !!VERBS3_DB[k] || formIndex().has(k) || readings(k, "N").size > 0 || readings(k, "A").size > 0);
+};
+/** La parola è una forma verbale all'indicativo (terza persona)? Serve a non scambiare «lo fa» per un articolo. @param {string} word */
+export const isVerbForm = (word) => !!VERBS3_DB[word.toLowerCase()];
+/** Nome di massa o astratto ("pazienza", "vino"): sta senza articolo dopo "con" senza che sia un errore. @param {string} word */
+export const isMassNoun = (word) => isMassWord(word.toLowerCase());
 
 /** Il lessico è caricato? Senza, la famiglia non si può calcolare. */
 export const hasLexicon = () => !!LEX_DB["casa"];

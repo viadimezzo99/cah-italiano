@@ -3,6 +3,7 @@
 import type * as GameMod from "../src/game.js";
 import type * as Agree from "../src/agreement.js";
 import type * as Humor from "../src/humor.js";
+import type * as Check from "../src/check.js";
 import type { CardSet } from "./cah.js";
 
 declare global {
@@ -36,6 +37,10 @@ declare global {
   const NOUN_FAMILIES: typeof Agree.NOUN_FAMILIES;
   const acceptsAt: typeof Agree.acceptsAt;
   const blankAccepts: typeof Agree.blankAccepts;
+  // Controllo delle frasi (src/check.js)
+  const checkSentence: typeof Check.checkSentence;
+  const sweepBlack: typeof Check.sweepBlack;
+  const CHECK_RULES: typeof Check.CHECK_RULES;
   // Umorismo dei bot (src/humor.js)
   const HUMORS: typeof Humor.HUMORS;
   const PERSONAS: typeof Humor.PERSONAS;

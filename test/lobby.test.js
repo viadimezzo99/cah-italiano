@@ -108,7 +108,7 @@ const css = src("tools/design-v2.css");
 test("nell'app non restano le vecchie tendine della sala e nessun nome di funzione è dichiarato due volte", () => {
   for (const gone of ["roomSettingsBox", "ruleTiles", "ruleSummary", "ruleGroup", "segRow", "lobbyPrivPending", "rule-note", "rule-tile", "rule-grid"]) assert.ok(!app.includes(gone), `non c'è più ${gone}`);
   // Gli script della pagina condividono lo stesso spazio dei nomi: una funzione con lo stesso nome ne copre un'altra senza avvisare (è già successo con la password della stanza).
-  const all = ["tools/spell.js", "tools/room.js", "tools/friends.js", "tools/goals.js", "tools/lobby.js", "tools/tutorial.js", "tools/share.js", "tools/speech.js", "tools/reports.js", "tools/app.js", "tools/audio.js"].map(src).join("\n");
+  const all = ["tools/spell.js", "tools/room.js", "tools/friends.js", "tools/goals.js", "tools/lobby.js", "tools/tutorial.js", "tools/share.js", "tools/speech.js", "tools/reports.js", "tools/tester.js", "tools/app.js", "tools/audio.js"].map(src).join("\n");
   const seen = new Map();
   for (const m of all.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)|^(?:const|let|var)\s+([A-Za-z0-9_$]+)/gm)) {
     const name = m[1] ?? m[2];

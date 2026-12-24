@@ -13,6 +13,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 - `tools/goals.js` — obiettivi, premi e scheda allenatore (logica pura, vedi «Obiettivi, scheda allenatore e statistiche»).
 - `tools/lobby.js` — la frase della sala d'attesa (logica pura, vedi «Sala d'attesa: regole della stanza e tempo»; prove in `test/lobby.test.js`).
 - `tools/speech.js` — lettura ad alta voce; `tools/reports.js` — «Segnala frase strana» (vedi «Lettura ad alta voce, Magia del motore e segnalazioni»).
+- `src/check.js` — controllo delle frasi composte (vedi «Prova frasi e controllo delle frasi»); `tools/tester.js` — la schermata «Prova frasi» nei Mazzi; `tools/frasi_scan.mjs` — lo stesso controllo su tutto il mazzo, da terminale.
 
 ## Comandi
 
@@ -20,6 +21,7 @@ Il client grafico e il server online verranno aggiunti dopo.
 python3 tools/build_cards.py <sorgente.tex> data/cards.json
 npm test
 npm run typecheck
+npm run frasi          # controlla tutte le frasi del mazzo ufficiale (opzioni: --level controlla, --examples 8, --black b002, --white w012)
 npm run play
 ```
 
@@ -29,7 +31,7 @@ Il codice resta JavaScript: nessuna compilazione, l'app non cambia. TypeScript l
 e segnala gli errori prima che arrivino nell'app (nomi sbagliati, argomenti mancanti, valori che possono essere null).
 
 - `tsconfig.json` — motore (`src/`) e server: controllo anche dei valori null.
-- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `share.js`, `speech.js`, `reports.js`, `audio.js`, `spell.js`), che nel file finale
+- `tsconfig.web.json` — script della pagina (`tools/app.js`, `room.js`, `tutorial.js`, `share.js`, `speech.js`, `reports.js`, `tester.js`, `audio.js`, `spell.js`), che nel file finale
   condividono lo stesso spazio di nomi.
 - `types/` — forme condivise (carte, partita, lessico) e nomi globali della pagina.
 
@@ -261,6 +263,29 @@ Tre strumenti per il Re che legge le combinazioni (e per chi prova il motore). T
 **Testo delle carte e telefono girato** (note di questo giro): le risposte dentro la carta nera (`.word`) sono **in linea**, non più blocchi: una risposta lunga va a capo come il resto del testo e non lascia righe quasi vuote davanti a sé
 («prevede» da sola, «con» da sola). Il piede della carta (`.black .foot`) segue la larghezza della carta (7–11 px, senza andare a capo, «Turno N» sempre intero). Girando il telefono la fila delle combinazioni spariva (altezza 0): in `tools/app.js`
 le regole di `.combo-row` e `.rv-*` stavano per sbaglio dentro `@media (orientation: portrait)` e valevano solo in verticale; ora sono fuori, e dentro restano solo la mano e le sue carte.
+
+## Prova frasi e controllo delle frasi
+
+Dove l'articolazione delle frasi sbaglia (articolo davanti a un nome proprio, genere cambiato, parola persa) si vede solo giocando tante partite. Per trovarlo in fretta e in autonomia ci sono tre strumenti.
+
+- **«Prova frasi»** — nei Mazzi, terza tessera accanto a «Nuovo mazzo» e «Ricevi mazzo» (`tools/tester.js`). Si sceglie dall'elenco (con ricerca, e per le bianche con «solo quelle che il gioco metterebbe qui») o si scrive a mano la carta nera
+  (con `____` dove va la risposta) e una risposta per spazio. Sotto compaiono: la carta nera come nel gioco (con la «Magia del motore»), la frase in chiaro, l'elenco dei controlli (**Errore**, **Da guardare**, **Nota**) e «Come ragiona il gioco»
+  (famiglia di ogni risposta e che cosa accetta lo spazio). **«Combinazione a caso»** ne propone una; con una nera a un solo spazio **«Prova con tutte le bianche»** le passa tutte e mostra quelle da guardare (un tocco la carica nello spazio);
+  **«Copia»** mette negli appunti nera, bianche, frase e controlli, da incollare in una segnalazione.
+- **`src/check.js`** — il controllore. `checkSentence(nera, bianche, famiglie)` guarda la frase che `fillSentence` ha composto e restituisce `{rule, level, slot, msg}`. Regole: *errore* — genere-cambiato (l'articolo della carta dice «un», la frase
+  «alla»), articolo-nome-proprio, maiuscola-persa in un nome proprio, parola-persa, articolo-forma (il/lo, un/uno, i/gli), articolo-nome (genere/numero), elisione (la/una/un'), preposizione-separata («di il»), articolo-doppio; *controlla* —
+  maiuscola-abbassata, parola-ripetuta, con-senza-articolo, punteggiatura, maiuscola-dopo-punto; *nota* — famiglia-non-prevista. Dove il lessico non conosce la parola il controllo tace (meglio un difetto non visto che un falso allarme), e quello
+  che stava già scritto nei testi di partenza non si segnala. `sweepBlack` passa una nera con tutte le bianche; `lintText` controlla un testo qualsiasi.
+- **`npm run frasi`** (`tools/frasi_scan.mjs`) — lo stesso controllo su tutte le combinazioni del mazzo ufficiale (circa centomila), con un riepilogo per regola e qualche esempio; esce con codice 1 se trova un *errore*.
+  `test/frasi_particolari.test.js` fa lo stesso su un campione a ogni `npm test`: un errore nuovo nel mazzo fa fallire i test.
+
+**Nomi di persona e marchi** (`src/agreement.js`, «Nomi di persona»). Un nome di battesimo seguito da un cognome maiuscolo (`isBareName`: «Barbara Palombelli», «Eros Ramazzotti», «Marco Pantani», «Mister Bean», «Leonardo da Vinci», «Di Maio»,
+«Al Bano») non prende mai l'articolo né la preposizione articolata, e non si abbassa: il lessico conosce «barbara», «romano», «marco», «eros» come parole comuni e prima ne usciva «una barbara Palombelli». Titoli di parentela e di professione
+(«zia Franca», «dottor House») restano minuscoli; programmi, partiti e personaggi senza articolo («Forza Italia», «Game of Thrones», «Babbo Natale») stanno in `BARE_ENTITIES`; le parole con la maiuscola interna («WhatsApp», «SpongeBob») sono marchi
+e restano com'erano. I nomi che vogliono l'articolo lo prendono maiuscolo e giusto (`ENTITY_ARTICLE`: «gli Stati Uniti», «il Regno Unito», «la Guardia di Finanza», «l'Agenzia delle Entrate»).
+
+**Il genere lo dice la carta.** Se la bianca comincia con il suo articolo («La supplente precaria», «Un concorrente del Grande Fratello»), il genere resta quello anche quando il lessico conosce la parola solo all'altro genere: i nomi di genere comune
+(-ista, -ante, -ente, -cida, -iatra) seguono l'articolo, e dopo una preposizione («a», «di», «da») la contrazione usa il genere della carta («al concorrente», non «alla concorrente»).
 
 ## Round speciali
 
